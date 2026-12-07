@@ -1,0 +1,3477 @@
+# GLSL of the VLADYONE portfolio, taken from the built page (cgvlady.github.io/Avi, round 118).
+# The source was lost with a container reset; the shaders keep their comments in the build.
+# Each block: the minified code right before it (to locate it in index.html), then the shader text.
+
+
+
+======== 1 ======== before: …3 objectTangent = vec3( tangent.xyz ); #endif`,Jw=
+float G_BlinnPhong_Implicit( ) {
+	return 0.25;
+}
+float D_BlinnPhong( const in float shininess, const in float dotNH ) {
+	return RECIPROCAL_PI * ( shininess * 0.5 + 1.0 ) * pow( dotNH, shininess );
+}
+vec3 BRDF_BlinnPhong( const in vec3 lightDir, const in vec3 viewDir, const in vec3 normal, const in vec3 specularColor, const in float shininess ) {
+	vec3 halfDir = normalize( lightDir + viewDir );
+	float dotNH = saturate( dot( normal, halfDir ) );
+	float dotVH = saturate( dot( viewDir, halfDir ) );
+	vec3 F = F_Schlick( specularColor, 1.0, dotVH );
+	float G = G_BlinnPhong_Implicit( );
+	float D = D_BlinnPhong( shininess, dotNH );
+	return F * ( G * D );
+} // validated
+
+
+======== 2 ======== before: …olor( getIndirectIndex( gl_DrawID ) ); #endif`,lS=
+#define PI 3.141592653589793
+#define PI2 6.283185307179586
+#define PI_HALF 1.5707963267948966
+#define RECIPROCAL_PI 0.3183098861837907
+#define RECIPROCAL_PI2 0.15915494309189535
+#define EPSILON 1e-6
+#ifndef saturate
+#define saturate( a ) clamp( a, 0.0, 1.0 )
+#endif
+#define whiteComplement( a ) ( 1.0 - saturate( a ) )
+float pow2( const in float x ) { return x*x; }
+vec3 pow2( const in vec3 x ) { return x*x; }
+float pow3( const in float x ) { return x*x*x; }
+float pow4( const in float x ) { float x2 = x*x; return x2*x2; }
+float max3( const in vec3 v ) { return max( max( v.x, v.y ), v.z ); }
+float average( const in vec3 v ) { return dot( v, vec3( 0.3333333 ) ); }
+highp float rand( const in vec2 uv ) {
+	const highp float a = 12.9898, b = 78.233, c = 43758.5453;
+	highp float dt = dot( uv.xy, vec2( a,b ) ), sn = mod( dt, PI );
+	return fract( sin( sn ) * c );
+}
+#ifdef HIGH_PRECISION
+	float precisionSafeLength( vec3 v ) { return length( v ); }
+#else
+	float precisionSafeLength( vec3 v ) {
+		float maxComponent = max3( abs( v ) );
+		return length( v / maxComponent ) * maxComponent;
+	}
+#endif
+struct IncidentLight {
+	vec3 color;
+	vec3 direction;
+	bool visible;
+};
+struct ReflectedLight {
+	vec3 directDiffuse;
+	vec3 directSpecular;
+	vec3 indirectDiffuse;
+	vec3 indirectSpecular;
+};
+#ifdef USE_ALPHAHASH
+	varying vec3 vPosition;
+#endif
+vec3 transformDirection( in vec3 dir, in mat4 matrix ) {
+	return normalize( ( matrix * vec4( dir, 0.0 ) ).xyz );
+}
+#define inverseTransformDirection transformDirectionByInverseViewMatrix
+vec3 transformNormalByInverseViewMatrix( in vec3 normal, in mat4 viewMatrix ) {
+	return normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+}
+vec3 transformDirectionByInverseViewMatrix( in vec3 dir, in mat4 viewMatrix ) {
+	return normalize( ( vec4( dir, 0.0 ) * viewMatrix ).xyz );
+}
+bool isPerspectiveMatrix( mat4 m ) {
+	return m[ 2 ][ 3 ] == - 1.0;
+}
+vec2 equirectUv( in vec3 dir ) {
+	float u = atan( dir.z, dir.x ) * RECIPROCAL_PI2 + 0.5;
+	float v = asin( clamp( dir.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5;
+	return vec2( u, v );
+}
+vec3 BRDF_Lambert( const in vec3 diffuseColor ) {
+	return RECIPROCAL_PI * diffuseColor;
+}
+vec3 F_Schlick( const in vec3 f0, const in float f90, const in float dotVH ) {
+	float fresnel = exp2( ( - 5.55473 * dotVH - 6.98316 ) * dotVH );
+	return f0 * ( 1.0 - fresnel ) + ( f90 * fresnel );
+}
+float F_Schlick( const in float f0, const in float f90, const in float dotVH ) {
+	float fresnel = exp2( ( - 5.55473 * dotVH - 6.98316 ) * dotVH );
+	return f0 * ( 1.0 - fresnel ) + ( f90 * fresnel );
+} // validated
+
+
+======== 3 ======== before: …ipInt:{value:0}},vertexShader:hf(),fragmentShader:
+
+
+			precision highp float;
+			precision highp int;
+
+			varying vec3 vOutputDirection;
+
+			uniform sampler2D envMap;
+			uniform float sigma;
+			uniform float mipInt;
+
+			#define ENVMAP_TYPE_CUBE_UV
+			#include <cube_uv_reflection_fragment>
+
+			#define PI 3.14159265359
+			#define GOLDEN_ANGLE 2.39996322973
+
+			void main() {
+
+				if ( sigma == 0.0 ) {
+
+					gl_FragColor = vec4( bilinearCubeUV( envMap, vOutputDirection, mipInt ), 1.0 );
+					return;
+
+				}
+
+				vec3 outputDirection = normalize( vOutputDirection );
+
+				vec3 up = abs( outputDirection.z ) < 0.999 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 );
+				vec3 tangent = normalize( cross( up, outputDirection ) );
+				vec3 bitangent = cross( outputDirection, tangent );
+
+				// Truncate the kernel at three standard deviations or at the antipode.
+				float thetaMax = min( 3.0 * sigma, PI );
+				float truncation = 1.0 - exp( - 0.5 * thetaMax * thetaMax / ( sigma * sigma ) );
+
+				vec3 accumColor = vec3( 0.0 );
+				float accumWeight = 0.0;
+
+				for ( int i = 0; i < SAMPLES; i ++ ) {
+
+					// Stratified inverse-CDF sampling of the Gaussian, placed on a golden-angle spiral.
+					float stratum = ( float( i ) + 0.5 ) / float( SAMPLES );
+					float theta = sigma * sqrt( - 2.0 * log( 1.0 - stratum * truncation ) );
+					float phi = float( i ) * GOLDEN_ANGLE;
+
+					vec3 offset = cos( phi ) * tangent + sin( phi ) * bitangent;
+					vec3 sampleDirection = cos( theta ) * outputDirection + sin( theta ) * offset;
+
+					// Correct the planar sample density to solid angle.
+					float weight = sin( theta ) / theta;
+
+					accumColor += weight * bilinearCubeUV( envMap, sampleDirection, mipInt );
+					accumWeight += weight;
+
+				}
+
+				gl_FragColor = vec4( accumColor / accumWeight, 1.0 );
+
+			}
+		
+
+
+======== 4 ======== before: …, 1.0 - s * (1.0 - f) - (1.0 - st.y) * f); } `,No=
+
+${qx}
+float lvH(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float lvN(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lvH(i), lvH(i + vec2(1.0, 0.0)), f.x), mix(lvH(i + vec2(0.0, 1.0)), lvH(i + 1.0), f.x), f.y);
+}
+float lvF(vec2 p) { return 0.6 * lvN(p) + 0.24 * lvN(p * 1.9 + 7.1); }
+// the curl of the noise: a swirling field, no sinks, no sources
+vec2 lvCurl(vec2 p) {
+  const float e = 0.05;
+  return vec2(lvF(p + vec2(0.0, e)) - lvF(p - vec2(0.0, e)), lvF(p - vec2(e, 0.0)) - lvF(p + vec2(e, 0.0))) / (2.0 * e);
+}
+// the flow at st (the picture's own uv; asp: its width / height): one
+// swirling field, drifting and swaying (one curl: half the work of two, the
+// same kind of motion)
+vec2 liveFlow(vec2 st, float asp, float seed) {
+  float t = uLiveT + seed * 40.0;
+  vec2 q = st * vec2(asp, 1.0) * 1.15 + seed * 13.0;
+  vec2 drift = vec2(t * 0.035, -t * 0.024) + vec2(sin(t * 0.41), cos(t * 0.29)) * 0.55;
+  return lvCurl(q + drift);
+}
+
+
+
+======== 5 ======== before: …0.29)) * 0.55;   return lvCurl(q + drift); } `,Oo=
+
+${qx}
+// where st is read, the flow there given (src: liveFlow); amt: 0 still .. 1
+// alive
+vec2 liveAt(vec2 st, float asp, float seed, float amt, vec2 flow) {
+  if (amt <= 0.001) return st;
+  float t = uLiveT + seed * 40.0;
+  vec2 d = amt * 0.03 * flow;
+  float z = 1.0 - amt * 0.014 * (0.5 - 0.5 * cos(t * 0.33));
+  return (st - 0.5) * z + 0.5 + d / vec2(asp, 1.0);
+}
+// a band of light gliding over the gloss, every few seconds
+float liveSheen(vec2 st, float seed, float amt) {
+  float p = fract(uLiveT / 6.5 + seed);
+  float x = (st.x * 0.8 + st.y * 0.45) - (-0.45 + 1.9 * p);
+  return amt * exp(-x * x / 0.02) * 0.1;
+}
+
+
+
+======== 6 ======== before: …cn;b++)y[b*4+d]=g[b]}this.tex.needsUpdate=!0}},$x=
+
+uniform highp sampler2D uFlex;
+uniform vec2 uFlexN; // nodes, the loop's length
+void flexAt(float m, out vec4 v, out vec4 slope) {
+  float x = fract(m / uFlexN.y) * uFlexN.x;
+  int n = int(uFlexN.x);
+  int i = int(floor(x));
+  float f = x - floor(x);
+  vec4 a0 = texelFetch(uFlex, ivec2((i + n - 1) % n, 0), 0);
+  vec4 a1 = texelFetch(uFlex, ivec2(i % n, 0), 0);
+  vec4 a2 = texelFetch(uFlex, ivec2((i + 1) % n, 0), 0);
+  vec4 a3 = texelFetch(uFlex, ivec2((i + 2) % n, 0), 0);
+  v = mix(a1, a2, f);
+  vec4 lo = f < 0.5 ? mix(a0, a1, f + 0.5) : mix(a1, a2, f - 0.5);
+  vec4 hi = f < 0.5 ? mix(a1, a2, f + 0.5) : mix(a2, a3, f - 0.5);
+  slope = (hi - lo) * (uFlexN.x / uFlexN.y); // (one node apart)
+}
+
+
+
+======== 7 ======== before: …weep:0,arc:1,flat:2},ey=40,_f=4096,Zr=64,bf=26,X2=
+
+uniform vec4  uSh0;   // SP, k, K0, KL
+uniform vec4  uSh1;   // shape (0 sweep, 1 arc, 2 flat), arc radius, swing, tilt
+uniform vec4  uSh2;   // lean, twist (at full speed), lift (at full speed), wring at rest
+uniform float uSv;    // the scroll speed, smoothed and signed (\u22121..1)
+uniform vec3  uCW;    // the cursor wave: where (s), how far (y), how wide
+uniform vec2  uDeep;  // the middle card's depth, how much the depth deepens at full speed
+uniform float uBulge; // the bulge (round 39): its share of K0 now
+uniform float uAlong; // (round 59) a card's length along the band, against the computer's (upright: its height)
+uniform highp sampler2D uCurve; // the centre line in plan: x, z at CURVE_N points
+uniform vec3  uCurveR;  // its first s, 1 / its span, its count
+float theta(float s) {
+  float d = s - uSh0.x;
+  float t = 0.0;
+  if (uSh1.x < 0.5) t = uSh0.z * ((d < 0.0 ? uSh0.w : 1.0) / uSh0.y * sin(uSh0.y * d) + uBulge * d * exp(-d * d / ${wf.toFixed(4)}));
+  else if (uSh1.x < 1.5) t = d / uSh1.y;
+  return t + (uSh1.x < 0.5 ? uSh1.z : 0.0); // the swing: sweep only
+}
+float kappa(float s) {
+  float d = s - uSh0.x;
+  if (uSh1.x < 0.5) {
+    float q = d * d / ${wf.toFixed(4)};
+    return uSh0.z * ((d < 0.0 ? uSh0.w : 1.0) * cos(uSh0.y * d) + uBulge * (1.0 - 2.0 * q) * exp(-q));
+  }
+  if (uSh1.x < 1.5) return 1.0 / uSh1.y;
+  return 0.0;
+}
+// the centre line at arc length s (with the bulge: the table holds the
+// line as it is and how it moves for a whole bulge), and its angle there
+vec2 plan(float s) {
+  float u = clamp((s - uCurveR.x) * uCurveR.y, 0.0, 1.0) * (uCurveR.z - 1.0);
+  float i = min(floor(u), uCurveR.z - 2.0);
+  // (round 118: never outside the table, whatever the uniforms)
+  int a = clamp(int(i), 0, ${Zr*Zr-2});
+  int b = a + 1;
+  vec4 p0 = texelFetch(uCurve, ivec2(a % ${Zr}, a / ${Zr}), 0);
+  vec4 p1 = texelFetch(uCurve, ivec2(b % ${Zr}, b / ${Zr}), 0);
+  vec4 p = mix(p0, p1, u - i);
+  return p.xy + uBulge * p.zw;
+}
+vec3 centre(float s, out float th) {
+  vec2 p = plan(s);
+  p.y = uDeep.x + (p.y - uDeep.x) * (1.0 + uDeep.y * abs(uSv));
+  th = theta(s);
+  float y = uSh1.w * s;
+  y += uSh2.z * abs(uSv) * pow(clamp(-s / 4.0, 0.0, 1.0), 1.5);
+  y += uCW.y * exp(-pow((s - uCW.x) / uCW.z, 2.0));
+  return vec3(p.x, y, p.y);
+}
+// the bank at s: into the curve, the wring with the speed and at rest
+// (its lengths in cards: uAlong, a card's length along the band against the
+// computer's)
+float bank(float s) {
+  float q = s / uAlong;
+  return uSh2.x * kappa(s) + uSh2.y * uSv * tanh(q / 1.6) * (1.0 + ${mt.TWIST_EDGE.toFixed(3)} * smoothstep(1.5, 5.0, abs(q))) + uSh2.w * tanh(q / 2.4);
+}
+// columns: tangent, up, out (towards the camera); the up and out turned
+// about the tangent by the bank
+mat3 frame(float s, float th) {
+  float phi = bank(s);
+  vec3 n = vec3(sin(th), 0.0, cos(th));
+  float c = cos(phi), sn = sin(phi);
+  return mat3(vec3(cos(th), 0.0, -sin(th)), vec3(n.x * sn, c, n.z * sn), vec3(n.x * c, -sn, n.z * c));
+}
+
+
+
+======== 8 ======== before: …, n.z * sn), vec3(n.x * c, -sn, n.z * c)); } `,ay=
+
+vec2 cardST(vec2 uv) {
+  vec2 q = uv - 0.5;
+  float k = uPhotoAspect / ${or.toFixed(4)};
+  q = k > 1.0 ? vec2(q.x / k, q.y) : vec2(q.x, q.y * k);
+  q = q / uZoom + (uVert > 0.5 ? vec2(0.0, -uPar) : vec2(uPar, 0.0));
+  return q + 0.5;
+}
+
+
+
+======== 9 ======== before: …Par) : vec2(uPar, 0.0));   return q + 0.5; } `,Am=
+
+${X2}
+${$x}
+uniform float uS;      // the card's centre along the ribbon (wrapped per card)
+uniform float uMat;    // where the card starts in the band's own material (src/flex.ts)
+uniform float uLift;   // hover: the card comes forward a little
+uniform vec2  uTilt;   // hover: the side under the pointer sinks, the other rises
+uniform float uFly;    // 0 on the ribbon, 1 landed on uRect
+uniform vec4  uRect;   // landing rectangle, NDC (x0, y0, x1, y1)
+uniform float uWob;    // wave through the paper while it flies
+uniform vec2  uArc;    // (round 59) on its way, how far it swings out (NDC, at mid-way): the neighbours round the opening page
+uniform float uTime;
+uniform float uMirror; // 1: this is the window's reflection on the floor; 2 (round 61, upright): its shadow on the page
+uniform float uSqueeze; // the open sheet scrolling: > 0 its edges draw in (up), < 0 they reach out (down)
+uniform float uStretch; // the sheet sliding to the next: drawn sideways like elastic (signed)
+uniform float uFloorGap;
+uniform float uIn;     // the entrance after the preloader: 0 below, sunk back; 1 in place
+uniform float uClose;  // 1 while the page closes: the sheet is pressed in, not bowed out
+uniform float uVert;   // (round 54) a phone held upright: the band runs down the screen, the cards upright on it
+uniform float uMatK;   // the band's material per unit along it (src/flex.ts keeps the lying band's lengths)
+uniform vec2  uFlexK;  // the body's gain, and how far of it the sheet moves in its own plane (upright: livelier, but hardly sideways)
+varying vec2 vUv;
+varying vec3 vW;       // world position and normal, for the light
+varying vec3 vN;
+varying float vBelow;  // the reflection: how far below the floor
+varying float vLag;    // flying: how far this point trails the sheet's middle (the bend)
+#ifdef LIVE_FLOW
+// (round 110) the card itself (not its reflection, its shadow, its pick):
+// its website's flow at this point (src/core/live.ts), for its pixels
+uniform float uLive;
+uniform float uHasMask;
+uniform float uHasTex;
+uniform float uPhotoAspect;
+uniform float uZoom;
+uniform float uPar;
+uniform float uPageF;
+uniform float uSeed;
+${No}
+${ay}
+varying vec2 vFlow;
+#endif
+void main() {
+  vUv = uv;
+#ifdef LIVE_FLOW
+  vFlow = vec2(0.0);
+  if (uLive > 0.0 && uHasMask > 0.5 && uHasTex > 0.5) vFlow = liveFlow(pageUV(cardST(uv), uPageF, uSeed), uPhotoAspect * uPageF, uSeed);
+#endif
+  // where on the band this point of the card lies: along it and across it
+  // (upright on a band that runs down the screen, the card's height lies
+  // along the band, its width across it), and the card's own right and up
+  // in the band's frame
+  bool vt = uVert > 0.5;
+  // (its shadow: reaching out past the window all round, for its soft edge)
+  bool shadow = uMirror > 1.5;
+  vec2 grow = shadow ? (vec2(${(vi/2).toFixed(4)}, ${(Bn/2).toFixed(4)}) + ${ko.REACH.toFixed(3)}) / vec2(${(vi/2).toFixed(4)}, ${(Bn/2).toFixed(4)}) : vec2(1.0);
+  vec2 pg = position.xy * grow;
+  float al = vt ? -pg.y : pg.x;
+  float ac = vt ? pg.x : pg.y;
+  float wid = vt ? ${vi.toFixed(4)} : ${Bn.toFixed(4)};
+  float s = uS + al;
+  float th;
+  vec3 c = centre(s, th);
+  mat3 F = frame(s, th);
+  vec3 ex = vt ? F[1] : F[0];
+  vec3 ey = vt ? -F[0] : F[1];
+  // the card tilts under the pointer like a print pressed at one corner
+  // (and the studio light slides over it as it turns)
+  vec2 tq = uTilt * ${V2.toFixed(3)};
+  vec3 p = c + F[1] * ac + F[2] * (uLift * ${ry.toFixed(4)} + dot(uv - 0.5, tq));
+  // (round 58, upright) a card wrung about the band's line is drawn larger
+  // on its near side: on the narrow screen it slid off the line, towards
+  // the side the wring brought nearer (the top of the band one way, the
+  // bottom the other, the band leaning off to a side). It is moved back
+  // across by as much, so it stays centred on the line (src: point)
+  if (vt) {
+    float ph = bank(s);
+    p.y -= 0.25 * wid * wid * cos(th) * sin(ph) * cos(ph) / max(cameraPosition.z - c.z, 0.5);
+  }
+  // (normalised below, with the body's turns)
+  vN = F[2] - ex * (tq.x / ${vi.toFixed(4)}) - ey * (tq.y / ${Bn.toFixed(4)});
+  // THE BODY (round 32, src/flex.ts): the sheet as the band's physics has
+  // it here: lifted in its own plane (its edges wave), bowed out of it, and
+  // rolled about the band's line. Its normal turns with it (the roll, and
+  // the slope of the bow and of the roll along the band), so the light
+  // slides over the waves. A sheet flying to its page lies flat
+  float fa = 1.0 - uFly;
+  float mat = uMat + al * uMatK;
+  vec4 fx, fd;
+  flexAt(mat, fx, fd);
+  fx *= fa * uFlexK.x;
+  fd *= fa * uFlexK.x;
+  // the free top and bottom edges (round 34): each strip (its outer
+  // third) bent in or out by the edge field, the top where it is, the
+  // bottom a stretch further on; the bend grows towards the edge
+  vec4 fb, fbd;
+  flexAt(mat + ${(zs*.37).toFixed(4)}, fb, fbd);
+  float eb = fb.w * fa * uFlexK.x;
+  float ebd = fbd.w * fa * uFlexK.x;
+  float eq = ac / wid;
+  float tt = clamp((eq - 0.17) / 0.33, 0.0, 1.0);
+  float tb = clamp((-eq - 0.17) / 0.33, 0.0, 1.0);
+  float wt = tt * tt * (3.0 - 2.0 * tt);
+  float wb = tb * tb * (3.0 - 2.0 * tb);
+  // (their rise across the strip, per unit of height, for the normal)
+  float dwt = 6.0 * tt * (1.0 - tt) / (0.33 * wid);
+  float dwb = -6.0 * tb * (1.0 - tb) / (0.33 * wid);
+  float edge = wt * fx.w + wb * eb;
+  p += F[1] * (fx.x * uFlexK.y + ac * (cos(fx.z) - 1.0)) + F[2] * (fx.y + ac * sin(fx.z) + edge);
+  vN = normalize(vN - fx.z * F[1] - (fd.y + ac * fd.z + wt * fd.w + wb * ebd) * uMatK * F[0] - (dwt * fx.w + dwb * eb) * F[1]);
+  // the entrance: each window rises into its place from a little below and
+  // behind, the bottom edge first, like a print lifted off the table
+  float rin = 1.0 - uIn;
+  p += ey * (-rin * ${(Bn*.32).toFixed(4)} * (1.0 - 0.25 * uv.y)) - F[2] * rin * ${(Bn*.5).toFixed(4)};
+  vBelow = 0.0;
+  vLag = 0.0;
+  if (shadow) p -= F[2] * ${ko.BACK.toFixed(3)};
+  else if (uMirror > 0.5) {
+    // mirrored in the floor just under this window
+    float fy = c.y - ${(Bn/2).toFixed(4)} - uFloorGap;
+    vBelow = p.y - fy;
+    p.y = 2.0 * fy - p.y;
+    vN.y = -vN.y;
+  }
+  // (the band turned a quarter about the view: its length down the screen)
+  if (vt) {
+    p = vec3(p.y, -p.x, p.z);
+    // (the shadow falls a little below the window, the light being above)
+    if (shadow) p.y -= ${ko.DROP.toFixed(3)};
+    vN = vec3(vN.y, -vN.x, vN.z);
+  }
+  vW = p;
+  vec4 clip = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  if (uFly > 0.0 && uMirror < 0.5) {
+    vec2 ndc = clip.xy / clip.w;
+    float z = clip.z / clip.w;
+    vec2 t = mix(uRect.xy, uRect.zw, uv);
+    float rw = uRect.z - uRect.x;
+    float rh = uRect.w - uRect.y;
+    float bow = sin(uv.y * 3.14159);
+    // scrolling the open page: the canvas narrows a little at its edges,
+    // most at the middle of its height (both ways, with the speed)
+    t.x += (0.5 - uv.x) * 2.0 * uSqueeze * rw * 0.014 * (0.5 + 0.5 * bow);
+    t.y += (0.5 - uv.y) * 2.0 * uSqueeze * rh * 0.006;
+    // sliding to the next page: the canvas is drawn along like elastic,
+    // its middle leading, its far edge lagging behind
+    // (round 62: a third more, held or turning: its leading edge bows out,
+    // its trailing edge in, as a bow drawn; its neighbours bend with it, the
+    // same way, so the gaps between them hold)
+    // (round 64: drawn harder, and as much at its sides, where it is seen)
+    t.x += uStretch * rw * 0.085 * bow * (0.65 + 0.35 * (1.0 - abs(uv.x - 0.5) * 2.0));
+    float w = uWob * sin(uv.x * 3.14159);
+    // (a soft breath through the paper; the bend above does the shape)
+    t.y += w * 0.016 * sin(uv.x * 5.0 - uTime * 4.0) * (uRect.w - uRect.y);
+    t.x += w * 0.008 * sin(uv.y * 3.14159 + uTime * 3.0) * (uRect.z - uRect.x);
+    // AS A SHEET OF PAPER: on its way the canvas bends round like a sheet
+    // lifted by its middle: its top and bottom edges arc, its sides curl
+    // away (they draw in and catch a little shade), the middle a touch
+    // ahead of the sides; it lies flat again as it lands. Every open page
+    // bends the same way about its own middle, so they never run into
+    // each other
+    // (round 20: more of a sheet's life in it, in four movements laid over
+    // each other: the arc, deeper; a swing about its upright, one way and
+    // back, that dies as it lands; a wave running along it; one corner
+    // curling over a little, as a page's does)
+    vec2 rq = (uv - 0.5) * 2.0;
+    // (round 64: upright, a neighbour going round the page bends as paper
+    // swept through the air does: its side towards where it goes leads,
+    // its far side trails, and the swing out (uArc) curves it on its way;
+    // it lies flat again as it lands, and going home the other way about)
+    float tmax = uVert > 0.5 && uArc.x != 0.0 ? ${W2.toFixed(2)} : 0.0;
+    float trail = tmax * (0.5 - 0.5 * sign(uArc.x) * rq.x);
+    // (the sides trail the middle a little on the way)
+    float lag = rq.x * rq.x * 0.1;
+    float lmax = 0.1;
+    // (round 65: upright, the page itself swells as it opens and is pressed
+    // in as it closes, as on a computer: on the narrow screen the sides'
+    // trail alone left it nearly flat, and closing it only shrank. Opening,
+    // its corners trail: it comes out as a cushion; closing, the middles of
+    // its four edges and its middle go first: it caves in, its sides drawn
+    // in, as it falls back into its card)
+    if (uVert > 0.5 && uArc.x == 0.0) {
+      float cn = rq.x * rq.x * rq.y * rq.y;
+      lmax = uClose < 0.5 ? ${Jx.OUT.toFixed(2)} : ${Jx.IN.toFixed(2)};
+      lag = lmax * (uClose < 0.5 ? cn : 1.0 - cn);
+    }
+    float fv = clamp((uFly - lag - trail) / (1.0 - lmax - tmax), 0.0, 1.0);
+    ndc = mix(ndc, t, fv);
+    ndc += uArc * sin(3.14159 * fv);
+    float on = 1.0 - uMirror;
+    float bend = sin(3.14159 * uFly) * on;
+    // (round 62: upright, the swing, the wave and the corner's curl a third
+    // as strong: on the narrow screen the sheet turning about as it grew,
+    // with its neighbours going round it, read as a tangle)
+    // (round 65: half, its life kept a little more)
+    float calm = uVert > 0.5 ? 0.5 : 1.0;
+    float swing = sin(6.28318 * uFly) * (1.0 - uFly) * on * calm;
+    float wave = sin(rq.x * 3.4 - uFly * 9.0) * bend * calm;
+    float curl = pow(max(0.0, (rq.x + rq.y) * 0.5), 3.0) * bend * calm;
+    if (uClose < 0.5) {
+      // the arc: top and bottom bow, the sides roll away
+      ndc.y += bend * rh * 0.075 * (1.0 - rq.x * rq.x);
+      ndc.x -= bend * rw * 0.05 * rq.x * rq.x * rq.x;
+      // the swing: the near side grows, the far side shrinks
+      ndc.y += swing * rh * 0.07 * rq.x * rq.y;
+      ndc.x -= swing * rw * 0.025 * rq.y * rq.y * rq.x;
+      // the wave
+      ndc.y += wave * rh * 0.022;
+      // the corner (top right) curling in towards the middle
+      ndc -= vec2(rw, rh) * 0.05 * curl;
+      vLag = bend * rq.x * rq.x * 0.3 + swing * rq.x * 0.12 + curl * 0.6 + max(0.0, -wave) * 0.08 + (uFly - fv);
+    } else {
+      // CLOSING (round 23): the other way round, pressed in. As if a
+      // finger pushed the middle of the sheet away from you: each edge is
+      // drawn in at its middle towards the centre (the more, the further
+      // from the corners), the middle sinks into shade, a faint ripple
+      // runs out from it; it closes from the inside
+      float press = bend;
+      // (upright, the sides drawn in twice as far: the screen is narrow)
+      ndc.y -= sign(rq.y) * press * rh * 0.06 * (1.0 - rq.x * rq.x) * abs(rq.y);
+      ndc.x -= sign(rq.x) * press * rw * (uVert > 0.5 ? 0.07 : 0.035) * (1.0 - rq.y * rq.y) * abs(rq.x);
+      float r = length(rq * vec2(1.0, 0.75));
+      ndc.y += sin(r * 6.0 - uFly * 10.0) * press * rh * 0.012 * r;
+      vLag = press * (1.0 - min(1.0, r)) * 0.32 + (uFly - fv);
+    }
+    gl_Position = vec4(ndc, mix(z, -0.98, uFly), 1.0);
+  } else {
+    gl_Position = clip;
+  }
+}
+
+
+
+======== 10 ======== before: …0);   } else {     gl_Position = clip;   } } `,ty=
+
+uniform sampler2D uTex;    // the print: the name, premultiplied
+uniform sampler2D uTexA;   // ...as the active card prints it (large, bold)
+uniform float uAct;        // 0..1 how much this card is the active one
+uniform sampler2D uPhoto;  // the project's website (its first picture), shared with the sheet
+uniform float uPhotoAspect;
+uniform sampler2D uMask;   // where on the website its picture is (it alone moves)
+uniform float uHasMask;
+uniform float uPageF;      // the window's share of the website's page (it scrolls)
+uniform float uSeed;       // the picture's own (src/core/live.ts)
+uniform float uLive;       // how alive (0 with reduced motion)
+${Oo}
+uniform float uZoom;       // the picture a little larger than its frame...
+uniform float uPar;        // ...so it can drift inside it (uv)
+uniform float uVert;
+uniform float uHasTex;
+${ay}
+#ifdef LIVE_FLOW
+varying vec2 vFlow;
+#else
+// (its reflection: its picture still)
+const vec2 vFlow = vec2(0.0);
+#endif
+uniform float uWhite;  // the card turning into paper (the project sheet)
+uniform float uDim;    // neighbours greyed out behind the sheet
+uniform vec3  uDimTo;
+uniform float uShow;   // (round 118) the band as it is laid out anew: into the page and out of it
+uniform vec3  uPaper;  // the sheet's paper: white on the dark page, a dark canvas on the light one
+uniform vec2  uRad;    // corner radius in uv (x, y)
+uniform float uAlpha;
+uniform float uFly;    // a flying card loses its gloss: the sheet is paper
+uniform float uLift;   // hover: a little more light
+uniform float uFrost;  // 0 the card in front, 1 the ones further off (frosted)
+uniform float uGloss;    // the sheen (panel 50 -> 1)
+uniform float uShade;    // sinking into the background towards the back (0..1)
+uniform vec2  uDepth;    // the band's nearest and farthest depth
+uniform vec3  uBg;
+uniform float uIcon;     // the link icon (0..1, it scales in on hover)
+uniform float uIconSize; // its radius, share of the window's height
+uniform float uMirror;
+uniform float uFloor;    // the reflection's strength (panel 50 -> 1)
+uniform float uIn;
+uniform vec3  uEdge;     // (round 54, upright) the target's height (px), the share of it at the top and at the bottom where the cards go into the page, and how much of them is left at the very edge
+varying vec2 vUv;
+varying float vLag;
+varying vec3 vW;
+varying vec3 vN;
+varying float vBelow;
+
+vec3 studio(vec3 r) {
+  // the softbox: wide and soft, a little to the left, so a card facing you
+  // carries a sheen over its upper half that fades towards the bottom right
+  // (round 15: the broad washes made the cards look over-exposed; the
+  // gloss is now in clear places, crisp lights that read as reflections)
+  // (round 24: glossy-matte, satin: every light a little wider and softer,
+  // as on a lacquer with a fine tooth)
+  float box = exp(-pow((r.y - 0.08) / 0.17, 2.0)) * (1.0 - smoothstep(0.0, 0.55, abs(r.x + 0.1)));
+  float over = exp(-pow((r.y - 0.62) / 0.19, 2.0)) * (1.0 - smoothstep(0.15, 0.7, abs(r.x)));
+  float wash = smoothstep(-0.1, 0.8, r.y) * 0.04;
+  float strip = exp(-pow((r.x + 0.8) / 0.07, 2.0)) * smoothstep(-0.3, 0.3, r.y) * 0.5;
+  // two tall narrow lights (the wave gallery's streaks): as a card bends
+  // and travels, their reflections slide across it as clear vertical bands
+  float tall = (exp(-pow((r.x - 0.2) / 0.03, 2.0)) + 0.75 * exp(-pow((r.x + 0.4) / 0.025, 2.0)))
+             * smoothstep(-0.35, 0.25, r.y) * 0.62;
+  return vec3(1.0, 0.985, 0.96) * (box * 0.42 + over * 0.5 + wash + strip * 0.8 + tall);
+}
+float seg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+}
+
+void main() {
+  vec2 q = abs(vUv - 0.5) - (0.5 - uRad);
+  float d = length(max(q, 0.0) / uRad) - 1.0;
+  float aa = max(fwidth(d), 1e-4) * 1.2;
+#ifdef EDGE_IN
+  // (round 74, a phone: its band drawn without multisampling, so the
+  // window's edge is smoothed wholly inside it: across the line it fades
+  // over, half of that fell outside the window's own triangles, unsmoothed)
+  float a = (1.0 - smoothstep(-2.0 * aa, 0.0, d)) * uAlpha * uIn;
+#else
+  float a = (1.0 - smoothstep(-aa, aa, d)) * uAlpha * uIn;
+#endif
+  if (uMirror > 0.5) a *= uFloor * 0.17 * pow(1.0 - smoothstep(0.0, ${(Bn*.45).toFixed(3)}, vBelow), 1.5) * (1.0 - uFly);
+  if (a < 0.004) discard;
+  // (round 97) all paper (an open page's canvas, its neighbours beside it):
+  // nothing of the picture, its print or its light shows through, and none
+  // of it is worked out; a full screen of it, every frame a page is open
+  // (round 116: drawn by a program of its own, PAPER, src: Ribbon render:
+  // the window's work, never drawn, cost each of its pixels three times
+  // the paper's in the one built for both; the software GPU, 227 ms
+  // against 71 for a computer's open page)
+#ifdef PAPER
+  gl_FragColor = vec4(mix(uPaper * (1.0 - clamp(vLag, 0.0, 0.3) * 0.5), uDimTo, uDim), a);
+#else
+  if (uWhite >= 1.0) {
+    gl_FragColor = vec4(mix(uPaper * (1.0 - clamp(vLag, 0.0, 0.3) * 0.5), uDimTo, uDim), a);
+    return;
+  }
+  float blur = uMirror * 2.5;
+  vec3 base = vec3(0.1);
+  if (uHasTex > 0.5) {
+    // cover-fit the picture to its frame, enlarge it, let it drift (the
+    // way the band runs, src: CARD_ST)
+    // (round 24: every window sharp, the far ones too; round 26: alive,
+    // the reflection keeps still)
+    vec2 st = cardST(vUv);
+    // (round 37, as before round 35: the project's website, alive as in its
+    // page: it scrolls in its window, its picture flows where the mask has
+    // it, its type stays still; the reflection keeps still)
+    vec2 ps = pageUV(st, uPageF, uSeed);
+    float amt = uLive * (1.0 - uMirror) * uHasMask * texture(uMask, ps).r;
+    base = texture(uPhoto, liveAt(ps, uPhotoAspect * uPageF, uSeed, amt, vFlow), blur).rgb;
+    base += vec3(1.0, 0.98, 0.95) * liveSheen(st, uSeed, amt) * (0.3 + 0.7 * smoothstep(0.2, 0.85, dot(base, vec3(0.3, 0.59, 0.11))));
+    // A SLAB OF GLASS (round 35, as on the wave gallery): the picture lies
+    // under thick frosted glass; round its edge the glass shows milky (the
+    // picture seen soft through it, lightened), and where the frosted rim
+    // meets the clear middle a fine bevel catches the light
+    float de = min((0.5 - abs(vUv.x - 0.5)) * ${or.toFixed(4)}, 0.5 - abs(vUv.y - 0.5));
+    float rimBand = (1.0 - smoothstep(0.006, 0.05, de)) * (1.0 - uFly);
+    if (rimBand > 0.001) {
+      // (an explicit level: this branch differs from pixel to pixel)
+      vec3 frosted = mix(textureLod(uPhoto, ps, 5.0 + blur).rgb, vec3(0.9, 0.91, 0.93), 0.3);
+      base = mix(base, frosted, rimBand * rimBand * 0.75);
+    }
+    base += vec3(1.0) * exp(-pow((de - 0.008) / 0.004, 2.0)) * 0.08 * (1.0 - uFly);
+    vec4 print = mix(texture(uTex, vUv, blur), texture(uTexA, vUv, blur), uAct);
+    // the print lifts off as the card flies: the sheet sets its own type
+    print *= 1.0 - smoothstep(0.0, 0.35, uFly);
+    base = base * (1.0 - print.a) + print.rgb;
+    // the arrow bottom right: a dark glassy disc with a white arrow
+    // pointing on, scaling in (0.25 -> 1)
+    if (uIcon > 0.001) {
+      vec2 pq = vec2(vUv.x * ${or.toFixed(4)}, vUv.y);
+      float m = 0.055 + uIconSize;
+      vec2 dd = pq - vec2(${or.toFixed(4)} - m, m);
+      float r = uIconSize * mix(0.25, 1.0, uIcon);
+      float ea = fwidth(pq.y) * 1.1;
+      float disc = smoothstep(ea, -ea, length(dd) - r);
+      vec2 ar = dd / max(r, 1e-4);
+      float l = min(seg(ar, vec2(-0.36, 0.0), vec2(0.36, 0.0)), min(seg(ar, vec2(0.1, 0.26), vec2(0.36, 0.0)), seg(ar, vec2(0.1, -0.26), vec2(0.36, 0.0))));
+      float arrow = smoothstep(0.07 + ea / r, 0.07 - ea / r, l);
+      base = mix(base, mix(base * 0.3 + 0.03, vec3(1.0), arrow), disc * smoothstep(0.0, 0.4, uIcon) * (1.0 - uFly));
+    }
+  }
+
+  vec3 V = normalize(cameraPosition - vW);
+  bool front = uMirror > 0.5 ? !gl_FrontFacing : gl_FrontFacing;
+  vec3 N = normalize(vN) * (front ? 1.0 : -1.0);
+  float nv = max(dot(N, V), 0.0);
+  vec3 L = normalize(vec3(-0.25, 0.75, 0.6));
+
+  vec3 c;
+  if (front) {
+    // (round 38: the picture keeps its own whites and colours: the light
+    // only shades the slopes of the bends a little; it had dimmed every
+    // card to 60-80 %, a grey veil over the white websites)
+    c = base * (0.86 + 0.2 * max(dot(N, L), 0.0)) * mix(0.94, 1.02, vUv.y);
+  } else {
+    c = vec3(0.045);
+  }
+  float g = (1.0 - uFly) * (1.0 - uMirror) * uGloss;
+  // (round 110: none in a reflection, nor on a card in flight: not worked
+  // out there, its studio's lights six exp and pow a pixel)
+  if (g > 0.0) {
+    vec3 R = reflect(-V, N);
+    float F = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
+    float spec = pow(max(dot(N, normalize(L + V)), 0.0), 45.0);
+    c += studio(R) * mix(0.26, 1.0, F) * (1.0 + 0.35 * uLift) * g + spec * 0.26 * g;
+  }
+  // the matte in it: a fine film over the picture (a touch less contrast)
+  // and a soft sheen where the window turns away
+  if (front) {
+    c = c * (1.0 - 0.025 * g);
+    c += vec3(1.0, 0.99, 0.97) * pow(1.0 - nv, 2.0) * 0.06 * g;
+  }
+  // the cards further off sit behind matte glass, milky, quieter, and every
+  // card has a thin bright edge, a glass plate's
+  float fr = uFrost * (1.0 - uFly);
+  vec3 milk = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.55) * 0.7 + vec3(0.165, 0.17, 0.18);
+  c = mix(c, milk, fr * 0.07); // (a faint haze for depth only)
+  vec2 ed = min(vUv, 1.0 - vUv) / max(fwidth(vUv), vec2(1e-5));
+  float px = min(min(ed.x, ed.y), max(-d, 0.0) / max(fwidth(d), 1e-4));
+  float rim = exp(-px / 1.1) * (0.55 + 0.45 * vUv.y);
+  c += vec3(0.9, 0.93, 1.0) * rim * 0.32 * (1.0 - uFly) * (front ? 1.0 : 0.4);
+  // the windows towards the back sink into the page
+  float depth = cameraPosition.z - vW.z;
+  float back = clamp((depth - uDepth.x) / max(uDepth.y - uDepth.x, 1e-3), 0.0, 1.0);
+  c = mix(c, uBg, back * uShade * 0.5 * (1.0 - uFly));
+  // (upright, the band runs off the screen's top and bottom under the
+  // corner labels: there it fades into the page, so they read)
+  if (uEdge.y > 0.0) {
+    float ey = gl_FragCoord.y / uEdge.x;
+    float keep = mix(uEdge.z, 1.0, smoothstep(0.0, uEdge.y, ey) * smoothstep(0.0, uEdge.y, 1.0 - ey));
+    c = mix(uBg, c, mix(keep, 1.0, uFly));
+  }
+  c = mix(c, base, uFly);
+  c = mix(c, uPaper, uWhite);
+  // the bend catches a little shade where the sheet trails
+  c *= 1.0 - clamp(vLag, 0.0, 0.3) * 0.5;
+  c = mix(c, uDimTo, uDim);
+  c = mix(uBg, c, uShow);
+  gl_FragColor = vec4(c, a);
+#endif
+}
+
+
+
+======== 11 ======== before: …= vec4(c, a); #endif } `,ny=Ae?{EDGE_IN:""}:{},$2=
+
+uniform float uShadow;   // the shadows' strength
+uniform float uIn;
+uniform float uAlpha;
+uniform float uFly;
+uniform float uShow;
+uniform vec3  uBg;
+varying vec2 vUv;
+void main() {
+  vec2 h = vec2(${(vi/2).toFixed(4)}, ${(Bn/2).toFixed(4)});
+  vec2 lp = abs((vUv - 0.5) * 2.0 * (h + ${ko.REACH.toFixed(3)})) - (h - 0.06);
+  float sd = length(max(lp, 0.0)) + min(max(lp.x, lp.y), 0.0) - 0.06;
+  // (falling away from the window's edge like a blur's: soft from the start)
+  float fall = 1.0 - smoothstep(-0.1, ${(ko.REACH*.95).toFixed(3)}, sd);
+  float sa = fall * fall * uShadow * uIn * uAlpha * (1.0 - uFly) * uShow;
+  if (sa < 0.004) discard;
+  gl_FragColor = vec4(uBg * 0.55, sa);
+}
+
+
+
+======== 12 ======== before: …rd;   gl_FragColor = vec4(uBg * 0.55, sa); } `,Y2=
+
+uniform float uId;
+uniform vec2 uRad;
+varying vec2 vUv;
+void main() {
+  vec2 q = abs(vUv - 0.5) - (0.5 - uRad);
+  if (length(max(q, 0.0) / uRad) > 1.0) discard;
+  gl_FragColor = vec4((uId + 1.0) / 255.0, vUv, 1.0);
+}
+
+
+
+======== 13 ======== before: …gl_Position = vec4(position.xy, 0.0, 1.0); } `,Im=
+
+float wob(float a, float t) {
+  return 0.42 * sin(3.0 * a + t * 1.3) + 0.3 * sin(5.0 * a - t * 1.7 + 1.0)
+       + 0.18 * sin(2.0 * a + t * 0.9 + 2.0) + 0.1 * sin(7.0 * a + t * 2.3 + 4.0);
+}
+// (p and h.xy px, y down; h.z its radius, h.w its wobble; t its clock):
+// 1 deeper in than soft px, 0 past it
+float horizonIn(vec2 p, vec4 h, float t, float soft) {
+  vec2 d = p - h.xy;
+  float Rh = h.z * (1.0 + h.w * wob(atan(d.y, d.x), t));
+  return clamp((Rh - length(d)) / soft, 0.0, 1.0);
+}
+
+
+
+======== 14 ======== before: … clamp((Rh - length(d)) / soft, 0.0, 1.0); } `,rA=
+
+precision highp float;
+uniform sampler2D tRibbon;
+uniform sampler2D tList;
+uniform int   uA;        // outside: the page (0 the ribbon, 1 the list)
+uniform int   uB;        // inside the hole: a page, or space (2)
+uniform vec2  uRes;      // CSS px
+uniform float uTime;
+uniform float uOn;       // 0: layer A as it is
+uniform vec2  uC;        // centre (px, y down)
+uniform float uR;        // horizon radius (px)
+uniform float uBlob;     // organic wobble of the horizon (share of the radius)
+uniform float uMass;     // Einstein radius as a share of the horizon
+uniform float uReach;    // how far out the lensing carries (in radii)
+uniform float uSpin;     // swirl at the horizon (rad)
+uniform float uWave;     // breathing of the swirl (rad)
+uniform float uRipple;   // (round 89) waves running out from it over the page (1: as at rest)
+uniform float uChroma;   // colour split of the lensing
+uniform float uGlow;     // photon ring and halo
+uniform vec3  uTint;     // their colour
+uniform float uIris;     // oil-slick colours in the ring
+uniform float uZoom;     // inside: the next page seen from closer (<1)
+uniform float uShade;    // inside: dark band along the horizon (px)
+uniform float uVoidFade; // space shows (0..1)
+uniform float uWarp;     // flight speed through the stars (rest ~0.03)
+uniform float uFlight;   // how far we have flown (the speed, integrated)
+uniform float uQuality;  // 1: four star layers and the nebula's detail; 0: two
+uniform float uLight;    // the light page: space is pearl, its specks ink, the ring a dark oil-slick line
+uniform vec3  uBg;       // the page
+uniform float uNeon;     // the neon palette: 0 cold (teal, cyan, blue, green), 1 pink (magenta, violet, rose)
+varying vec2 vUv;
+
+vec2 toUv(vec2 p) { return vec2(p.x / uRes.x, 1.0 - p.y / uRes.y); }
+
+float h21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y);
+}
+
+// NEON: the colours of the stars, the dust and the rim
+vec3 pal(float i) {
+  vec3 c0 = i < 0.5 ? vec3(0.0, 1.0, 0.78) : i < 1.5 ? vec3(0.05, 0.78, 1.0) : i < 2.5 ? vec3(0.22, 0.42, 1.0) : vec3(0.35, 1.0, 0.42);
+  vec3 c1 = i < 0.5 ? vec3(1.0, 0.22, 0.72) : i < 1.5 ? vec3(0.7, 0.3, 1.0) : i < 2.5 ? vec3(1.0, 0.42, 0.55) : vec3(0.45, 0.45, 1.0);
+  return mix(c0, c1, uNeon);
+}
+vec3 neonAt(float x) {
+  x = fract(x) * 4.0;
+  float i = floor(x);
+  return mix(pal(i), pal(mod(i + 1.0, 4.0)), smoothstep(0.0, 1.0, fract(x)));
+}
+
+// Stars flying towards you: each layer is a grid of cells, one star per
+// cell (or none); a layer's scale shrinks as it comes closer (stars spread
+// out from the centre and grow), and it fades in far and out near. Sizes
+// are worked in pixels so a star stays a soft round point at any distance.
+vec3 starsAt(vec2 q, float s) {
+  vec3 c = vec3(0.0);
+  float streak = clamp((uWarp - 0.04) * 3.0, 0.0, 3.0);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    if (fi >= 2.0 + 2.0 * uQuality) break;
+    float depth = fract(fi * 0.25 + uFlight);
+    float scale = mix(16.0, 1.2, depth);
+    vec2 uv = q * scale + fi * 17.31;
+    vec2 id = floor(uv);
+    float n = h21(id + fi * 3.7);
+    // (the light page keeps the brighter third of them: fewer, cleaner)
+    if (n < 0.5 + 0.2 * uLight) continue;
+    vec2 o = vec2(h21(id + 1.3), h21(id + 7.9)) - 0.5;
+    vec2 dpx = (fract(uv) - 0.5 - o * 0.8) * s / scale;
+    // in flight the star is drawn out along its way from the centre
+    vec2 rad = normalize(q + 1e-4);
+    float along = dot(dpx, rad);
+    dpx += rad * along * (1.0 / (1.0 + streak * depth * 4.0) - 1.0);
+    float r = mix(0.55, 1.6, (n - 0.5) * 2.0) * (0.8 + depth * 1.8);
+    float d2 = dot(dpx, dpx);
+    // a hot core and a neon glow around it
+    float core = exp(-d2 / (r * r)) + 0.22 * exp(-d2 / (r * r * 10.0));
+    float fade = smoothstep(0.0, 0.3, depth) * smoothstep(1.0, 0.82, depth);
+    float tw = 0.65 + 0.35 * sin(uTime * (1.5 + n * 4.0) + n * 40.0);
+    float hh = h21(id + 5.1);
+    vec3 col = mix(mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.88, 0.74), hh), pal(floor(hh * 4.0)), 0.6 + 0.4 * uLight);
+    c += col * core * fade * tw * 1.15;
+  }
+  return c;
+}
+
+// a faint nebula in the light of the ring, drifting
+vec3 nebulaAt(vec2 q) {
+  vec2 p = q * 2.2 + vec2(uTime * 0.012, -uTime * 0.008);
+  float n = vnoise(p) * 0.6 + vnoise(p * 2.1 + 3.7) * 0.3;
+  if (uQuality > 0.5) n += vnoise(p * 4.3 - 1.9) * 0.15;
+  n = smoothstep(0.34, 0.95, n);
+  vec3 tint = mix(neonAt(q.x * 0.6 + q.y * 0.4 + uTime * 0.01), vec3(0.45, 0.4, 0.9), 0.25 + 0.2 * sin(q.x * 3.0 + uTime * 0.05));
+  // brighter towards the rim, quiet behind the type in the middle
+  return tint * n * 0.3 * smoothstep(0.05, 0.45, length(q));
+}
+
+// a streak of light across the dark every few seconds
+vec3 shootingAt(vec2 q) {
+  float cyc = floor(uTime / 6.5);
+  float k = fract(uTime / 6.5) / 0.14;
+  if (k > 1.0) return vec3(0.0);
+  vec2 a = vec2(h21(vec2(cyc, 1.0)), h21(vec2(cyc, 2.0))) - 0.5;
+  vec2 dir = normalize(vec2(h21(vec2(cyc, 3.0)) - 0.5, h21(vec2(cyc, 4.0)) - 0.5) + 1e-3);
+  vec2 head = a * 0.8 + dir * (k * 0.9);
+  vec2 d = q - head;
+  float t = dot(d, -dir);
+  float w = length(d + dir * t);
+  float tail = smoothstep(0.22, 0.0, t) * step(0.0, t);
+  return vec3(0.9, 0.95, 1.0) * exp(-w * w / 1.2e-6) * tail * sin(3.14159 * k);
+}
+
+// Particles: fine coloured dust whirling slowly round the centre (faster
+// near it, as if drawn in), twinkling; and now and then a four-pointed
+// glint that swells and fades. Worked in pixels like the stars.
+vec2 rot2(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+vec3 dustAt(vec2 q, float s) {
+  vec3 c = vec3(0.0);
+  float r = length(q);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    if (fi >= 2.0 + uQuality) break;
+    float ang = uTime * (0.04 + 0.025 * fi) + (0.32 + 0.1 * fi) / (r + 0.18) + uFlight * 0.6;
+    vec2 w = rot2(q, ang);
+    float scale = 20.0 + fi * 13.0;
+    vec2 uv = w * scale + fi * 9.17 + vec2(0.0, uTime * 0.03 * (fi + 1.0));
+    vec2 id = floor(uv);
+    float n = h21(id + fi * 5.3);
+    if (n > 0.38 - 0.2 * uLight) continue;
+    vec2 o = vec2(h21(id + 2.1), h21(id + 8.3)) - 0.5;
+    vec2 dpx = (fract(uv) - 0.5 - o * 0.7) * s / scale;
+    float rr = 0.45 + 1.0 * h21(id + 3.3);
+    float core = exp(-dot(dpx, dpx) / (rr * rr));
+    float hue = h21(id + 4.4);
+    vec3 col = pal(floor(hue * 4.0));
+    float tw = 0.45 + 0.55 * sin(uTime * (1.6 + n * 9.0) + n * 60.0);
+    c += col * core * tw * (0.55 + 0.35 * fi);
+  }
+  // glints
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float life = fract(uTime * (0.09 + 0.02 * fi) + fi * 0.37);
+    float cyc = floor(uTime * (0.09 + 0.02 * fi) + fi * 0.37);
+    vec2 pos = (vec2(h21(vec2(fi, cyc)), h21(vec2(cyc, fi + 3.0))) - 0.5) * vec2(1.3, 0.95);
+    vec2 d = (q - pos) * s;
+    // (round 83) off both its arms, further than 10 px from either, a glint
+    // adds less than a tenth of a level of light: not worked out there (it
+    // was, all six, for every pixel of space)
+    if (min(abs(d.x), abs(d.y)) > 10.0) continue;
+    float amp = pow(sin(3.14159 * life), 4.0);
+    float g = exp(-dot(d, d) / 5.0) + 0.55 * (exp(-abs(d.x) / 1.1) * exp(-abs(d.y) / 16.0) + exp(-abs(d.y) / 1.1) * exp(-abs(d.x) / 16.0));
+    c += mix(vec3(1.0), pal(mod(fi, 4.0)), 0.55) * g * amp * mix(0.9, 0.45, uLight);
+  }
+  return c;
+}
+
+
+// Space: the stars, the nebula, the dust
+vec3 voidAt(vec2 p) {
+  float s = min(uRes.x, uRes.y);
+  vec2 q = (p - uC) / s;
+  // the type of the newsletter and the profile sits in the middle: the
+  // stars there are dimmer; on the light page (round 42) the block the type
+  // takes (an oval about it) is clear of them, so they never run into a
+  // letter, and they stand round it
+  float calm = mix(0.45, 1.0, smoothstep(0.08, 0.36, length(q)));
+  calm = mix(calm, smoothstep(0.85, 1.25, length(q / vec2(0.31, 0.21))), uLight);
+  vec3 c = (starsAt(q, s) * calm + dustAt(q, s) * calm + nebulaAt(q) * (1.0 - 0.7 * uLight) + shootingAt(q)) * uVoidFade;
+  if (uLight > 0.5) {
+    // the light page: pale pearl space, a little deeper towards the rim;
+    // the stars and the dust are drawn in ink (their colours kept, darker),
+    // the nebula a faint wash of tint
+    float r = length(q);
+    vec3 pearl = mix(vec3(0.985, 0.982, 0.975), vec3(0.9, 0.905, 0.925), smoothstep(0.1, 0.75, r));
+    pearl += 0.025 * (0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + r * 0.8 + uTime * 0.02)));
+    // the stars and the dust as neon on pearl: the colour itself, a little
+    // softened, crisp points (round 42: no wide glow round each, it read as
+    // coloured smudges over the type)
+    float lv = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
+    vec3 hue = c / max(max(c.r, max(c.g, c.b)), 1e-3);
+    vec3 neonC = mix(hue, vec3(1.0), 0.18);
+    c = mix(pearl, neonC, smoothstep(0.1, 0.65, lv) * 0.85);
+    c = mix(uBg, c, uVoidFade);
+  }
+  return c;
+}
+
+// a page: the ribbon (0) or the list (1)
+// (round 83: space only ever lies inside the hole, src: main; it was worked
+// in here as a third kind, and the program carried it four times over, once
+// for each look outside)
+vec3 page(int id, vec2 p) {
+  vec2 uv = clamp(toUv(p), 0.001, 0.999);
+  return id == 1 ? texture2D(tList, uv).rgb : texture2D(tRibbon, uv).rgb;
+}
+
+${Im}
+
+void main() {
+  vec2 p = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
+#ifdef SHUT
+  // (round 116) shut (src: Portal shut): the page as it is, and nothing else
+  // in the pass (the hole's work, never drawn, cost a computer's every pixel
+  // ten times the page's one read: the software GPU, 502 ms against 45, all
+  // the while a page lay open)
+  gl_FragColor = vec4(page(uA, p), 1.0);
+#else
+  if (uOn < 0.5) { gl_FragColor = vec4(page(uA, p), 1.0); return; }
+
+  vec2 d = p - uC;
+  float L = max(length(d), 1e-3);
+  vec2 dir = d / L;
+  float ang = atan(d.y, d.x);
+  float Rh = uR * (1.0 + uBlob * wob(ang, uTime));
+  float e = L - Rh;                       // > 0 outside the horizon
+
+  float inside = clamp(0.5 - e, 0.0, 1.0);
+  vec3 A = vec3(0.0);
+  vec3 B = vec3(0.0);
+  // --- outside: the page, lensed and dragged round
+  if (inside < 1.0) {
+    float E = Rh * uMass;
+    float fall = 1.0 / (1.0 + pow(max(e, 0.0) / (Rh * uReach + 1.0), 2.0));
+    float shift = E * E / max(L, Rh) * fall;
+    float sw = (uSpin + uWave * sin(uTime * 0.7) + 0.35 * uWave * sin(uTime * 1.9 + 1.0)) * pow(Rh / max(L, Rh), 2.0);
+    float cs = cos(sw), sn = sin(sw);
+    vec2 rd = vec2(cs * dir.x - sn * dir.y, sn * dir.x + cs * dir.y);
+    // (round 89) WAVES: rings running out from the horizon over the page, the
+    // page bent by them as water bends what lies under it, dying away with
+    // the distance; waves only, nothing lit or shaded
+    float ro = max(e, 0.0);
+    shift -= uRipple * sin(ro / (Rh * 0.17 + 9.0) * 6.2832 - uTime * 3.4) * exp(-ro / (Rh * 0.85 + 40.0)) * (Rh * 0.024 + 2.0);
+    // (the split shows twice as loud on white: half on the light page)
+    float ch = uChroma * mix(1.0, 0.5, uLight);
+    // (round 110: one read where the split parts them by under a quarter of
+    // a pixel: the page far out, and all of it with no split)
+    if (abs(shift * ch) < 0.25) A = page(uA, uC + rd * (L - shift));
+    else A = vec3(
+      page(uA, uC + rd * (L - shift * (1.0 - ch))).r,
+      page(uA, uC + rd * (L - shift)).g,
+      page(uA, uC + rd * (L - shift * (1.0 + ch))).b
+    );
+    // the shadow just outside the horizon
+    // (on the light page a soft grey, not a pit of black)
+    A *= 1.0 - min(uMass, 1.0) * mix(0.8, 0.38, uLight) * exp(-max(e, 0.0) / (Rh * 0.16 + 3.0)) * step(0.5, uR);
+  }
+  // --- inside: the next page (or space), coming through
+  if (inside > 0.0) {
+    B = uB == 2 ? voidAt(uC + d * uZoom) : page(uB, uC + d * uZoom);
+    B = mix(B * mix(0.0, 0.55, uLight), B, smoothstep(0.0, max(uShade, 0.001), -e));
+  }
+
+  vec3 col = mix(A, B, inside);
+
+  // --- the photon ring: a thin line of light on the horizon, streaked and
+  // turning, and a faint halo wound into slow spiral arms
+  // (round 110: only near it: beyond seven lengths of its widest glow from
+  // the horizon all of its light together is under a fifth of one of 256
+  // steps; worked out over all of a phone's screen, every frame it is open)
+  float reach = 7.0 * (uLight > 0.5 ? Rh * 0.09 + 10.0 : max(Rh * 0.08 + 5.0, Rh * 0.045 + 6.0));
+  if (abs(e) >= reach) { gl_FragColor = vec4(col, 1.0); return; }
+  float streak = 0.55 + 0.45 * sin(ang * 6.0 - uTime * 2.2 + 2.0 * sin(ang * 3.0 + uTime * 0.9));
+  vec3 irid = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + ang * 0.32 + uTime * 0.08));
+  // the rim: a neon tube running round in the far side's colours
+  vec3 neon = neonAt(ang / 6.2832 * 2.0 + uTime * 0.06);
+  vec3 light = mix(mix(uTint, neon, 0.6), irid, uIris * 0.35) * (0.6 + 0.4 * streak);
+  float line = exp(-pow(e / 2.0, 2.0));
+  // its glow, both sides of the horizon
+  float glowR = exp(-abs(e) / (Rh * 0.045 + 6.0));
+  float arms = 0.5 + 0.5 * sin(ang * 3.0 + log(max(L, 1.0)) * 7.0 - uTime * 1.4);
+  float halo = exp(-max(e, 0.0) / (Rh * 0.08 + 5.0)) * step(0.0, e) * (0.6 + 0.8 * arms);
+  if (uLight > 0.5) {
+    // on white light shows as colour: the rim a saturated neon line with a
+    // thin bright core, its glow a tint breathing out round it, wound into
+    // the arms
+    // (lighter and wider than before: neon light, not a dark line)
+    float glowW = exp(-abs(e) / (Rh * 0.09 + 10.0));
+    col = mix(col, mix(neon, vec3(1.0), 0.25), clamp(glowW * 0.4 * uGlow, 0.0, 1.0));
+    col = mix(col, neon, clamp(glowR * 0.42 * uGlow, 0.0, 1.0));
+    col = mix(col, neon * (0.9 + 0.1 * streak), clamp(line * uGlow, 0.0, 1.0));
+    col = mix(col, vec3(1.0), clamp(exp(-pow(e / 0.8, 2.0)) * 0.6 * uGlow, 0.0, 1.0));
+    col = mix(col, mix(neon, vec3(1.0), 0.3), clamp(halo * 0.22 * streak * uGlow, 0.0, 1.0));
+  } else {
+    col += light * uGlow * (line * 1.5 + halo * 0.3 * streak) + neon * uGlow * glowR * 0.45;
+  }
+  gl_FragColor = vec4(col, 1.0);
+#endif
+}
+
+
+
+======== 15 ======== before: …gl_Position = vec4(position.xy, 0.0, 1.0); } `,oA=
+
+uniform sampler2D uTex;
+uniform vec2  uRes;
+uniform float uTop[${Pa}];
+uniform float uBot[${Pa}];
+uniform int   uN;
+uniform float uOpen;
+uniform float uSpan;  // the reveal's length, in its own steps (see paint)
+uniform float uDots;
+uniform vec4  uLens;  // (round 108) the names swelling under the pointer: where (px), how far (px), how much
+// (round 110) the name pointed at (its box, px: x0, y0, x1, y1; none: x0
+// past x1): the others step back; and the line under the name the keyboard
+// is on. Printed in the names' picture, each was the whole of it drawn and
+// sent to the GPU again, as the pointer came to a name and as it left one
+uniform vec4  uPoint;
+uniform vec4  uFocus;
+varying vec2 vUv;
+// (round 28) the names come in as the type does everywhere on the site:
+// letter by letter, each one whole, fading up from nothing and rising a
+// hair, left to right along a line, each line a moment after the one above
+// (no blur: it read as neon). The letter's place along its line is printed
+// in blue under it (paint); two taps while it plays, one after.
+bool within(vec2 p, vec4 b) { return p.x >= b.x && p.x <= b.z && p.y >= b.y && p.y <= b.w; }
+vec3 ink(vec2 p) {
+  vec3 m = texture2D(uTex, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y)).rgb;
+  if (uPoint.x <= uPoint.z && !within(p, uPoint)) m.rg *= 0.32;
+  if (within(p, uFocus)) m.r = 1.0;
+  return m;
+}
+// (round 108, the owner's word: on the FULL page the finger is as it is
+// everywhere; only the names under it swell, round, as through a drop of
+// water, the name pointed at the most, those about it less and less)
+vec2 lensed(vec2 p) {
+  if (uLens.w <= 0.0) return p;
+  vec2 d = p - uLens.xy;
+  return uLens.xy + d * (1.0 - uLens.w * exp(-dot(d, d) / (uLens.z * uLens.z)));
+}
+void main() {
+  vec2 px = lensed(vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y));
+  float y = px.y;
+  float a = 0.0; // the names over the page (and over the picture under the pointer)
+  if (uOpen >= 0.999) {
+    vec3 m = ink(px);
+    a = clamp(m.r + m.g * 0.55 * uDots, 0.0, 1.0);
+  } else if (uOpen > 0.0) {
+    // the line this pixel belongs to (its band, with room for the rise)
+    // (the nearest line: its own glyphs only, never a neighbour's)
+    float li = -1.0, lh = 1.0, lt = 0.0, lb = 0.0, best = 1e9;
+    for (int i = 0; i < ${Pa}; i++) {
+      if (i >= uN) break;
+      float dc = abs(y - 0.5 * (uTop[i] + uBot[i]));
+      if (dc < best && y >= uTop[i] - 12.0 && y < uBot[i] + 12.0) {
+        best = dc;
+        li = float(i);
+        lt = uTop[i];
+        lb = uBot[i];
+        lh = lb - lt;
+      }
+    }
+    if (li >= 0.0) {
+      // (steps: a line 0.1 after the one above, a letter 0.012 after the
+      // one before it, each taking 0.12 to come)
+      float ci = floor(ink(px).b * 255.0 + 0.5);
+      float k = uOpen * uSpan - (li * 0.1 + ci * 0.012);
+      float t = clamp(k / 0.12, 0.0, 1.0);
+      float e = 1.0 - pow(1.0 - t, 3.0);
+      vec2 p = px - vec2(0.0, (1.0 - e) * 0.16 * lh);
+      vec3 m = ink(p) * step(lt, p.y) * step(p.y, lb);
+      a = clamp(m.r + m.g * 0.55 * uDots, 0.0, 1.0) * t * (2.0 - t);
+    }
+  }
+  // printed in difference (the page's ink on its own page: dark on the
+  // light one, light on the dark one; over the picture the letters invert
+  // it, so the name pointed at reads on any photograph)
+  gl_FragColor = vec4(vec3(a), a);
+}
+
+
+
+======== 16 ======== before: …ograph)   gl_FragColor = vec4(vec3(a), a); } `,lA=
+
+uniform vec4 uRect;   // centre x, y, width, height (px, y down)
+uniform vec2 uVel;    // its speed (px/s, y down), springy
+uniform float uSpin;  // its turn (rad)
+uniform vec2 uView;
+// (round 110) the two pictures' flows at this point (src/core/live.ts), for
+// its pixels: a website's only, where it has a mask
+uniform vec2 uCropA;
+uniform vec2 uCropB;
+uniform vec4 uLiveAB;
+uniform vec4 uPageAB;
+uniform float uLive;
+${No}
+varying vec2 vUv;
+varying vec2 vFlowA;
+varying vec2 vFlowB;
+vec2 flowOf(vec2 crop, float seed, float asp, float f, float hm) {
+  return uLive > 0.0 && hm > 0.5 ? liveFlow(pageUV((uv - 0.5) * crop + 0.5, f, seed), asp * f, seed) : vec2(0.0);
+}
+void main() {
+  vUv = uv;
+  vFlowA = flowOf(uCropA, uLiveAB.x, uLiveAB.y, uPageAB.x, uPageAB.y);
+  vFlowB = flowOf(uCropB, uLiveAB.z, uLiveAB.w, uPageAB.z, uPageAB.w);
+  vec2 q = (uv - 0.5) * uRect.zw;
+  q.y = -q.y;                                   // y down, like the screen
+  // ELASTIC: drawn out along its way and narrower across it...
+  float sp = length(uVel);
+  vec2 dir = sp > 1.0 ? uVel / sp : vec2(1.0, 0.0);
+  float st = min(sp * 0.00014, 0.27);   // (round 118: a little more give)
+  float along = dot(q, dir);
+  q += dir * along * st - (q - dir * along) * st * 0.45;
+  // ...and like jelly: the middle leads, the corners lag behind
+  vec2 r = (uv - 0.5) * 2.0;
+  float lag = dot(r, r) * 0.5;
+  q -= uVel * 0.02 * lag;
+  // a turn, like a print held by its top swinging
+  float c = cos(uSpin), s = sin(uSpin);
+  q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+  vec2 px = uRect.xy + q;
+  gl_Position = vec4(px.x / uView.x * 2.0 - 1.0, 1.0 - px.y / uView.y * 2.0, 0.0, 1.0);
+}
+
+
+
+======== 17 ======== before: ….0, 1.0 - px.y / uView.y * 2.0, 0.0, 1.0); } `,cA=
+
+uniform sampler2D uA;
+uniform sampler2D uB;
+uniform float uMix;    // 0 picture A, 1 picture B
+uniform vec2 uCropA;
+uniform vec2 uCropB;
+uniform float uAlpha;
+uniform vec4 uRect;
+uniform vec4 uLiveAB;  // the two pictures alive: seed A, aspect A, seed B, aspect B
+uniform vec4 uPageAB;  // the window's share of the page A, has a mask A, the same for B
+uniform sampler2D uMaskA;
+uniform sampler2D uMaskB;
+uniform float uLive;
+varying vec2 vUv;
+varying vec2 vFlowA;
+varying vec2 vFlowB;
+${Oo}
+// (as src/ribbon.ts reads a card's website)
+vec3 site(sampler2D tex, sampler2D mask, vec2 st, float seed, float asp, float f, float hm, vec2 flow) {
+  vec2 ps = pageUV(st, f, seed);
+  float amt = uLive * hm * texture2D(mask, ps).r;
+  vec3 c = texture2D(tex, liveAt(ps, asp * f, seed, amt, flow)).rgb;
+  return c + vec3(1.0, 0.98, 0.95) * liveSheen(st, seed, amt) * (0.3 + 0.7 * smoothstep(0.2, 0.85, dot(c, vec3(0.3, 0.59, 0.11))));
+}
+void main() {
+  vec2 sa = (vUv - 0.5) * uCropA + 0.5;
+  vec2 sb = (vUv - 0.5) * uCropB + 0.5;
+  // (round 110: each only while it shows)
+  vec3 a = uMix < 1.0 ? site(uA, uMaskA, sa, uLiveAB.x, uLiveAB.y, uPageAB.x, uPageAB.y, vFlowA) : vec3(0.0);
+  vec3 b = uMix > 0.0 ? site(uB, uMaskB, sb, uLiveAB.z, uLiveAB.w, uPageAB.z, uPageAB.w, vFlowB) : vec3(0.0);
+  vec3 c = mix(a, b, uMix);
+  vec2 q = abs(vUv - 0.5) * uRect.zw - (uRect.zw * 0.5 - 6.0);
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 6.0;
+  gl_FragColor = vec4(c, uAlpha * clamp(0.5 - d, 0.0, 1.0));
+}
+
+
+
+======== 18 ======== before: …uAlpha * clamp(0.5 - d, 0.0, 1.0)); } `,Af=900,hA=
+
+vec3 neon(float i) {
+  return i < 0.5 ? vec3(0.0, 1.0, 0.82) : i < 1.5 ? vec3(0.15, 0.8, 1.0) : i < 2.5 ? vec3(0.35, 0.55, 1.0) : vec3(0.4, 1.0, 0.55);
+}
+// on the light page: clean light neon (no deep blue: on white it looked
+// like dust), cyan, teal, lilac, mint
+vec3 neonL(float i) {
+  return i < 0.5 ? vec3(0.0, 0.78, 1.0) : i < 1.5 ? vec3(0.0, 0.84, 0.72) : i < 2.5 ? vec3(0.62, 0.48, 1.0) : vec3(0.3, 0.9, 0.58);
+}
+
+
+
+======== 19 ======== before: …3(0.62, 0.48, 1.0) : vec3(0.3, 0.9, 0.58); } `,uA=
+
+attribute vec4 aStar;  // x, y (0..1 of the screen), depth phase, seed
+uniform vec2  uView;   // px
+uniform float uTime;
+uniform float uDpr;
+uniform float uOpen;
+uniform vec2  uMouse;  // px (far away when there is none)
+uniform vec2  uPar;    // the pointer from the middle, -1..1 (eased)
+uniform vec4  uAvoid;  // the names' box, px
+uniform float uLight;
+varying float vA;
+varying vec3  vCol;
+varying float vGlint;
+${hA}
+void main() {
+  float s = aStar.w;
+  float kind = fract(s * 5.7);             // < 0.32 pollen, > 0.95 glint, else star
+  bool dust = kind < 0.32;
+  vGlint = kind > 0.95 ? 1.0 : 0.0;
+  vec2 C = uView * 0.5;
+  vec2 base = aStar.xy * uView;
+  // the flight: depth runs from far to near, over about a minute
+  float z = fract(aStar.z + uTime * (0.012 + 0.01 * fract(s * 3.1)));
+  float d = dust ? aStar.z : z;
+  vec2 p = dust ? base : C + (base - C) * mix(0.55, 1.5, z);
+  float life = dust ? 1.0 : smoothstep(0.0, 0.2, z) * smoothstep(1.0, 0.8, z);
+  // pollen drifts on slow swirls
+  if (dust) {
+    float t = uTime * (0.12 + 0.1 * fract(s * 9.1));
+    p += vec2(sin(t + s * 31.0) + 0.5 * sin(t * 2.3 + s * 7.0), cos(t * 0.8 + s * 17.0) + 0.5 * cos(t * 1.7 + s * 3.0)) * (18.0 + 30.0 * fract(s * 2.3));
+  } else {
+    p += vec2(sin(uTime * 0.05 + s * 6.28), cos(uTime * 0.04 + s * 5.1)) * (4.0 + 8.0 * d);
+  }
+  // depth against the pointer
+  p -= uPar * (5.0 + 26.0 * d);
+  // the wake round the pointer
+  vec2 to = p - uMouse;
+  float R = 150.0;
+  float near = exp(-dot(to, to) / (R * R));
+  p += normalize(to + 1e-3) * near * (22.0 + 34.0 * d);
+  // few and faint over the names
+  vec2 q = clamp(p, uAvoid.xy, uAvoid.zw);
+  float keep = mix(0.1, 1.0, smoothstep(6.0, 70.0, length(p - q)));
+  float tw = 0.5 + 0.5 * sin(uTime * (0.7 + s * 2.6) + s * 41.0);
+  tw = mix(tw, 1.0, near);
+  // a glint swells now and then
+  float g = vGlint * pow(max(0.0, sin(uTime * (0.35 + s * 0.4) + s * 50.0)), 6.0);
+  vA = keep * uOpen * life * mix(0.3, 1.0, d) * (0.35 + 0.65 * tw) * (1.0 + 0.8 * near + 1.5 * g) * mix(1.4, 1.3, uLight);
+  float k = floor(fract(s * 7.13) * 4.0);
+  vec3 cold = mix(vec3(0.82, 0.88, 1.0), neon(k), step(0.62, fract(s * 3.7)) * 0.75);
+  if (dust) cold = mix(neon(k), vec3(1.0), 0.25);
+  vCol = mix(cold, dust ? mix(neonL(k), vec3(1.0), 0.2) : neonL(k), uLight);
+  float size = dust ? 1.1 + 1.6 * fract(s * 4.3) : 1.3 + 3.2 * d * d;
+  size = mix(size, 9.0 + 10.0 * d, g);
+  gl_PointSize = (size + near * 2.5) * uDpr * mix(1.0, 1.75, uLight);
+  gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
+}
+
+
+
+======== 20 ======== before: …1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0); } `,fA=
+
+uniform float uLight;
+varying float vA;
+varying vec3  vCol;
+varying float vGlint;
+void main() {
+  vec2 c = gl_PointCoord - 0.5;
+  float r2 = dot(c, c) * 4.0;
+  // (on the light page a softer, wider glow round a clear core: soft, not
+  // smudged)
+  float a = exp(-r2 * mix(5.0, 7.0, uLight)) + exp(-r2 * mix(1.4, 1.8, uLight)) * mix(0.3, 0.5, uLight);
+  // the glint's four points
+  if (vGlint > 0.5) {
+    vec2 ac = abs(c) * 2.0;
+    a = exp(-r2 * 18.0) * 1.2 + (exp(-ac.x * 14.0) * exp(-ac.y * 2.2) + exp(-ac.y * 14.0) * exp(-ac.x * 2.2)) * 0.7 + exp(-r2 * 3.0) * 0.15;
+  }
+  a *= vA;
+  if (a < 0.003) discard;
+  // (round 106: premultiplied, the one blend for both looks: on the dark
+  // page its light adds up (no alpha: nothing under it is covered), on the
+  // light one it is colour laid on (src: starMat))
+  a = min(a, 1.0);
+  gl_FragColor = vec4(vCol * a, a * step(0.5, uLight));
+}
+
+
+
+======== 21 ======== before: …jectionMatrix * viewMatrix * vec4(w, 1.0); } `,gC=
+
+uniform sampler2D uTex;
+uniform vec2 uCrop;
+uniform float uAlpha;
+uniform float uHas;
+uniform vec3  uWait;  // a picture on its way: a pale (or dark) card
+uniform vec2  uBox;   // the box (px), for its corners
+uniform float uAspect;  // the picture's own shape
+uniform float uSeed;
+uniform float uAmt;     // how alive (src/core/live.ts)
+uniform sampler2D uMask;
+uniform float uHasMask;
+uniform float uPageF;   // a website: the window's share of its page
+// (phones, round 48) where the pictures come out from under the type and
+// where they go into the foot of the sheet: gone at x, whole at y; whole at
+// z, gone at w (px, y down; out of reach on a computer)
+uniform vec4  uFade;
+// (round 75) the canvas it shows in: its box (CSS px, y down), and its sides'
+// bow (px), how far the scroll draws it in, its corners (px) and the device
+// px to a CSS px: inside the canvas's own edges as they bend (src/ribbon.ts
+// uStretch, uSqueeze), not inside a straight line short of them
+uniform vec4  uClipB;
+uniform vec4  uClipK;
+uniform vec2  uView;
+varying vec2 vUv;
+varying float vBend;
+varying float vY;
+varying vec2 vFlow;
+${Oo}
+void main() {
+  vec2 t = (vUv - 0.5) * uCrop + 0.5;
+  // alive (a website only where its picture is)
+  vec2 ps = pageUV(t, uPageF, uSeed);
+  float amt = uAmt * (uHasMask > 0.5 ? texture2D(uMask, ps).r : 1.0);
+  // (round 59: arriving late, it comes into focus: a blur that clears,
+  // from the picture's own smaller copies)
+  float blur = 4.0 * (1.0 - uHas);
+  vec3 ph = texture2D(uTex, liveAt(ps, uAspect * uPageF, uSeed, amt, vFlow), blur).rgb;
+  ph += vec3(1.0, 0.98, 0.95) * liveSheen(t, uSeed, amt) * (0.3 + 0.7 * smoothstep(0.2, 0.85, dot(ph, vec3(0.3, 0.59, 0.11))));
+  // a picture still on its way is a pale card; it comes up when it arrives
+  vec3 c = mix(uWait, ph, uHas);
+  // the bend's light: a faint brightening and shading along the curve
+  c *= 1.0 + 0.06 * vBend;
+  // every picture has softly rounded corners (3 px)
+  vec2 q = abs(vUv - 0.5) * uBox - (uBox * 0.5 - 3.0);
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 3.0;
+  float m = clamp(0.5 - d, 0.0, 1.0);
+  m *= smoothstep(uFade.x, uFade.y, vY) * (1.0 - smoothstep(uFade.z, uFade.w, vY));
+  vec2 fp = vec2(gl_FragCoord.x, uView.y * uClipK.w - gl_FragCoord.y) / uClipK.w;
+  float sv = sin(3.14159 * clamp((fp.y - uClipB.y) / max(uClipB.w, 1.0), 0.0, 1.0));
+  vec2 hc = vec2(uClipB.z * 0.5 - uClipK.y * uClipB.z * 0.014 * (0.5 + 0.5 * sv), uClipB.w * 0.5 - uClipK.y * uClipB.w * 0.006);
+  vec2 qc = abs(fp - vec2(uClipB.x + uClipB.z * 0.5 + uClipK.x * sv, uClipB.y + uClipB.w * 0.5)) - (hc - uClipK.z);
+  float dc = length(max(qc, 0.0)) + min(max(qc.x, qc.y), 0.0) - uClipK.z;
+  m *= clamp(0.5 - dc * uClipK.w, 0.0, 1.0);
+  gl_FragColor = vec4(c, uAlpha * m);
+}
+
+
+
+======== 22 ======== before: …gl_Position = vec4(position.xy, 0.0, 1.0); } `,xC=
+
+uniform sampler2D tPrev;
+uniform vec2  uTexel;   // one texel of the map
+uniform vec2  uRes;     // CSS px
+uniform vec2  uP;       // the fingertip (px, y up)
+uniform vec2  uQ;       // the pointer itself (the push follows the hand, not the floating tip)
+uniform float uRadius;  // px
+uniform float uPress;   // 0..1, how hard it presses now
+uniform float uDt;      // s
+uniform float uC2;      // tension: how strongly a point follows its neighbours
+uniform float uK0;      // how strongly the sheet wants to lie flat
+uniform float uKF;      // how firmly the finger holds the sheet down
+uniform float uDamp;    // what is left of the sheet's motion after a step
+uniform vec2  uVel;     // the hand's velocity (px per ms, y up)
+uniform float uRelaxV;  // what is left of the push after a step
+varying vec2 vUv;
+void main() {
+  vec4 o = texture2D(tPrev, vUv);
+  float h = o.r;
+  float lap = texture2D(tPrev, vUv - vec2(uTexel.x, 0.0)).r + texture2D(tPrev, vUv + vec2(uTexel.x, 0.0)).r
+            + texture2D(tPrev, vUv - vec2(0.0, uTexel.y)).r + texture2D(tPrev, vUv + vec2(0.0, uTexel.y)).r - 4.0 * h;
+  float d = length(vUv * uRes - uP) / uRadius;
+  float target = uPress * exp(-d * d * 2.6);
+  float touch = exp(-d * d * 1.3);
+  float a = uC2 * lap - uK0 * h + uKF * (target - h) * touch;
+  float v = (o.g + a * uDt) * uDamp;
+  h += v * uDt;
+  // the push: the hand's velocity, written in a narrow lane, fading
+  vec2 ov = o.ba * uRelaxV;
+  float lane = smoothstep(0.6, 0.0, length(vUv * uRes - uQ) / uRadius);
+  vec2 pv = mix(ov, uVel, lane * step(dot(ov, ov), dot(uVel, uVel) * lane + 1e-6));
+  gl_FragColor = vec4(h, v, pv);
+}
+
+
+
+======== 23 ======== before: …+ 1e-6));   gl_FragColor = vec4(h, v, pv); } `,V_=
+
+uniform sampler2D tScene;
+uniform sampler2D tInk;
+uniform sampler2D tMap;
+uniform vec2  uRes;     // CSS px
+uniform vec2  uTexel;   // one texel of the map
+uniform float uDeep;    // px of depth at the bottom of a full dip
+uniform float uBend;    // px the print follows a slope of 1
+uniform float uLight;   // how strongly the slopes catch light and shade
+uniform float uGloss;
+uniform float uGain;    // px of push per px/ms of the hand
+uniform float uMax;     // px, the most a pixel is pushed
+uniform float uSplit;   // share of the push by which the colours part
+uniform float uFlat;    // 1: the sheet lies asleep, exactly flat (round 45)
+uniform float uStill;   // (round 108) 1: the print is not drawn into the dent (the FULL page: its names swell under the pointer instead, src/list.ts lens)
+uniform float uInkIn;   // (round 56) the type uncovered by a soft sweep from the left as the site comes in on a phone; 1: all of it
+// (round 70, a phone or a tablet) the type coming in on the GPU
+// (src/core/unveil.ts): its map, and how far it has come (x: on, y: s
+// since it began, z: what is left of it as it goes, w: how far it has
+// lifted then, px); each open page's type a layer of its own, the same,
+// and shown only inside its canvas (a rounded box, px, y down), moved
+// with it (xy, px; z: the box's corner)
+uniform sampler2D tRev;
+uniform vec4  uRev;
+uniform sampler2D tLay0;
+uniform sampler2D tRev0;
+uniform vec4  uLay0;
+uniform vec4  uClip0;
+uniform vec3  uOff0;
+uniform sampler2D tLay1;
+uniform sampler2D tRev1;
+uniform vec4  uLay1;
+uniform vec4  uClip1;
+uniform vec3  uOff1;
+uniform vec3  uPace;    // the letters' pace in each
+uniform float uDpr;
+// (round 72) the part of the screen each layer's texture holds (x, y from
+// the top left, w, h; 0..1: a page's type printed ahead holds only as far
+// as it reaches); its progress ring, drawn here on a tablet (centre, radius,
+// line, px; r 0: none), how far round it has come, its colours
+uniform vec4  uSub0;
+uniform vec4  uSub1;
+uniform vec4  uRing0;
+uniform vec4  uRing1;
+uniform vec2  uRingK;
+uniform vec2  uBow;     // (round 75) each layer's canvas's sides bowed, px (src/main.ts bowIn)
+uniform float uSqueeze; // (round 86) how far the open page's canvas is drawn in (src/ribbon.ts uSqueeze; 0 or more)
+uniform vec3  uRingFg;
+uniform vec3  uRingBg;
+// (round 70, a phone or a tablet) the newsletter field's neon ring, drawn
+// here as src/ink.ts paints it: its box (px, y down), its line (px), how
+// far its glow reaches, where its colours and its running head have turned
+// to (rad), how much of it shows (0: none)
+uniform vec4  uNeon;
+uniform vec4  uNeonP;
+uniform float uNeonA;
+// (round 117, the owner's word: a portal shutting, its words were seen past
+// it, over the band; they are in it) the hole a ring's pane lies in: its
+// centre, radius and wobble (px, y down; radius < 0: none), its clock, and
+// the pane's box (px: x0, y0, x1, y1), where its type is held in it
+uniform vec4  uHole;
+uniform float uHoleT;
+uniform vec4  uHoleBox;
+// (round 72, a phone or a tablet) the music's bars, drawn here (printed,
+// each change of theirs was a few pixels sent to the GPU, ~3 ms a time on
+// a phone): the icon's box (px, y down), each bar's half length (in the
+// icon's 24 units), the line (px), its colour and how much shows; and how
+// much of the page's own type shows (the corner labels stepping aside as a
+// project opens, faded here, not printed again every frame of it)
+uniform vec4  uEq;
+uniform float uEqH[5];
+uniform float uEqS;
+uniform vec4  uEqC;
+uniform vec2  uUi;      // (x: how much shows; y: how far the labels have stepped aside, px: up above the middle, down below it)
+// (round 103) THE PROJECT'S FILM, ON ITS CANVAS (src/main.ts film), drawn
+// with the page, so the dent presses it and the light lies on it as on the
+// rest; (round 105) the page's first work grown into it, as a card grows
+// into its page. Two at once (round 104: the film open on the page turned
+// away goes with it, the next page's comes in open with it), each: its
+// sheet now (box, px, y down); K: its corners (px), how far it has come out
+// of its work (0 the work, 1 its place), how much of the film shows on it,
+// how much of the sheet shows; F: (x spare), whether it shows its work
+// under the film (else the paper), how much of the page it clears (round
+// 106: all of it, its type and its print, to its paper, but for its close
+// button), (w spare);
+// V: the film's own box on it as it lies flat (px, y down);
+// P: the film's corners (px), the paper's grey, the film's light (1; less
+// while it is held), (w spare); keep: the page's close button, left lying
+// over it; ui, bar: the film's own button and (round 106) its controls
+// (never faded or moved with the corner labels on a phone); from: the work where it lies on the page (none: its
+// page going): the sheet is that work as it leaves (the page's print there,
+// tScene), and its place is the bare paper meanwhile (round 107; a hollow till then);
+// clip, clipK: the canvas of its page now, how far its sides bow (px) and
+// whether it is drawn in with the page's scroll (1): the film shows only
+// inside it, as all that is on a page does, as the page is held, turned or
+// scrolled; (round 108) full: how far it is over all of the screen (a
+// phone's, src/main.ts land), how far it is turned on the way (rad,
+// clockwise) and about where (px: its own middle); (round 114) curl: how
+// far it is curled along its length as it turns (x, rad at its ends; src:
+// uncurl)
+struct Film { vec4 box; vec4 K; vec4 F; vec4 V; vec4 P; vec4 keep; vec4 ui; vec4 bar; vec4 from; vec4 clip; vec2 clipK; vec4 full; vec2 twist; vec2 curl; };
+uniform Film uFilm0;
+uniform Film uFilm1;
+uniform sampler2D tFilm0;
+uniform sampler2D tFilm1;
+// (round 106) the film's scrub line, over its controls: where it is (px, y
+// down), how far the film has played (0..1), how much of it shows, how much
+// it has swelled (under the pointer, or held), (w spare); its colour
+uniform vec4 uScrub;
+uniform vec4 uScrubK;
+uniform vec3 uScrubC;
+// (round 111, the owner's word: the whole film along its scrub line, its
+// frames still, side by side, as a strip of film, to run it along) ITS
+// REEL: its frames in a grid (x across, y down), how much of it shows (z:
+// none till it is in, src/main.ts reel), its frames' shape (w: width over
+// height)
+uniform sampler2D tReel;
+uniform vec4 uReelK;
+// (its half height and its corners, px)
+#define REEL_H 13.0
+#define REEL_R 6.0
+// (round 107) the controls' own box (px, y down) and how much of them shows;
+// (round 108) and the part of it shown as it unrolls (px, y down; its ends
+// round), and the same for the film's own close button
+uniform vec4 uBar;
+uniform vec4 uBarV;
+uniform float uBarA;
+uniform vec4 uPill;
+uniform vec4 uPillV;
+uniform float uPillA;
+// (round 108) "Watch video" become the film's controls, a sheet of its own
+// paper on its way: its box now (px, y down); how much of it shows, how far
+// its middle lags behind its ends (px, + down), a ripple running along it
+// (px) and where that has run to (rad); its paper's grey
+uniform vec4 uMorph;
+uniform vec4 uMorphK;
+uniform float uMorphP;
+// (and the button itself on the page, px, y down: its print not shown
+// while its paper is away, how much)
+uniform vec4 uMorphAt;
+uniform float uMorphOff;
+// (and how high it is lifted off the page, px: its shade, src: morphOver)
+uniform float uMorphH;
+// (round 108, the owner's word: all that is on the controls to come out of
+// the button's own word and sign, nothing of them lost) ITS PIECES ON THEIR
+// WAY: its word and sign printed alone (src/main.ts glyph); for each piece
+// (its disc, the two halves of its word, its last letter; on a phone its
+// last two, round 108: the sound's disc and the sign to see it larger) where it is now
+// (px, y down), where it is read in that print (0..1, y down), the control
+// it turns into (px, y down, read in the controls' own print), and how far
+// it has turned (each, 0..1); how much of them shows
+uniform sampler2D tGlyph;
+uniform vec4 uGlyR[5];
+uniform vec4 uGlyS[5];
+uniform vec4 uGlyD[5];
+uniform float uGlyK[5];
+uniform float uGlyA;
+// (round 108, the owner's word: the controls rubber as the film is run
+// along them, a little taller run on, narrower run back) how far they are
+// stretched from top to bottom now (a share: + taller), where the finger
+// is along them (px) and how far round it the stretch reaches (px)
+uniform vec4 uBarJ;
+// (round 108, the owner's word: over all of a phone's screen, the controls
+// laid down on the film carefully, as a leaf, one after another) how far
+// along them they have been laid (0..1.35: the last of them flat at the
+// end), and whether they are being laid
+uniform vec2 uBarL;
+// (round 108, the owner's word: the controls to turn with the film too,
+// laid down, bending, and back) THE CONTROLS ON THEIR WAY as the film goes
+// over all of the screen or back: their print as it was (tSnap, along its
+// length), where they are now in their frame (px), turned how far with it
+// (rad, about their own middle, px) and how much they show; how far in from
+// each end their print keeps its own length (px: their discs and times,
+// only the run between drawn out) and how long it was (px); how high they
+// are lifted (px), their middle's lag and a ripple (px) and where it has
+// run to (rad)
+uniform sampler2D tSnap;
+uniform vec4 uStripB;
+uniform vec4 uStripA;
+uniform vec3 uStripS;
+uniform vec4 uStripK;
+// (round 110) how far their middle is thinned as they are drawn out, as a
+// stretched drop's (a share)
+uniform float uStripP;
+// (round 114, the owner's word: the controls going round the project's
+// corners to where they stand) THEIR WAY ROUND A CORNER (src: stripPath):
+// the line it goes up (x, px) and the one it comes along (y), how round it
+// is (z, px), and whether they go that way at all (w); how far along it
+// their play disc's end has got (x, px: from where the corner's bend sets
+// out) and how far from their middle the rest of them can reach (y, px)
+uniform vec4 uStripC;
+uniform vec2 uStripL;
+// (round 110) the film's moves, each only in the passes built for the
+// moment it plays: "Watch video"'s paper and pieces and the controls and
+// close button unrolling (FX_MORPH), the controls carried over all of a
+// phone's screen and laid down (FX_STRIP), run along as rubber (FX_RUBBER)
+#if defined(FX_MORPH) || defined(FX_STRIP) || defined(FX_RUBBER)
+#define HAS_FX
+#endif
+// (round 110) where the film's moves can show this frame, four boxes (px,
+// y down: x0, y0, x1, y1; src: Press fxRect): the pixels outside them take
+// the way the film lying still takes (each move's work had its own test,
+// each made at every pixel of the screen all the while one played: half
+// the pass); four, as the moves lie apart (one box round all of them was
+// all of a phone's screen)
+uniform vec4 uFxR[4];
+varying vec2 vUv;
+
+bool inBox(vec2 p, vec4 r) { return all(greaterThanEqual(p, r.xy)) && all(lessThanEqual(p, r.zw)); }
+#ifdef HAS_HOLE
+${Im}
+// how much of a ring's pane shows at p (px, y down): what lies in its hole,
+// fading over the last 10 px before its horizon (src: uHole)
+float paneHole(vec2 p) {
+  if (uHole.z < 0.0 || !inBox(p, uHoleBox)) return 1.0;
+  return horizonIn(p, uHole, uHoleT, 10.0);
+}
+#endif
+bool fxIn(vec2 p) { return any(bvec4(inBox(p, uFxR[0]), inBox(p, uFxR[1]), inBox(p, uFxR[2]), inBox(p, uFxR[3]))); }
+// a rounded box's signed distance at p (px)
+float boxD(vec2 p, vec4 b, float r) {
+  vec2 q = abs(p - b.xy - b.zw * 0.5) - (b.zw * 0.5 - r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+// (round 108) the film turned to lie along a phone (src/main.ts land): p
+// (px) in its own turned frame, turned back about the screen's middle
+// (round 109, the owner's word: it turned stiffly, to bend, elastic) its
+// edges behind its middle as it turns, as a soft sheet's are, and past it
+// as it stops (twist: rad at r px, as the square of the way out, so its
+// middle turns as it is told and its corners trail; turned back exactly:
+// how far out a point is does not change as it turns)
+vec2 turned(vec2 p, Film m) {
+  if (m.full.y == 0.0 && m.twist.x == 0.0) return p;
+  vec2 c = m.full.zw;
+  vec2 d = p - c;
+  float r = min(length(d) / max(m.twist.y, 1.0), 1.4);
+  float a = m.full.y - m.twist.x * r * r;
+  float cs = cos(a);
+  float sn = sin(a);
+  return c + vec2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+}
+// the canvas of the film's page at p: 1 inside it (its sides bowed, drawn in
+// with its scroll, as src/press.ts layerAt and src/ribbon.ts have it)
+float filmWindow(vec2 p, Film m) {
+  vec4 b = m.clip;
+  vec2 hb = b.zw * 0.5;
+  float sv = sin(3.14159 * clamp((p.y - b.y) / max(b.w, 1.0), 0.0, 1.0));
+  vec2 sq = uSqueeze * m.clipK.y * vec2(b.z * 0.014 * (0.5 + 0.5 * sv), b.w * 0.006);
+  vec2 q = abs(p - b.xy - hb - vec2(m.clipK.x * sv, 0.0)) - (hb - sq - 22.0);
+  return clamp(0.5 - (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 22.0) * uDpr, 0.0, 1.0);
+}
+// the film's own button and (round 106) its controls at p (px, y down): 1
+// on them
+float onFilmUi(vec2 p, Film m) {
+  if (m.K.w <= 0.0) return 0.0;
+  float u = max(clamp(1.0 - boxD(p, m.ui, 0.5 * min(m.ui.z, m.ui.w)), 0.0, 1.0), clamp(1.0 - boxD(p, m.bar, 0.5 * min(m.bar.z, m.bar.w)), 0.0, 1.0));
+  return u * (m.full.x > 0.0 ? 1.0 : filmWindow(p, m));
+}
+float onFilmUi(vec2 p) { return max(onFilmUi(p, uFilm0), onFilmUi(p, uFilm1)); }
+// (round 107) how much of the page's type shows at p (px, y down): all but
+// the film's controls, faded here as they come and go (src/main.ts ctlStep:
+// printed once, at their full)
+// (round 108) how much of a box unrolling shows at p: full, all of it; vis,
+// the part shown; a, how much of that
+float shownIn(vec2 p, vec4 full, vec4 vis, float a) {
+  if (full.z <= 0.0) return 1.0;
+  float inside = clamp(1.5 - boxD(p, full, 0.5 * min(full.z, full.w)), 0.0, 1.0);
+  if (inside <= 0.0) return 1.0;
+  float v = vis.z > 0.0 ? clamp(0.5 - boxD(p, vis, 0.5 * min(vis.z, vis.w)) * uDpr, 0.0, 1.0) : 0.0;
+  return mix(1.0, a * v, inside);
+}
+float uiShown(vec2 p) { return shownIn(p, uBar, uBarV, uBarA) * shownIn(p, uPill, uPillV, uPillA); }
+// (round 112: a phone's, their fade already in their print's share, src:
+// filmPx ui: only the part unrolled)
+float uiUnrolled(vec2 p) { return shownIn(p, uBar, uBarV, 1.0) * shownIn(p, uPill, uPillV, 1.0); }
+// (round 108) "Watch video" not shown on its page while its paper is away
+// as the film's controls (src: morphOver)
+float morphGone(vec2 p) { return uMorphOff > 0.0 ? uMorphOff * clamp(1.5 - boxD(p, uMorphAt, 0.5 * min(uMorphAt.z, uMorphAt.w)), 0.0, 1.0) : 0.0; }
+// (and its edge as it unrolls, a line of its own border's ink drawn round
+// the part shown, inside its own border only, so it unrolls a whole pill;
+// gone as it is all out. pad: from the box's edge to its border, px)
+float edgeOf(vec2 p, vec4 full, vec4 vis, float pad) {
+  if (full.z <= 0.0 || vis.z <= 0.0) return 0.0;
+  float k = clamp((1.0 - vis.z / full.z) * 8.0, 0.0, 1.0);
+  if (k <= 0.0) return 0.0;
+  float d = boxD(p, vis, 0.5 * min(vis.z, vis.w)) + pad + 0.5;
+  float inner = -boxD(p, full, 0.5 * min(full.z, full.w)) - pad - 1.0;
+  return clamp(1.0 - abs(d) * uDpr, 0.0, 1.0) * clamp(inner * uDpr, 0.0, 1.0) * k * 0.28;
+}
+vec4 uiEdge(vec2 p) {
+  float e = max(edgeOf(p, uPill, uPillV, 2.0) * uPillA, edgeOf(p, uBar, uBarV, 1.0) * uBarA);
+  return vec4(uScrubC * e, e);
+}
+// (round 108) whether p (px) is anywhere near the button's paper on its
+// way, as far as it bends, its pieces and its shade reach: the rest of the
+// screen does none of its work
+bool nearMorph(vec2 p) {
+  vec4 b = uMorph;
+  float m = abs(uMorphK.y) + abs(uMorphK.z) + 1.2 * uMorphH + 24.0;
+  return p.x > b.x - m && p.x < b.x + b.z + m && p.y > b.y - m && p.y < b.y + b.w + m;
+}
+// (round 108) the button's paper on its way, as it is bent: how far down
+// its column at x (px) has gone (its middle lagging behind its ends, a
+// ripple running along it), and how steeply it falls there
+float morphLag(float x) {
+  float u = clamp((x - uMorph.x) / max(uMorph.z, 1.0), 0.0, 1.0);
+  float s = 2.0 * u - 1.0;
+  return uMorphK.y * (1.0 - s * s) + uMorphK.z * sin(u * 9.4248 - uMorphK.w);
+}
+float morphSlope(float x) {
+  float u = clamp((x - uMorph.x) / max(uMorph.z, 1.0), 0.0, 1.0);
+  float s = 2.0 * u - 1.0;
+  return (-4.0 * uMorphK.y * s + uMorphK.z * 9.4248 * cos(u * 9.4248 - uMorphK.w)) / max(uMorph.z, 1.0);
+}
+// (round 108, the owner's word: glossy, the light running over it as it
+// opens) ITS GLOSS at p (px, on the paper laid flat): a band of light
+// crossing it on its way, slanted as the light from the upper left falls,
+// a dimmer band behind it (so it reads on white paper too), and a glint
+// where it bends towards the light; most mid-way, none at either end
+// (x: how much light, y: how much shade)
+vec2 morphGloss(vec2 p) {
+  vec4 b = uMorph;
+  float k = clamp(uMorphK.w / 11.0, 0.0, 1.0);
+  float on = sin(3.14159 * k);
+  if (on <= 0.0) return vec2(0.0);
+  float d = (p.x - b.x - mix(-0.25, 1.25, k) * b.z + (p.y - b.y - 0.5 * b.w) * 0.9) / max(b.w * 0.75, 18.0);
+  float lit = exp(-d * d * 4.0) * 0.42 + clamp(-morphSlope(p.x) * 2.5, 0.0, 1.0) * 0.16;
+  float dim = exp(-(d + 1.3) * (d + 1.3) * 3.0) * 0.07;
+  return vec2(lit, dim) * on;
+}
+// (round 108) one of the button's pieces at p, premultiplied: its own print
+// read across its box now, turning into its control's (the controls are
+// printed on their paper: a disc is read inside its round, a word only as
+// far as it is ink, not paper); a disc turns all at once, a word letter
+// after letter from its start
+vec4 pieceAt(vec2 p, vec4 r, vec4 s, vec4 d, float x, bool disc) {
+  vec2 t = (p - r.xy) / max(r.zw, vec2(1e-3));
+  if (t.x < 0.0 || t.y < 0.0 || t.x > 1.0 || t.y > 1.0) return vec4(0.0);
+  float w = disc ? x : smoothstep(0.0, 1.0, clamp(x * 1.6 - t.x * 0.6, 0.0, 1.0));
+  vec4 a = vec4(0.0);
+  if (w < 1.0) {
+    a = texture2D(tGlyph, vec2(s.x + t.x * s.z, 1.0 - s.y - t.y * s.w));
+    a.rgb *= a.a;
+  }
+  vec4 b = vec4(0.0);
+  if (w > 0.0) {
+    vec2 q = d.xy + t * d.zw;
+    vec4 c = texture2D(tInk, vec2(q.x / uRes.x, 1.0 - q.y / uRes.y));
+    if (disc) {
+      float m = clamp(0.5 - (length(t - 0.5) - 0.5) * min(r.z, r.w) * uDpr, 0.0, 1.0) * c.a;
+      b = vec4(c.rgb * m, m);
+    } else {
+      vec3 k = uScrubC - vec3(uMorphP);
+      float m = clamp(dot(c.rgb - vec3(uMorphP), k) / max(dot(k, k), 1e-4), 0.0, 1.0) * c.a;
+      b = vec4(uScrubC * m, m);
+    }
+  }
+  return mix(a, b, w);
+}
+// (round 108, the owner's word: they looked flat, to be bent as the paper
+// is) all of them, on the paper as it is bent there, shaded where it bends
+// and lit as its gloss runs over them
+vec4 piecesAt(vec2 p) {
+  if (uGlyA <= 0.0 || !nearMorph(p)) return vec4(0.0);
+  vec2 q = vec2(p.x, p.y - morphLag(p.x));
+  vec4 o = vec4(0.0);
+  for (int i = 0; i < 5; i++) {
+    vec4 g = pieceAt(q, uGlyR[i], uGlyS[i], uGlyD[i], uGlyK[i], i == 0 || i >= 3);
+    o = g + o * (1.0 - g.a);
+  }
+  if (o.a <= 0.0) return o;
+  vec2 g = morphGloss(q);
+  o.rgb = mix(o.rgb * (1.0 - 0.18 * clamp(abs(morphSlope(p.x)), 0.0, 1.0)), vec3(o.a), g.x) * (1.0 - g.y);
+  return o * uGlyA;
+}
+// (the line between its word's halves, on the paper too)
+vec2 onMorph(vec2 uv) {
+  if (uGlyA <= 0.0) return uv;
+  return vec2(uv.x, uv.y + morphLag(uv.x * uRes.x) / uRes.y);
+}
+// (round 108) THE CONTROLS RUBBER as the film is run along them: each
+// column of them drawn taller or narrower from their middle, most round
+// the finger, src/main.ts ctlStep (px, y down)
+// (round 108: turned along a phone, w 1, across its width)
+// (and laid down as a leaf: still in the air just behind where it has been
+// laid to, a little larger there, src: barLift)
+float barLift(float a) {
+  return uBarL.y > 0.0 ? smoothstep(uBarL.x - 0.35, uBarL.x, a) * (1.0 - smoothstep(uBarL.x, uBarL.x + 0.03, a)) : 0.0;
+}
+vec2 barWarp(vec2 px) {
+  bool v = uBarJ.w > 0.5;
+  vec2 q = v ? px.yx : px;
+  vec4 b = v ? uBar.yxwz : uBar;
+  float cy = b.y + 0.5 * b.w;
+  if (b.z <= 0.0 || abs(q.y - cy) > b.w || q.x < b.x - 1.0 || q.x > b.x + b.z + 1.0) return px;
+  float d = (q.x - uBarJ.y) / max(uBarJ.z, 1.0);
+  float s = (1.0 + uBarJ.x * (0.35 + 0.65 * exp(-d * d))) * (1.0 + 0.2 * barLift((q.x - b.x) / max(b.z, 1.0)));
+  q.y = cy + (q.y - cy) / s;
+  return v ? q.yx : q;
+}
+// (round 114) THE CONTROLS GOING ROUND A CORNER: along the line they lie
+// on (y), round a quarter circle where it meets the line they go up (x), and
+// up it; p (px) in their own frame (along them from their play disc's end,
+// and down across them), each part of them as far along the way as it is
+// along them. (gStripBend: how far round the bend p is, 0..1; -1, on a
+// straight: for its gloss)
+float gStripBend = -1.0;
+vec2 stripPath(vec2 p) {
+  float R = max(uStripC.z, 0.5);
+  vec2 C = vec2(uStripC.x + R, uStripC.y - R);
+  vec2 d = p - C;
+  float s;
+  float n;
+  gStripBend = -1.0;
+  if (d.x < 0.0 && d.y > 0.0) {
+    float t = atan(d.y, d.x) - 1.5708;
+    s = t * R;
+    n = R - length(d);
+    gStripBend = t / 1.5708;
+  } else if (d.x >= 0.0 && d.x >= -d.y) {
+    s = uStripC.x + R - p.x;
+    n = uStripC.y - p.y;
+  } else {
+    s = 1.5708 * R + uStripC.y - R - p.y;
+    n = p.x - uStripC.x;
+  }
+  return uStripB.xy + vec2(uStripL.x - s, 0.5 * uStripB.w - n);
+}
+// (round 108) the controls on their way with the film: p (px) in their
+// frame, and how far down their column there has gone
+vec2 stripFrame(vec2 p) {
+  vec2 q;
+  if (uStripC.w > 0.0) q = stripPath(p);
+  else {
+    vec2 c = uStripA.zw;
+    vec2 d = p - c;
+    float cs = cos(uStripA.x);
+    float sn = sin(uStripA.x);
+    q = c + vec2(d.x * cs + d.y * sn, d.y * cs - d.x * sn);
+  }
+  float u = clamp((q.x - uStripB.x) / max(uStripB.z, 1.0), 0.0, 1.0);
+  float x = 2.0 * u - 1.0;
+  q.y -= uStripK.y * (1.0 - x * x) + uStripK.z * sin(u * 9.4248 - uStripK.w);
+  // (round 110, the owner's word: flowing there, as the film does) drawn
+  // out, their middle thinned as a stretched drop's is, their ends whole
+  float cy = uStripB.y + 0.5 * uStripB.w;
+  q.y = cy + (q.y - cy) / max(1.0 - uStripP * (1.0 - x * x), 0.3);
+  return q;
+}
+// (whether p is anywhere near them, as far as they bend and their shade
+// reaches: the rest of the screen does none of their work)
+bool nearStrip(vec2 p) {
+  vec2 d = p - uStripA.zw;
+  float r = (uStripC.w > 0.0 ? uStripL.y : 0.5 * length(uStripB.zw)) + abs(uStripK.y) + abs(uStripK.z) + 1.2 * uStripK.x + 8.0;
+  return dot(d, d) < r * r;
+}
+vec4 stripAt(vec2 p) {
+  if (uStripA.y <= 0.0 || !nearStrip(p)) return vec4(0.0);
+  vec4 b = uStripB;
+  vec2 q = stripFrame(p);
+  vec2 t = (q - b.xy) / max(b.zw, vec2(1.0));
+  if (t.x < 0.0 || t.y < 0.0 || t.x > 1.0 || t.y > 1.0) return vec4(0.0);
+  // (their ends as printed, the run between them drawn out)
+  float x = t.x * b.z;
+  float L = uStripS.z;
+  float sx = x < uStripS.x ? x : x > b.z - uStripS.y ? L - (b.z - x) : uStripS.x + (x - uStripS.x) * (L - uStripS.x - uStripS.y) / max(b.z - uStripS.x - uStripS.y, 1.0);
+  vec4 c = texture2D(tSnap, vec2(sx / L, 1.0 - t.y));
+  // (round 114: glossy paper, matte on the straights: a sheen along their
+  // middle as they bend round the corner, src: stripPath)
+  if (gStripBend >= 0.0) c.rgb = mix(c.rgb, vec3(1.0), 0.22 * sin(3.14159 * gStripBend) * exp(-(t.y - 0.42) * (t.y - 0.42) * 14.0));
+  return vec4(c.rgb * c.a, c.a) * uStripA.y;
+}
+vec3 stripShade(vec3 c, vec2 p) {
+  if (uStripA.y <= 0.0 || uStripK.x <= 0.5 || !nearStrip(p)) return c;
+  vec2 q = stripFrame(p) - vec2(0.15, 0.35) * uStripK.x - vec2(0.0, 1.0);
+  float soft = 2.0 + uStripK.x * 0.6;
+  float d = boxD(q, uStripB, 0.5 * min(uStripB.z, uStripB.w));
+  return c * (1.0 - (1.0 - smoothstep(-soft, soft, d)) * clamp(uStripK.x / 16.0, 0.0, 1.0) * 0.16 * uStripA.y);
+}
+// its shade on the film under it where it is still in the air
+vec3 barShade(vec3 c, vec2 p) {
+  if (uBarL.y <= 0.0 || uBar.z <= 0.0) return c;
+  bool v = uBarJ.w > 0.5;
+  vec2 q = v ? p.yx : p;
+  vec4 b = v ? uBar.yxwz : uBar;
+  if (abs(q.y - b.y - 0.5 * b.w) > 0.5 * b.w + 32.0) return c;
+  float lift = barLift(clamp((q.x - b.x) / max(b.z, 1.0), 0.0, 1.0));
+  if (lift <= 0.0) return c;
+  float soft = 3.0 + 9.0 * lift;
+  float d = boxD(q - vec2(0.0, (v ? -1.0 : 1.0) * (2.0 + 7.0 * lift)), b, 0.5 * min(b.z, b.w));
+  return c * (1.0 - (1.0 - smoothstep(-soft, soft, d)) * 0.32 * lift);
+}
+// where the sheet's own point q (-1..1 across it, y down) is drawn, moved
+// from its place in the flat box as it flies, px
+// (round 114, the owner's word: its coming out was not beautiful; simply
+// convex, as a sheet of paper, and convex going back too) A CUSHION, either
+// way: each edge bowed out at its middle, its corners where they are, most
+// mid-way through its flight (round 105's arc, swing and running wave, and
+// its going back pressed in, gone)
+vec2 flight(vec2 q, vec2 hb, Film m) {
+  float bend = sin(3.14159 * m.K.y);
+  return bend * vec2(q.x * (1.0 - q.y * q.y) * hb.x * 0.07, q.y * (1.0 - q.x * q.x) * hb.y * 0.12);
+}
+// the film's place at p (px) before its flight bends it: turned with it
+// and (round 106, the owner's word: it goes with its canvas) bowed with it
+// as the page is held or turned, each row moved as the canvas's own is
+vec2 filmPlace(vec2 p, Film m) {
+  p = turned(p, m);
+  if (m.clipK.x != 0.0) p.x -= m.clipK.x * sin(3.14159 * clamp((p.y - m.clip.y) / max(m.clip.w, 1.0), 0.0, 1.0));
+  return p;
+}
+// (round 114, the owner's word: turning, the film as a sheet of glossy
+// paper, matte here and there, curling as it turns, bending, rubbery) ITS
+// CURL: as it turns it curls along its length as a sheet swung through the
+// air does, its ends going away from the eye (m.curl.x: rad at its ends; a
+// round bend, each point of it as far along it as it was), so its ends draw
+// in and, further off, grow a little smaller; lit from the upper left as
+// all the paper is: its slopes turned from the light falling into a soft
+// shade (matte), a broad sheen and a narrow glint where they turn to it
+// (gloss). q: its place (px, in its turned frame, src: filmPlace); back:
+// the point of the flat sheet drawn there (xy), how far into its shade (z,
+// as src: filmFlat's), and its gloss there (gl, 0..1)
+vec3 uncurl(vec2 q, Film m, out float gl) {
+  gl = 0.0;
+  float th = m.curl.x;
+  if (abs(th) < 1e-3) return vec3(q, 0.0);
+  vec2 hb = max(m.box.zw * 0.5, vec2(1.0));
+  vec2 c = m.box.xy + hb;
+  float x = (q.x - c.x) / hb.x;
+  float sx = x * th;
+  // (past its curled ends: none of it)
+  if (abs(sx) >= abs(sin(th))) return vec3(c.x + sign(x) * 3.0 * hb.x, q.y, 0.0);
+  float ph = asin(sx);
+  float z = (1.0 - cos(ph)) / th;
+  float y = (q.y - c.y) * (1.0 + z / 2.6);
+  // (its slope there, on the screen: its own length's way, turned with it)
+  vec3 n = vec3(vec2(cos(m.full.y), sin(m.full.y)) * sin(ph), cos(ph));
+  vec3 L = normalize(vec3(-0.45, -0.55, 0.7));
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float d = dot(n, L);
+  float nh = max(dot(n, H), 0.0);
+  gl = max(0.16 * (pow(nh, 6.0) - pow(H.z, 6.0)) + 0.34 * (pow(nh, 40.0) - pow(H.z, 40.0)), 0.0);
+  return vec3(c.x + ph / th * hb.x, c.y + y, clamp((L.z - d) / L.z, 0.0, 1.0) * 0.3);
+}
+// the point of the flat sheet drawn at its place p (px, src: filmPlace), and
+// how far into its shade it has bent there (z, as the flying card's: src/
+// ribbon.ts vLag)
+vec3 filmFlat(vec2 p, Film m) {
+  // (round 105: lying in its place, or not yet off its work, it is flat: the
+  // flight is nothing at either end, and is not worked out at every pixel
+  // all the while the film plays)
+  if (m.K.y <= 1e-4 || m.K.y >= 0.9999) return vec3(p, 0.0);
+  vec2 hb = max(m.box.zw * 0.5, vec2(1.0));
+  vec2 c = m.box.xy + hb;
+  vec2 q = (p - c) / hb;
+  q = (p - c - flight(q, hb, m)) / hb;
+  q = (p - c - flight(q, hb, m)) / hb;
+  // (convex: its rim turned away from the light, in a little shade)
+  float lag = sin(3.14159 * m.K.y) * 0.11 * dot(q, q);
+  return vec3(c + q * hb, lag);
+}
+// how much of the type at p the film's sheet covers, and (round 106) the
+// page cleared round it: none of the page's close button, nor (ui 1: type
+// printed with the film's own button, a computer's) of the film's own
+// button and controls; (ui 0: a page's own type, a phone's) the page's type
+// under those too
+// (round 110) THE FILM AT THE PIXEL BEING DRAWN, worked out once for it and
+// read by the type over it and by the film itself: its canvas there, the
+// point of its sheet drawn there, how much of the sheet covers it, and its
+// own controls there (each was worked out three or four times a pixel, for
+// both places a film may be, and a phone paid for it every frame the film
+// was out; src: filmAt, printAt, main)
+struct FilmPx { float win; vec3 fl; float a; float ui; float gl; };
+FilmPx filmPx(vec2 p, Film m) {
+  FilmPx f = FilmPx(0.0, vec3(p, 0.0), 0.0, 0.0, 0.0);
+  if (m.K.w <= 0.0) return f;
+  f.win = filmWindow(p, m);
+  // (round 108: going over all of a phone's screen, not cut by its canvas)
+  float w = m.full.x > 0.0 ? 1.0 : f.win;
+  // (round 112: on a phone, each as much as it is faded in: a fade alone,
+  // its box all shown, is no move to be drawn in the passes for the film's
+  // moves, src: Press render still, typeAt)
+#ifdef LAYERS
+  f.ui = max(clamp(1.0 - boxD(p, m.ui, 0.5 * min(m.ui.z, m.ui.w)), 0.0, 1.0) * uPillA, clamp(1.0 - boxD(p, m.bar, 0.5 * min(m.bar.z, m.bar.w)), 0.0, 1.0) * uBarA) * w;
+#else
+  f.ui = max(clamp(1.0 - boxD(p, m.ui, 0.5 * min(m.ui.z, m.ui.w)), 0.0, 1.0), clamp(1.0 - boxD(p, m.bar, 0.5 * min(m.bar.z, m.bar.w)), 0.0, 1.0)) * w;
+#endif
+  vec2 q = filmPlace(p, m);
+  f.fl = vec3(q, 0.0);
+  // (round 110) its flight bends the sheet at most so far out of its box
+  // (src: flight; round 114: its edges bowed out a share of its half size):
+  // beyond that none of it shows, and the flight is
+  // not worked out (it was, for every pixel of the screen, all the while it
+  // flew)
+  vec2 hb = max(m.box.zw * 0.5, vec2(1.0));
+  vec2 reach = hb * vec2(1.08, 1.13) + 4.0;
+  if (all(lessThanEqual(abs(q - m.box.xy - hb), reach))) {
+    // (round 114: curled as it turns, src: uncurl)
+    vec3 cu = uncurl(q, m, f.gl);
+    f.fl = filmFlat(cu.xy, m);
+    f.fl.z += cu.z;
+    // (round 113: round 110's edge running in waves as it turned, gone: on
+    // its springs it keeps its own shape, src/main.ts SPRING)
+    f.a = clamp(0.5 - boxD(f.fl.xy, m.box, m.K.x) * uDpr, 0.0, 1.0) * m.K.w * w;
+  }
+  return f;
+}
+FilmPx gF0;
+FilmPx gF1;
+// (set for the pixel at uv before its type and its film are read there)
+void filmAt(vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  gF0 = filmPx(p, uFilm0);
+  gF1 = filmPx(p, uFilm1);
+}
+float filmCover(vec2 p, float ui, Film m, FilmPx F) {
+  if (m.K.w <= 0.0) return 0.0;
+  // (round 108: going over all of a phone's screen, the page under it all
+  // hidden at once, wherever its canvas has got to yet)
+  float c = max(F.a, m.F.z * m.K.w * (m.full.x > 0.0 ? 1.0 : F.win));
+  c = max(c, (1.0 - ui) * F.ui);
+  float keep = max(clamp(1.0 - boxD(p, m.keep, 0.5 * min(m.keep.z, m.keep.w)), 0.0, 1.0), ui * F.ui);
+  return c * (1.0 - keep);
+}
+float filmCover(vec2 p, float ui, FilmPx F0, FilmPx F1) { return max(filmCover(p, ui, uFilm0, F0), filmCover(p, ui, uFilm1, F1)); }
+// the print with the film's sheet over it: (round 105) the work itself as
+// it leaves its place (the page's print there, filling the sheet as it
+// grows), the film coming up on it, bent with it and shaded where it bends;
+// (a film that came in with its page: the page's paper till its first frame);
+// (round 106, the owner's word) the page round it cleared to its paper (it
+// lies whole on it, its margins the paper's); (round 107, the owner's word:
+// nothing round the close button, and the work lifts off the bare paper,
+// no dent, no shade left under it) its place the paper meanwhile
+vec3 filmOver(vec3 c, vec2 p, Film m, sampler2D tex, FilmPx F) {
+  if (m.K.w <= 0.0) return c;
+  float win = F.win;
+  c = mix(c, vec3(m.P.y), m.F.z * m.K.w * win);
+  // (round 108, the owner's word: over all of the phone's screen, the page
+  // round it lying still as it was, only the film and its controls
+  // turning) going there, the film not cut by its canvas
+  if (m.full.x > 0.0) win = 1.0;
+  if (m.from.z > 0.0 && m.K.y < 0.9999) c = mix(c, vec3(m.P.y), clamp(0.5 - boxD(p, m.from, 3.0) * uDpr, 0.0, 1.0) * win * m.K.w);
+  vec3 fl = F.fl;
+  float a = F.a;
+  if (a <= 0.0) return c;
+  vec3 f = vec3(m.P.y);
+  if (m.F.y > 0.5 && m.from.z > 0.0 && m.K.z < 1.0) {
+    vec2 t = (fl.xy - m.box.xy) / max(m.box.zw, vec2(1.0));
+    float fa = m.from.z / max(m.from.w, 1.0);
+    float ba = m.box.z / max(m.box.w, 1.0);
+    vec2 s = fa > ba ? vec2(ba / fa, 1.0) : vec2(1.0, fa / ba);
+    vec2 q = m.from.xy + ((t - 0.5) * s + 0.5) * m.from.zw;
+    f = texture2D(tScene, vec2(q.x / uRes.x, 1.0 - q.y / uRes.y)).rgb;
+  }
+  if (m.K.z > 0.0) {
+    vec2 t = (fl.xy - m.V.xy) / max(m.V.zw, vec2(1.0));
+    f = mix(f, texture2D(tex, vec2(t.x, 1.0 - t.y)).rgb * m.P.z, m.K.z);
+  }
+  f *= 1.0 - clamp(fl.z, 0.0, 0.3) * 0.5;
+  // (round 114: its gloss as it curls, src: uncurl)
+  f += (1.0 - f) * F.gl;
+  vec3 o = mix(c, f, a);
+  // (round 108, the owner's word: the page's close button on the film read
+  // cut, its dark disc lost on a dark frame. A hair of its paper round it,
+  // crisp, so it reads whole on any frame; round 106's soft fall of paper,
+  // gone in 107, read as a glow)
+  if (m.keep.z > 0.0) {
+    float d = length(p - m.keep.xy - m.keep.zw * 0.5) - 0.5 * min(m.keep.z, m.keep.w);
+    o = mix(o, vec3(m.P.y), clamp(0.5 - d * uDpr, 0.0, 1.0) * a);
+  }
+  return o;
+}
+// (round 108, the owner's word: the film's controls to come out of "Watch
+// video" itself, laid down as a leaf of paper, bending as they go) THE
+// BUTTON'S OWN PAPER, ITS WORD GONE FROM IT, lifted off the page and drawn
+// out into the controls' strip where they lie: its middle lagging behind
+// its ends as it goes, a ripple running along it, a little shade where it
+// bends; under the type, so the controls unroll over it as it lands (back,
+// the same way into the button)
+vec3 morphOver(vec3 c, vec2 p) {
+  if (uMorphK.x <= 0.0 || !nearMorph(p)) return c;
+  vec4 b = uMorph;
+  float lag = morphLag(p.x);
+  // (round 108, the owner's word: on the white page it should be seen to be
+  // lifted and to lie down over it) ITS SHADE on the page, the lightest: as
+  // high as it is lifted, thrown away from the light (the upper left, as
+  // the dent's) and softer the higher it is; gone as it lies down
+  if (uMorphH > 0.5) {
+    vec2 o = vec2(0.15, 0.35) * uMorphH + vec2(0.0, 1.0);
+    float soft = 2.0 + uMorphH * 0.6;
+    float sd = boxD(vec2(p.x, p.y - lag) - o, b, 0.5 * min(b.z, b.w));
+    c *= 1.0 - (1.0 - smoothstep(-soft, soft, sd)) * clamp(uMorphH / 16.0, 0.0, 1.0) * 0.13 * uMorphK.x;
+  }
+  vec2 q = vec2(p.x, p.y - lag);
+  float d = boxD(q, b, 0.5 * min(b.z, b.w));
+  float fill = clamp(0.5 - d * uDpr, 0.0, 1.0) * uMorphK.x;
+  if (fill <= 0.0) return c;
+  vec3 paper = vec3(uMorphP) * (1.0 - 0.18 * clamp(abs(morphSlope(p.x)), 0.0, 1.0));
+  float line = clamp(1.0 - abs(d + 0.5) * uDpr, 0.0, 1.0) * 0.26;
+  vec2 g = morphGloss(q);
+  return mix(c, mix(mix(paper, uScrubC, line), vec3(1.0), g.x) * (1.0 - g.y), fill);
+}
+// (round 109: the film and its controls only in the passes built for them,
+// HAS_FILM; their moves, "Watch video"'s paper and pieces, the controls
+// unrolling, laid, carried or run along as rubber, only in those built for
+// the moment they move, HAS_FX: in the rest, not a line of either, src:
+// Press render)
+vec3 filmOver(vec3 c, vec2 uv) {
+#ifdef FILM_REST
+  // (round 111) a film over its page, the page round it cleared to its
+  // paper as far as it is: away from the film, its controls, its buttons
+  // and their moves all there is of it is that paper (they are drawn over
+  // it in a pass of their own, only where they are, src: Press filmRects)
+  return mix(c, vec3(uFilm0.P.y), uFilm0.F.z * uFilm0.K.w * filmWindow(vec2(uv.x, 1.0 - uv.y) * uRes, uFilm0));
+#endif
+#ifdef HAS_FILM
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  if (uFilm0.K.w > 0.0 || uFilm1.K.w > 0.0) c = filmOver(filmOver(c, p, uFilm0, tFilm0, gF0), p, uFilm1, tFilm1, gF1);
+#ifdef HAS_FX
+  if (fxIn(p)) {
+#ifdef FX_STRIP
+    c = stripShade(barShade(c, p), p);
+#endif
+#ifdef FX_MORPH
+    c = morphOver(c, p);
+#endif
+  }
+#endif
+#endif
+  return c;
+}
+
+// (round 106) the film's scrub line, premultiplied: a hairline, full where
+// the film has played, a bead at its head that swells under the pointer
+vec4 scrubAt(vec2 uv) {
+  if (uScrubK.y <= 0.0) return vec4(0.0);
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  vec4 b = uScrub;
+  // (round 108: turned along a phone, w 1, it runs down its length)
+  bool v = uScrubK.w > 0.5;
+  if (v) {
+    p = p.yx;
+    b = b.yxwz;
+  }
+  float cy = b.y + b.w * 0.5;
+  // (round 111: the reel's half height, a little taller under the pointer)
+  float rh = min(REEL_H + 1.5 * uScrubK.z, b.w * 0.5 - 2.0);
+  float reach = max(9.0, rh + 4.0);
+  if (abs(p.y - cy) > reach || p.x < b.x - 9.0 || p.x > b.x + b.z + 9.0) return vec4(0.0);
+  float hx = b.x + b.z * uScrubK.x;
+  float played = clamp((hx - p.x) * uDpr + 0.5, 0.0, 1.0);
+  vec4 o = vec4(0.0);
+  // (the line, full where the film has played, and its bead: till the reel is in)
+  if (uReelK.z < 1.0) {
+    float lw = mix(1.0, 1.5, uScrubK.z);
+    float line = clamp(0.5 - (length(vec2(max(abs(p.x - b.x - b.z * 0.5) - b.z * 0.5, 0.0), p.y - cy)) - lw) * uDpr, 0.0, 1.0);
+    float bead = clamp(0.5 - (length(p - vec2(hx, cy)) - mix(4.0, 6.0, uScrubK.z)) * uDpr, 0.0, 1.0);
+    float a = max(line * mix(0.3, 1.0, played), bead) * (1.0 - uReelK.z);
+    o = vec4(uScrubC * a, a);
+  }
+  if (uReelK.z > 0.0) {
+    vec4 r = vec4(b.x, cy - rh, b.z, 2.0 * rh);
+    float d = boxD(p, r, REEL_R);
+    vec4 f = vec4(0.0);
+    if (d < 1.0) {
+      // (as many whole frames along it as fit at its height, each cut to
+      // its share about its middle; the film's time at each share's middle)
+      float n = max(1.0, floor(b.z / (r.w * uReelK.w) + 0.5));
+      float cw = b.z / n;
+      float x = p.x - b.x;
+      float i = clamp(floor(x / cw), 0.0, n - 1.0);
+      vec2 t = vec2((x - i * cw) / cw, (p.y - r.y) / r.w);
+      // (turned with the controls, a quarter clockwise: its frames' tops to the right)
+      if (v) t.y = 1.0 - t.y;
+      float s = cw / r.w / uReelK.w;
+      t = s < 1.0 ? vec2(0.5 + (t.x - 0.5) * s, t.y) : vec2(t.x, 0.5 + (t.y - 0.5) / s);
+      // (a hair in from its frame's edges: nothing read from the next one)
+      t = clamp(t, vec2(0.01), vec2(0.99));
+      float nf = uReelK.x * uReelK.y;
+      float j = min(floor((i + 0.5) / n * nf), nf - 1.0);
+      vec2 cell = vec2(mod(j, uReelK.x), floor(j / uReelK.x));
+      vec3 c = texture2D(tReel, vec2((cell.x + t.x) / uReelK.x, 1.0 - (cell.y + t.y) / uReelK.y)).rgb;
+      // (what is still to play, dimmer; a hair of shade between two frames)
+      float seam = min(i > 0.0 ? x - i * cw : 9.0, i < n - 1.0 ? (i + 1.0) * cw - x : 9.0);
+      c *= mix(0.55, 1.0, played) * mix(0.5, 1.0, clamp(seam * uDpr, 0.0, 1.0));
+      float a = clamp(0.5 - d * uDpr, 0.0, 1.0);
+      f = vec4(c * a, a);
+      // (its edge, a hairline of the controls' ink)
+      float e = clamp(1.0 - abs(d + 0.5) * uDpr, 0.0, 1.0) * 0.3;
+      f = vec4(uScrubC * e, e) + f * (1.0 - e);
+    }
+    // ITS HEAD: a bar across it standing out of it a little, white ringed
+    // with the controls' ink (read on any frame), wider under the pointer
+    float hw = mix(1.5, 2.25, uScrubK.z);
+    float hd = boxD(p, vec4(hx - hw, cy - rh - 3.0, 2.0 * hw, 2.0 * rh + 6.0), hw);
+    float head = clamp(0.5 - (hd - 1.0) * uDpr, 0.0, 1.0);
+    vec3 hc = mix(uScrubC, vec3(1.0), clamp(0.5 - hd * uDpr, 0.0, 1.0));
+    f = vec4(hc * head, head) + f * (1.0 - head);
+    o = f * uReelK.z + o * (1.0 - f.a * uReelK.z);
+  }
+  return o * uScrubK.y;
+}
+
+float eqAt(vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  vec2 q = (p - uEq.xy) / max(uEq.zw, vec2(1.0)) * 24.0;
+  if (q.x < -3.0 || q.x > 27.0 || q.y < -3.0 || q.y > 27.0) return 0.0;
+  float k = uEq.z / 24.0;
+  float a = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float d = length(vec2(q.x - 3.0 - 4.5 * float(i), max(abs(q.y - 12.0) - uEqH[i], 0.0))) * k - uEqS * 0.5;
+    a = max(a, clamp(0.5 - d * uDpr, 0.0, 1.0));
+  }
+  return a;
+}
+
+vec3 conicAt(float t) {
+  t = fract(t) * 5.0;
+  vec3 c0 = vec3(0.302, 1.0, 0.604), c1 = vec3(0.302, 0.776, 1.0), c2 = vec3(0.545, 0.361, 1.0);
+  vec3 c3 = vec3(1.0, 0.302, 0.62), c4 = vec3(1.0, 0.722, 0.302);
+  if (t < 1.0) return mix(c0, c1, t);
+  if (t < 2.0) return mix(c1, c2, t - 1.0);
+  if (t < 3.0) return mix(c2, c3, t - 2.0);
+  if (t < 4.0) return mix(c3, c4, t - 3.0);
+  return mix(c4, c0, t - 4.0);
+}
+// the running head: nothing all round but for a tail of colour ending in white
+vec4 headAt(float t) {
+  vec4 a = vec4(0.302, 0.776, 1.0, 0.0), b = vec4(0.302, 1.0, 0.604, 0.85), w = vec4(1.0);
+  if (t < 0.62) return a;
+  if (t < 0.86) return mix(a, b, (t - 0.62) / 0.24);
+  if (t < 0.97) return mix(b, w, (t - 0.86) / 0.11);
+  return mix(w, vec4(1.0, 1.0, 1.0, 0.0), (t - 0.97) / 0.03);
+}
+vec4 over(vec4 t, vec3 c, float a) { return vec4(c * a, a) + t * (1.0 - a); }
+// the ring, premultiplied: its glow (the line and its head, wide and soft),
+// the line itself, the head on it
+vec4 neonAt(vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  float lw = uNeonP.x;
+  float G = uNeonP.y;
+  vec2 c = uNeon.xy + uNeon.zw * 0.5;
+  vec2 hb = uNeon.zw * 0.5 - lw * 0.5;
+  float r = hb.y;
+  vec2 q = abs(p - c) - (hb - r);
+  float d = abs(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r);
+  float sg = max(7.0 * G, 0.5);
+  float wd = lw * (1.0 + 3.0 * G);
+  float se = sqrt(sg * sg + wd * wd / 12.0);
+  float glow = min(1.0, wd / (sg * 2.5066)) * exp(-d * d / (2.0 * se * se));
+  if (glow < 0.002 && d > lw * 2.0) return vec4(0.0);
+  float ang = atan(p.y - c.y, p.x - c.x);
+  vec3 g = conicAt((ang - uNeonP.z + 1.5708) / 6.28318);
+  vec4 h = headAt(fract((ang - uNeonP.w + 1.5708) / 6.28318));
+  float aa = 0.5 / uDpr;
+  vec4 t = vec4(0.0);
+  t = over(t, g, 0.55 * glow);
+  t = over(t, h.rgb, 0.9 * glow * h.a);
+  t = over(t, g, clamp((lw * 0.5 - d) / aa * 0.5 + 0.5, 0.0, 1.0));
+  t = over(t, h.rgb, clamp((lw * 0.8 - d) / aa * 0.5 + 0.5, 0.0, 1.0) * h.a);
+  return t * uNeonA;
+}
+
+float uncover() {
+  if (uInkIn >= 1.0) return 1.0;
+  float w = clamp((uInkIn * 1.5 - vUv.x * 0.5) * 2.0, 0.0, 1.0);
+  return w * w * (3.0 - 2.0 * w);
+}
+float depthAt(vec2 uv) { return texture2D(tMap, uv).r; }
+// how the type at uv comes in as its map has it (and goes: fade, lift; all:
+// the whole layer goes, not only what the map holds): x how much of it
+// shows, y how far it still is from its place (uv)
+vec2 cameIn(sampler2D rev, vec2 uv, vec4 L, float pace, float all) {
+  // (round 97) all of it in (src/core/unveil.ts: its time is 1e3 then), and
+  // not going, or going all at once: what the map would say, without it
+  // (it was read at every pixel of an open page, every frame)
+  if (L.y > 500.0 && (all > 0.5 || (L.z >= 1.0 && L.w == 0.0))) return vec2(mix(1.0, L.z, all), L.w * all / uRes.y);
+  vec4 m = texture2D(rev, vec2(uv.x, 1.0 - uv.y));
+  float k = floor(m.a * 255.0 + 0.5);
+  float on = max(step(0.5, k), all);
+  float lift = L.w * on / uRes.y;
+  if (k < 0.5) return vec2(mix(1.0, L.z, on), lift);
+  float f = step(127.5, k);
+  float rise = max((k - 128.0 * f) * 0.02, 0.001);
+  float rp = clamp((L.y - m.g * 2.55) / rise, 0.0, 1.0);
+  float left = (1.0 - rp) * (1.0 - rp) * mix(1.0, 1.0 - rp, f);
+  float ap = clamp((L.y - m.r * 2.55) / mix(0.42 * pace, rise, f), 0.0, 1.0);
+  float dy = m.b * 25.5 * left / uRes.y;
+  // (round 90) a part rising into place shows only its own type: what lies
+  // above its place, where it reads from, may be another's (a chip's foot
+  // read by the chips below it as they rose, seen again under it, a dark
+  // stripe)
+  if (dy > 0.0) {
+    vec4 s = texture2D(rev, vec2(uv.x, 1.0 - uv.y - dy));
+    if (any(greaterThan(abs(s - m), vec4(0.5 / 255.0)))) return vec2(0.0, lift + dy);
+  }
+  return vec2((1.0 - (1.0 - ap) * (1.0 - ap) * mix(1.0, 1.0 - ap, f)) * L.z, lift + dy);
+}
+// a texture holding sub of the screen, read at uv (nothing outside it)
+vec4 subAt(sampler2D tex, vec4 sub, vec2 uv) {
+  vec2 q = (vec2(uv.x, 1.0 - uv.y) - sub.xy) / sub.zw;
+  if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return vec4(0.0);
+  return texture2D(tex, vec2(q.x, 1.0 - q.y));
+}
+vec4 unveiled(sampler2D tex, vec4 sub, sampler2D rev, vec2 uv, vec4 L, float pace, float all) {
+  vec2 a = cameIn(rev, uv, L, pace, all);
+  vec4 c = subAt(tex, sub, uv + vec2(0.0, a.y));
+  c.a *= a.x;
+  return c;
+}
+// a page's progress ring at p (px, y down): the round, and the arc come so
+// far, from the top, clockwise
+vec4 ringAt(vec4 R, float k, vec2 p) {
+  if (R.z <= 0.0) return vec4(0.0);
+  vec2 d = p - R.xy;
+  float band = clamp((R.w * 0.5 - abs(length(d) - R.z)) * uDpr + 0.5, 0.0, 1.0);
+  if (band <= 0.0) return vec4(0.0);
+  float t = fract(atan(d.x, -d.y) / 6.28318 + 1.0);
+  return vec4(mix(uRingBg, uRingFg, step(t, k)), band);
+}
+vec4 layerAt(sampler2D tex, vec4 sub, sampler2D rev, vec4 L, vec4 clip, vec3 off, float pace, vec4 R, float rk, float bow, vec2 uv) {
+  vec2 p = vec2(uv.x, 1.0 - uv.y) * uRes;
+  vec2 hb = clip.zw * 0.5;
+  // (its canvas's sides bowed as it turns: shown inside them, round 75)
+  float sv = sin(3.14159 * clamp((p.y - clip.y) / max(clip.w, 1.0), 0.0, 1.0));
+  // (round 86: and drawn in as the canvas is while its page scrolls, most
+  // at the middle of its height, src/ribbon.ts uSqueeze: the type stood on
+  // past its edges, over the gap beside it)
+  vec2 sq = uSqueeze * vec2(clip.z * 0.014 * (0.5 + 0.5 * sv), clip.w * 0.006);
+  vec2 q = abs(p - clip.xy - hb - vec2(bow * sv, 0.0)) - (hb - sq - off.z);
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - off.z;
+  float inside = clamp(0.5 - d * uDpr, 0.0, 1.0);
+  if (inside <= 0.0) return vec4(0.0);
+  vec2 luv = uv - vec2(off.x, -off.y) / uRes;
+  vec2 a = cameIn(rev, luv, L, pace, 1.0);
+  vec4 c = subAt(tex, sub, luv + vec2(0.0, a.y));
+  c.a *= a.x;
+  vec4 r = ringAt(R, rk, vec2(luv.x, 1.0 - luv.y - a.y) * uRes);
+  r.a *= a.x;
+  float o = r.a + c.a * (1.0 - r.a);
+  c = vec4((r.rgb * r.a + c.rgb * c.a * (1.0 - r.a)) / max(o, 1e-4), o);
+  c.a *= inside;
+  return c;
+}
+// all the type over the print at uv, premultiplied
+// (round 73: on a computer only its type as printed: the rest of this is a
+// phone's or a tablet's, src/main.ts LAYERS; left in, every pixel of a
+// computer's screen paid for it, unused)
+vec4 typeAt(vec2 uv) {
+#ifdef HAS_FILM
+  // (the film there as worked out for the pixel; the type drawn out with
+  // the controls as rubber is read elsewhere: the film there, then)
+  FilmPx f0 = gF0;
+  FilmPx f1 = gF1;
+#endif
+#ifdef HAS_FX
+  bool fx = fxIn(vec2(uv.x, 1.0 - uv.y) * uRes);
+#if defined(FX_RUBBER) || defined(FX_STRIP)
+  if (fx && (uBarJ.x != 0.0 || uBarL.y > 0.0)) {
+    vec2 w = barWarp(vec2(uv.x, 1.0 - uv.y) * uRes);
+    uv = vec2(w.x / uRes.x, 1.0 - w.y / uRes.y);
+    f0 = filmPx(w, uFilm0);
+    f1 = filmPx(w, uFilm1);
+  }
+#endif
+#endif
+#ifndef LAYERS
+  vec4 i = texture2D(tInk, uv);
+#ifdef HAS_FILM
+  vec2 px = vec2(uv.x, 1.0 - uv.y) * uRes;
+  i.a *= uncover() * (1.0 - filmCover(px, 1.0, f0, f1));
+  vec4 t = vec4(i.rgb * i.a, i.a);
+  vec4 s;
+#ifdef FX_MORPH
+  if (fx) {
+    t *= uiShown(px) * (1.0 - morphGone(px));
+    s = scrubAt(onMorph(uv)) * shownIn(px, uBar, uBarV, 1.0);
+    vec4 e = uiEdge(px);
+    t = e + t * (1.0 - e.a);
+    vec4 g = piecesAt(px);
+    t = g + t * (1.0 - g.a);
+  } else s = scrubAt(uv);
+#else
+  s = scrubAt(uv);
+#endif
+#ifdef FX_STRIP
+  if (fx) {
+    vec4 st = stripAt(px);
+    t = st + t * (1.0 - st.a);
+  }
+#endif
+  return s + t * (1.0 - s.a);
+#else
+  i.a *= uncover();
+#ifdef HAS_HOLE
+  // (round 117: a ring's pane held in its hole, src: paneHole)
+  i.a *= paneHole(vec2(uv.x, 1.0 - uv.y) * uRes);
+#endif
+  return vec4(i.rgb * i.a, i.a);
+#endif
+#else
+  vec2 iuv = uv;
+  vec2 px = vec2(uv.x, 1.0 - uv.y) * uRes;
+  // (the film's own button stays where it is, shown, as the corner labels
+  // step aside and fade)
+  // (round 108, the owner's word: the film's close button looked cut in
+  // half. Just outside it and its controls the type stepping aside was
+  // read from them, a copy of their edge beside them; what would be read
+  // there from them is not read)
+  float fu = 0.0;
+  float ghost = 0.0;
+#ifdef HAS_FILM
+  fu = max(f0.ui, f1.ui);
+#endif
+  if (uUi.y > 0.0 && fu < 0.5) {
+    iuv.y += (uv.y > 0.5 ? -1.0 : 1.0) * uUi.y / uRes.y;
+#ifdef FX_MORPH
+    if (fx) ghost = onFilmUi(vec2(iuv.x, 1.0 - iuv.y) * uRes);
+#endif
+  }
+  // (round 73: and of that, only what the moment has: the ring's panes
+  // coming in and the newsletter's ring (HAS_REV, HAS_NEON), the open
+  // pages (HAS_LAY); src: Press render picks the pass built for it)
+#ifdef HAS_REV
+  vec4 i = uRev.x > 0.5 ? unveiled(tInk, vec4(0.0, 0.0, 1.0, 1.0), tRev, iuv, uRev, uPace.x, 0.0) : texture2D(tInk, iuv);
+#else
+  vec4 i = texture2D(tInk, iuv);
+#endif
+  // (round 109: the controls' and the labels' own coming and going, only
+  // in the pass built for the moment they move: lying still, all of the
+  // controls are shown and the labels are gone)
+  // (round 117: and a ring's pane, its field's neon too, held in its
+  // hole, src: paneHole)
+#ifdef HAS_HOLE
+  float hole = paneHole(px);
+#else
+  float hole = 1.0;
+#endif
+#ifdef FX_MORPH
+  i.a *= uncover() * max(uUi.x, fu) * (fx ? uiUnrolled(px) * (1.0 - ghost) : 1.0) * hole;
+#else
+  i.a *= uncover() * max(uUi.x, fu) * hole;
+#endif
+  vec4 t = vec4(i.rgb * i.a, i.a);
+#ifdef HAS_NEON
+  if (uNeonA > 0.0) t += neonAt(uv) * hole * (1.0 - i.a);
+#endif
+  if (uEqC.a > 0.0) {
+    float e = eqAt(iuv) * uEqC.a * uUi.x * uncover();
+    t = vec4(uEqC.rgb * e, e) + t * (1.0 - e);
+  }
+#ifdef HAS_LAY
+  // (under the film's sheet, but for its close button)
+#ifdef HAS_FILM
+  float fc = 1.0 - filmCover(px, 0.0, f0, f1);
+#ifdef FX_MORPH
+  if (fx) fc *= 1.0 - morphGone(px);
+#endif
+#elif defined(FILM_REST)
+  // (round 111: away from the film and its controls, src: Press filmRects,
+  // the page's type gone only as far as its page is cleared to its paper)
+  float fc = 1.0 - uFilm0.F.z * uFilm0.K.w * filmWindow(px, uFilm0);
+#else
+  float fc = 1.0;
+#endif
+  // (round 110: not under the film where it covers the page wholly)
+  if (uLay0.x > 0.5 && fc > 0.0) {
+    vec4 l = layerAt(tLay0, uSub0, tRev0, uLay0, uClip0, uOff0, uPace.y, uRing0, uRingK.x, uBow.x, uv);
+    l.a *= fc;
+    t = vec4(l.rgb * l.a, l.a) + t * (1.0 - l.a);
+  }
+  if (uLay1.x > 0.5 && fc > 0.0) {
+    vec4 l = layerAt(tLay1, uSub1, tRev1, uLay1, uClip1, uOff1, uPace.z, uRing1, uRingK.y, uBow.y, uv);
+    l.a *= fc;
+    t = vec4(l.rgb * l.a, l.a) + t * (1.0 - l.a);
+  }
+#endif
+#ifdef HAS_FX
+  vec4 s;
+#ifdef FX_MORPH
+  if (fx) {
+    vec4 e = uiEdge(px);
+    t = e + t * (1.0 - e.a);
+    vec4 g = piecesAt(px);
+    t = g + t * (1.0 - g.a);
+    s = scrubAt(onMorph(uv)) * shownIn(px, uBar, uBarV, 1.0);
+  } else s = scrubAt(uv);
+#else
+  s = scrubAt(uv);
+#endif
+#ifdef FX_STRIP
+  if (fx) {
+    vec4 st = stripAt(px);
+    t = st + t * (1.0 - st.a);
+  }
+#endif
+  return s + t * (1.0 - s.a);
+#elif defined(HAS_FILM)
+  vec4 s = scrubAt(uv);
+  return s + t * (1.0 - s.a);
+#else
+  return t;
+#endif
+#endif
+}
+// (round 110) the scene under the print, but where the film covers it wholly
+vec3 sceneAt(vec2 uv) {
+#ifdef HAS_FILM
+  if (gF0.a >= 1.0 || gF1.a >= 1.0) return vec3(0.0);
+#endif
+  return texture2D(tScene, uv).rgb;
+}
+vec3 printAt(vec2 uv) {
+#ifdef HAS_FILM
+  filmAt(uv);
+#endif
+  vec4 t = typeAt(uv);
+  return filmOver(sceneAt(uv), uv) * (1.0 - t.a) + t.rgb;
+}
+void main() {
+  // the flat sheet: the print as it is, and the faint sheen a flat sheet
+  // takes (what the rest below comes to with no dip and no push, in two
+  // reads instead of ten; most frames, on a phone)
+  // (round 70: and wherever the sheet lies flat under a finger's swipe too,
+  // away from its dip and its lane: there the rest below came to the same,
+  // ten reads and more for each pixel of the screen while a finger is on it)
+  // (round 116: the print read in one place for both, the flat sheet's and
+  // the pressed one's, and each side's colours below in turn: each read of
+  // it is all of the type's and the film's work, and a pass holding four
+  // of them cost every pixel twice what its one read did, pressed or not)
+  vec2 uv = vUv;
+  float h = 0.0;
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  vec2 v = vec2(0.0);
+  vec4 m = uFlat > 0.5 ? vec4(0.0) : texture2D(tMap, vUv);
+  bool level = uFlat > 0.5 || (abs(m.r) < 4e-4 && abs(m.g) < 0.02 && dot(m.ba, m.ba) * uGain * uGain < 0.04);
+  if (!level) {
+    h = m.r;
+    // slope of the sheet (it sinks by depth\xB7uDeep), y up; taken over two
+    // texels each way so it stays smooth between the map's points
+    vec2 ex = vec2(uTexel.x, 0.0) * 1.5, ey = vec2(0.0, uTexel.y) * 1.5;
+    vec2 k = vec2(1.0 / (2.0 * ex.x * uRes.x), 1.0 / (2.0 * ey.y * uRes.y)) * uDeep;
+    vec2 g = vec2(depthAt(vUv + ex) - depthAt(vUv - ex), depthAt(vUv + ey) - depthAt(vUv - ey)) * k;
+    n = normalize(vec3(g, 1.0));
+    // the push, limited
+    v = m.ba * uGain;
+    float l = length(v);
+    if (l > uMax) v *= uMax / l;
+    // the print follows its sheet into the dip, and the hand drags it
+    // (under half a pixel it is not moved at all: a print sampled between
+    // its pixels is a blurred print)
+    // (round 108, the owner's word: on the FULL page the finger is as it is
+    // everywhere, its dent lit and shaded, but the names are not drawn into
+    // it, smaller: they swell under it, src/list.ts lens; round 107 pushed
+    // the whole sheet up there)
+    vec2 off = g * uBend * (1.0 - uStill) + v;
+    off *= smoothstep(0.3, 0.9, length(off));
+    uv = clamp(vUv - off / uRes, 0.0, 1.0);
+  }
+  // (the print where it lands, read once: its picture and its type serve
+  // the sheen below too; round 50)
+#ifdef HAS_FILM
+  filmAt(uv);
+#endif
+  vec4 ink = typeAt(uv);
+  vec3 scene = filmOver(sceneAt(uv), uv);
+  vec3 c = scene * (1.0 - ink.a) + ink.rgb;
+  float lum = dot(scene, vec3(0.3, 0.59, 0.11));
+  if (level) {
+    c += vec3(1.0, 0.99, 0.97) * pow(normalize(vec3(-0.42, 0.5, 0.86)).z, 28.0) * uGloss * mix(0.05, 1.0, lum) * (1.0 - 0.9 * smoothstep(0.75, 0.95, lum)) * (1.0 - ink.a);
+    gl_FragColor = vec4(c, 1.0);
+    return;
+  }
+#ifndef CALM
+  // (round 116: none of it in the passes for a sheet no pixel of which is
+  // pushed so far, CALM, src: Press parting)
+  vec2 sp = v * uSplit / uRes;
+  if (dot(sp, sp) * dot(uRes, uRes) > 0.01) {
+    // (red from one side, blue from the other; round 118: two plain reads,
+    // not a loop bounded by a uniform, ANGLE's Metal translation of which
+    // is one of the suspects of the owner's Chrome losing its GPU)
+    c.r = printAt(clamp(uv + sp, 0.0, 1.0)).r;
+    c.b = printAt(clamp(uv - sp, 0.0, 1.0)).b;
+  }
+#endif
+  // light grazing from the upper left: one slope lit, the other in shade
+  // (never past paper white: light above white would bloom over the type)
+  vec3 L = normalize(vec3(-0.42, 0.5, 0.86));
+  float lit = dot(n, L) - L.z;            // 0 on the flat sheet
+  // (bare white paper takes the shade more lightly, as real paper does)
+  float bright = smoothstep(0.85, 1.0, dot(c, vec3(0.3, 0.59, 0.11)));
+  c = min(c * (1.0 + lit * uLight * mix(1.0, 0.7, bright)), max(c, vec3(1.0)));
+  // the bottom of the dip sits a little in its own shade
+  c *= 1.0 - max(h, 0.0) * 0.07;
+  // a broad sheen on the pictures (on bare paper and on the type it would
+  // only glare)
+  vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
+  float spec = pow(max(dot(R, L), 0.0), 28.0);
+  float onType = ink.a;
+  c += vec3(1.0, 0.99, 0.97) * spec * uGloss * mix(0.05, 1.0, lum) * (1.0 - 0.9 * smoothstep(0.75, 0.95, lum)) * (1.0 - onType);
+  gl_FragColor = vec4(c, 1.0);
+}
+
+
+
+======== 24 ======== before: …* (uBL[${i}].y * en.x - uBL[${i}].x * en.y));`,td=
+
+uniform vec2 uBH[${Yi+1}];
+uniform vec2 uBL[${Yi+1}];
+vec4 bandAt(float a) {
+  vec2 e1 = vec2(cos(a), sin(a));
+  vec2 en = e1;
+  vec4 o = vec4(0.0);
+  ${Array.from({length:Yi},(i,e)=>UC(e+1)).join(
+
+
+======== 25 ======== before: …x * e1.y + en.y * e1.x);   `)}   return o; } `,tb=
+
+uniform vec4 uImp[${Dc}];
+vec3 ripples(vec2 p, float rad) {
+  vec3 S = vec3(0.0);
+  for (int i = 0; i < ${Dc}; i++) {
+    vec4 I = uImp[i];
+    float life = exp(-I.y / ${Pn(Ga.LIFE)});
+    if (life < 0.02) continue;
+    vec2 o = vec2(cos(I.x), sin(I.x));
+    vec2 dv = p - rad * o;
+    float d = max(length(dv), 1e-3);
+    vec2 n = dv / d;
+    float f = max(dot(n, o), 0.0);
+    float x = d - ${Pn(Ga.C)} * I.y;
+    float a = ${Pn(Ga.AMP)} * I.z * life * exp(-x * x / ${Pn(Ga.W*Ga.W)});
+    S += vec3(a * f * f, n * (a * f * f * -2.0 * x / ${Pn(Ga.W*Ga.W)}) + (o - n * f) * (a * 2.0 * f / d));
+  }
+  return S;
+}
+
+
+
+======== 26 ======== before: …* f) * (a * 2.0 * f / d));   }   return S; } `,nd=
+
+// (round 104, the owner's word: round 103's matte dyed paper not at all,
+// round 102's much better; more expressive as soft relief is, neumorphism)
+// (round 105, the owner's word: the colours do not sit right on it, too
+// many or simply not it; plain soft relief, black on the dark page and
+// light on the light one, no colours, as it was, but expressive) NO FILM
+// ON IT ANY MORE: the sheet is the page's own colour, its relief alone
+// drawn, as soft relief (neumorphism) draws a form pressed up out of its
+// ground and into it, lit from the upper left: the slopes facing the light
+// a soft light face (on the light page eased to nearly white; on the dark
+// one a pale grey, as a raised form's lit side on black), those turned away
+// a soft shade (deeper on both: the dark page's down to black), so each
+// swell and each dent stands out clearly; matte: a faint soft sheen at the
+// lit shoulders, no shine.
+// (n: the sheet's normal; bg: the page; light: 1 the light page)
+vec3 finish(vec3 bg, vec3 n, float light) {
+  vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
+  float d = dot(n, L);
+  // (the light from above as on the flat sheet: 1; its lit and its shaded
+  // slopes, 0..1 each)
+  float lit = (0.38 + 0.62 * max(d, 0.0)) / (0.38 + 0.62 * L.z);
+  float lf = clamp((lit - 1.0) / 0.23, 0.0, 1.0);
+  float sf = clamp((1.0 - lit) / 0.45, 0.0, 1.0);
+  // (the sheen: soft, broad, where the slope turns to the light)
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float gl = max(pow(max(dot(n, H), 0.0), 8.0) - pow(H.z, 8.0), 0.0);
+  if (light > 0.5) {
+    // (paper: its light eased to nearly white, never burnt out; its shade a
+    // soft grey as it falls, deepest in the steepest slopes)
+    vec3 T = bg + (1.0 - bg) * 0.94 * (1.0 - exp(-3.0 * lf));
+    T *= 1.0 - 0.56 * sf * (0.55 + 0.45 * sf);
+    return T + gl * 0.02;
+  }
+  // (the dark sheet: its shade down to black; the slopes facing the light a
+  // pale grey face, softly, the sheen on their shoulders)
+  vec3 face = vec3(0.86, 0.87, 0.89);
+  return bg * (1.0 - 0.92 * sf) + face * (0.34 * (1.0 - exp(-2.2 * lf)) + 0.07 * gl);
+}
+// (round 114, the owner's word: on the dark page the preloader's dents too
+// deep and too sharp, no way over from them to the swells) THE PRELOADER'S
+// SHEET'S FINISH (src/orb.ts, and its rim as the site opens, src/grade.ts):
+// as the finish above, but on the dark page its shade no longer full at a
+// slope barely turned away (a flat black there, its edge hard): eased in
+// from the flat and on over the whole turn of the slope, never quite black,
+// so a hollow reads as a soft slope down and up again into the swell beside
+// it. (The language's waves keep the finish above.)
+vec3 sheetFinish(vec3 bg, vec3 n, float light) {
+  if (light > 0.5) return finish(bg, n, light);
+  vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
+  float d = dot(n, L);
+  float lit = (0.38 + 0.62 * max(d, 0.0)) / (0.38 + 0.62 * L.z);
+  float lf = clamp((lit - 1.0) / 0.23, 0.0, 1.0);
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float gl = max(pow(max(dot(n, H), 0.0), 8.0) - pow(H.z, 8.0), 0.0);
+  float sd = smoothstep(0.0, 1.0, (L.z - d) / (L.z + 0.6));
+  vec3 face = vec3(0.86, 0.87, 0.89);
+  return bg * (1.0 - 0.65 * sd) + face * (0.34 * (1.0 - exp(-2.2 * lf)) + 0.07 * gl);
+}
+
+
+
+======== 27 ======== before: …gl_Position = vec4(position.xy, 0.0, 1.0); } `,zC=
+
+uniform sampler2D tSrc;
+uniform float uThreshold;
+uniform float uKnee;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tSrc, vUv).rgb;
+  float l = max(c.r, max(c.g, c.b));
+  float soft = clamp(l - uThreshold + uKnee, 0.0, 2.0 * uKnee);
+  soft = soft * soft / (4.0 * uKnee + 1e-4);
+  float w = max(soft, l - uThreshold) / max(l, 1e-4);
+  gl_FragColor = vec4(c * w, 1.0);
+}
+
+
+
+======== 28 ======== before: … 1e-4);   gl_FragColor = vec4(c * w, 1.0); } `,VC=
+
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec2 o = uTexel * 0.5;
+  vec3 c = texture2D(tSrc, vUv).rgb * 4.0;
+  c += texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb;
+  c += texture2D(tSrc, vUv + vec2( o.x, -o.y)).rgb;
+  c += texture2D(tSrc, vUv + vec2(-o.x,  o.y)).rgb;
+  c += texture2D(tSrc, vUv + vec2( o.x,  o.y)).rgb;
+  gl_FragColor = vec4(c / 8.0, 1.0);
+}
+
+
+
+======== 29 ======== before: ….rgb;   gl_FragColor = vec4(c / 8.0, 1.0); } `,GC=
+
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+varying vec2 vUv;
+void main() {
+  vec2 o = uTexel * 0.5;
+  vec3 c = texture2D(tSrc, vUv + vec2(-o.x * 2.0, 0.0)).rgb;
+  c += texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb * 2.0;
+  c += texture2D(tSrc, vUv + vec2(0.0, o.y * 2.0)).rgb;
+  c += texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb * 2.0;
+  c += texture2D(tSrc, vUv + vec2(o.x * 2.0, 0.0)).rgb;
+  c += texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb * 2.0;
+  c += texture2D(tSrc, vUv + vec2(0.0, -o.y * 2.0)).rgb;
+  c += texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb * 2.0;
+  gl_FragColor = vec4(c / 12.0, 1.0);
+}
+
+
+
+======== 30 ======== before: …2.0;   gl_FragColor = vec4(c / 12.0, 1.0); } `,id=
+
+uniform sampler2D tSrc;
+uniform sampler2D tBloom;
+uniform vec2  uRes;
+uniform float uBloom;    // glow strength
+uniform float uSplit;    // colour split at the corners (share of the frame)
+uniform float uGrain;
+uniform float uVignette;
+uniform float uFrame;    // the grain's frame number
+uniform sampler2D tOld;  // the theme switch: the page in the look it is leaving (drawn live)...
+uniform float uWipe;     // ...giving way to the new one (0..1, 1 = gone)
+uniform vec3  uWipeC;    // where it opens from (uv), and the aspect
+uniform vec3  uWipeTo;   // the new look's paper (its light, or its shade, spills ahead of the edge)
+uniform vec2  uWipeT;    // (round 70) its clock (s), and its own seed (a new shape each time)
+uniform float uVeil;     // (round 85) 1: what gives way is the preloader, the flat page...
+uniform vec3  uVeilBg;   // ...of this colour (the veil's own, as the page shows it)
+uniform float uLip;      // (round 92) how far outside its edge its lip stands (a share of the height: the preloader's ring's radius)
+uniform float uNeon;     // (round 109) in relief: the site's neon shimmering in it (1), or none (0)
+// (round 109) THE TONGUE'S WAVE, built into a pass of its own for the one
+// the site shows (src: Grade tongue), known as it compiles, so the theme's
+// wave and the way in carry not a line of it, nor one wave another's:
+// TONGUE_BAND, round 107's raised band of the page's own paper (uWipeTo);
+// TONGUE_RELIEF, the theme's wave, its swell the page's own paper raised in
+// soft relief; TONGUE_NEON, the theme's wave as glass, the site's neon going
+// round its edge
+#ifdef TONGUE_BAND
+const float RIM = 1.0;
+#else
+const float RIM = 0.0;
+#endif
+#ifdef TONGUE_RELIEF
+const float RELIEF = 1.0;
+#else
+const float RELIEF = 0.0;
+#endif
+// (round 110) what of the theme's own edge a tongue's wave keeps: its light
+// and shade (LIT), its colours parting (FRINGE); and how soft its seam is
+// (SOFT): the theme's and the neon's all of the first two, a hard seam
+#if defined(TONGUE_BAND) || defined(TONGUE_RELIEF) || defined(TONGUE_EMBOSS) || defined(TONGUE_WATER)
+const float LIT = 0.0;
+#else
+const float LIT = 1.0;
+#endif
+#if defined(TONGUE_BAND) || defined(TONGUE_RELIEF) || defined(TONGUE_EMBOSS)
+const float FRINGE = 0.0;
+#else
+const float FRINGE = 1.0;
+#endif
+#if defined(TONGUE_RELIEF) || defined(TONGUE_EMBOSS) || defined(TONGUE_WATER)
+const float SOFT = 1.0;
+#else
+const float SOFT = 0.0;
+#endif
+// (round 110) a dent rolled out, not a swell: the page bends through it the
+// other way; and clear water, bending it half as far again
+#ifdef TONGUE_DENT
+const float BULGE = -1.0;
+#else
+const float BULGE = 1.0;
+#endif
+#ifdef TONGUE_WATER
+const float WATER = 1.0;
+#else
+const float WATER = 0.0;
+#endif
+// (round 112, the owner's word: the language's waves liked, but not so
+// sharp) the pressed words' wave calmer: its edge without its fine ripple,
+// its lobes a little lower, the page bent through it less and over a wider
+// swell, the words going over across a wider seam
+#ifdef TONGUE_EMBOSS
+const float CALM = 1.0;
+#else
+const float CALM = 0.0;
+#endif
+varying vec2 vUv;
+// (round 95) the preloader's band, its swing (src/band.ts), going on; its
+// sheet's finish
+${td}
+${nd}
+// (round 70) the edge is never round, as the portal's horizon
+// (src/portal.ts wob): lobes running round it at their own speeds, and
+// finer ripples over them, so it opens out as a living blot, not a circle
+// (round 109) the site's neon going round (the newsletter's ring's,
+// src/press.ts conicAt): mint, sky, violet, pink, amber
+vec3 neonRim(float t) {
+  t = fract(t) * 5.0;
+  vec3 c0 = vec3(0.302, 1.0, 0.604), c1 = vec3(0.302, 0.776, 1.0), c2 = vec3(0.545, 0.361, 1.0);
+  vec3 c3 = vec3(1.0, 0.302, 0.62), c4 = vec3(1.0, 0.722, 0.302);
+  if (t < 1.0) return mix(c0, c1, t);
+  if (t < 2.0) return mix(c1, c2, t - 1.0);
+  if (t < 3.0) return mix(c2, c3, t - 2.0);
+  if (t < 4.0) return mix(c3, c4, t - 3.0);
+  return mix(c4, c0, t - 4.0);
+}
+#ifdef TONGUE_EMBOSS
+// (round 110) how high a word stands in the paper here: how far its ink is
+// from it
+float inkH(vec3 c) { return clamp(length(c - uWipeTo) * 1.6, 0.0, 1.0); }
+float satOf(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+#endif
+float lobes(float a, float t) {
+  return 0.42 * sin(3.0 * a + t * 1.3) + 0.3 * sin(5.0 * a - t * 1.7 + 1.0)
+       + 0.18 * sin(2.0 * a + t * 0.9 + 2.0) + 0.1 * sin(7.0 * a + t * 2.3 + 4.0)
+       + 0.07 * sin(11.0 * a - t * 3.1 + 0.5) + 0.05 * sin(17.0 * a + t * 3.7 + 2.5);
+}
+
+float hash(vec2 p) {
+  p = fract(p * vec2(443.897, 441.423));
+  p += dot(p, p.yx + 19.19);
+  return fract((p.x + p.y) * p.x);
+}
+// a soft filmic S-curve: a little more contrast in the middle, paper white
+// stays white, light above white rolls off instead of clipping, the blacks
+// are lifted a hair (soft, not crushed)
+vec3 film(vec3 x) {
+  x = max(x, 0.0);
+  vec3 over = max(x - 1.0, 0.0);
+  x = min(x, 1.0) + over / (1.0 + over * 4.0);
+  vec3 s = clamp(x, 0.0, 1.0);
+  vec3 y = mix(x, s * s * (3.0 - 2.0 * s), 0.16);
+  return y * 0.992 + 0.008;
+}
+void main() {
+  vec2 d = vUv - 0.5;
+  float r2 = dot(d, d);
+  // THE THEME SWITCH: the new page opens out of the switch in a circle,
+  // the old one giving way at its edge (round 63: both drawn as they are
+  // now, every frame: the old one stood still, src/main.ts). (Round 64) its
+  // edge is a lens: a wave runs out with it, the page bending as it passes
+  // through it; the edge itself parts the two looks with a hairline of
+  // colour, as glass does, and the new look's paper spills on ahead of it
+  // (light running out over the dark, shade over the light)
+  vec2 uv = vUv;
+  float x = 1.0;     // how far outside the edge (> 0: the old look)
+  float live = 0.0;  // the switch under way (it thins out at its end)
+  float swell = 0.0; // the wave's rise (0..1) and its slope, outwards
+  float slope = 0.0;
+  float veil = 0.0;  // (round 85) wholly the preloader's here, past the edge's light
+  vec3 lip = vec3(0.0); // (round 91) the preloader's paper raised at the edge: its height, its slope
+  float pit = 0.0;      // (round 93) the site in the sheet's shade, inside the opening's edge
+  vec3 band = vec3(0.0); // (round 94) the preloader's band, the opening's rim: its height, its slope (as they are, uv)
+  float rel = 0.0;      // (round 94) 1: the preloader's sheet in relief here (lit and shaded)
+  vec2 rimN = vec2(0.0); // (round 107) the tongue's band: its slope (uv)...
+  float rimA = 0.0;      // ...how much of it covers the page here (its crest)...
+  float rimR = 0.0;      // ...and how much its relief is drawn (the sheet about it too)
+  vec3 rimL = vec3(0.0, 0.0, 0.0); // (round 109) where across it (its half widths, + outside), round it (rad), how swollen
+  float wA = 0.0;        // (round 109) where round the wave's edge (rad, turning with it)
+  float wR = 0.0;        // (round 110) how far it has opened out
+  vec2 relG = vec2(0.0);  // (round 109) the tongue's wave in relief: its slope (uv)...
+  float relK = 0.0;       // ...how much of it is drawn here...
+  float relX = 0.0;       // ...and where across it (its half widths, + outside)
+#ifdef HAS_WIPE
+  if (uWipe < 1.0) {
+    vec2 w = (vUv - uWipeC.xy) * vec2(uWipeC.z, 1.0);
+    float L = length(w);
+    // (out to the farthest corner, and its spill past it, as it ends)
+    float far = length(max(uWipeC.xy, 1.0 - uWipeC.xy) * vec2(uWipeC.z, 1.0));
+    // (round 92: the way in sets out from a point again, the owner's word;
+    // rounds 86 - 91 set it out from a small round, the preloader's)
+    float R = uWipe * (far + 0.25);
+    // (the lobes, a share of its size: they swell as it opens out, turn
+    // as it grows, a swirl, and calm as it ends, so every corner is
+    // reached; nearer the middle the edge is wound a little further round)
+    float amp = 0.3 * smoothstep(0.0, 0.12, uWipe) * (1.0 - smoothstep(0.55, 0.95, uWipe)) * (1.0 - 0.6 * RIM) * (1.0 - 0.25 * CALM);
+    // (round 86: the way in's edge lobed from the start)
+    amp = max(amp, 0.06 * uVeil * (1.0 - smoothstep(0.55, 0.95, uWipe)));
+    float a = atan(w.y, w.x) + uWipeT.y - 1.4 * uWipe + 0.35 * sin(L * 7.0 - uWipeT.x * 1.5);
+    wA = a;
+    wR = R;
+    // (round 74) and a wave along it, slight: the edge ripples finely as it
+    // runs (whole turns round, so it meets itself), and the page just
+    // inside it rocks after it, a few low ripples dying away, as water
+    // does behind a wave
+    float rip = 0.011 * sin(19.0 * a - uWipeT.x * 4.2) + 0.006 * sin(31.0 * a + uWipeT.x * 5.7 + 1.7);
+    // (round 87: the way in's edge all waves, broad ones running round it)
+    rip = mix(rip, 0.032 * sin(7.0 * a - uWipeT.x * 3.2) + 0.02 * sin(12.0 * a + uWipeT.x * 4.4 + 1.0) + 0.01 * sin(19.0 * a - uWipeT.x * 5.1), uVeil);
+    // (round 107: the tongue's band's edge left without its fine ripple:
+    // under the band it read as sharp kinks)
+    rip *= smoothstep(0.0, 0.1, uWipe) * (1.0 - 0.85 * RIM) * (1.0 - 0.8 * CALM);
+    x = L - R * (1.0 + amp * lobes(a, uWipeT.x * 1.6 + uWipeT.y) + rip);
+    live = (1.0 - smoothstep(0.85, 1.0, uWipe)) * smoothstep(0.0, 0.08, uWipe);
+    float q = x / mix(0.075, 0.105, CALM);
+    float wake = sin(min(x, 0.0) * 70.0 + uWipeT.x * 6.0) * exp(min(x, 0.0) / 0.06) * step(x, 0.0) * 0.0025;
+    // (round 86) THE WAY IN, a wave to be seen: the page bent far harder as
+    // the edge passes, and behind it the rings it leaves, dying away towards
+    // the middle, as water's after a stone (the theme switch keeps its own,
+    // slight). (Round 87: more of them, and further in: broad slow rings
+    // and finer quick ones over them; waves only, nothing lit or shaded.)
+    float k = (1.0 + 1.6 * uVeil - 0.3 * RIM + 0.5 * WATER) * (1.0 - 0.4 * CALM);
+    float xi = min(x, 0.0);
+    float rings = (sin(xi * 26.0 + uWipeT.x * 7.0) * exp(xi / 0.3) * 0.016 + sin(xi * 58.0 + uWipeT.x * 11.0) * exp(xi / 0.12) * 0.006) * step(x, 0.0);
+    // (round 107: the tongue's wave leaves them too, lower)
+    wake = mix(wake, rings * (1.0 - 0.45 * RIM), max(uVeil, RIM));
+    // (round 75) the wave raised, convex: a swell running just inside the
+    // edge, the page under it seen as through its rise (drawn out where it
+    // swells, as a lens does), lit on its front, shaded behind
+    // (round 76: read as a glow at the edge, not a wave: raised higher and
+    // wider, the page under it drawn out twice as far as then; round 77:
+    // wider still, and drawn out a third further again)
+    float sw = (x + mix(0.035, 0.05, CALM)) / mix(0.1, 0.15, CALM);
+    swell = exp(-sw * sw) * live;
+    slope = -2.0 * sw * swell;
+    uv -= w / max(L, 1e-4) / vec2(uWipeC.z, 1.0) * (q * exp(-q * q) * 0.03 * k + wake - BULGE * slope * 0.034 * k) * live;
+    // (round 93: its edge cut clean, a few pixels, not a soft fade: the
+    // sheet and the site no longer run into each other; round 94: cut at
+    // the edge itself, the sheet's relief right up to it, no strip of
+    // plain paper between)
+    veil = uVeil * smoothstep(-0.002, 0.003, x);
+    // (round 109, the owner's word: the tongue's wave the theme's own, only
+    // neumorphic, one with the site, not a thing laid over it) THE THEME'S
+    // WAVE IN RELIEF: the same living blot running out from the switch, the
+    // page bending through it as through a lens; its swell is the page's
+    // own paper pushed up from under it, lit and shaded as the preloader's
+    // sheet is (src/band.ts finish), its lumps going round it (two sets
+    // against each other, as the band's), drawn tight at first and growing
+    // as it opens out
+#ifdef TONGUE_RELIEF
+    {
+      vec2 rd = w / max(L, 1e-4);
+      vec2 tg = vec2(-rd.y, rd.x);
+      float ab = atan(w.y, w.x);
+      float gr = smoothstep(0.0, 0.2, R);
+      float a6 = 4.0 * ab + uWipeT.x * 1.7 + uWipeT.y;
+      float a11 = 7.0 * ab - uWipeT.x * 2.4 + 1.3;
+      float I = 0.8 + gr * (0.3 * sin(a6) + 0.15 * sin(a11));
+      float dI = gr * (1.2 * cos(a6) + 1.05 * cos(a11));
+      // (its half width; its crest a little inside the edge, where the
+      // theme's swell is; its slope at most about I, 45 degrees at 1)
+      float wr = 0.035 + 0.025 * smoothstep(0.0, 0.5, R);
+      float sr = (x + 0.6 * wr) / wr;
+      float e = exp(-sr * sr) / 0.858;
+      relG = rd * (-2.0 * sr * e * I) + tg * (e * dI * wr / max(L, wr));
+      relK = live * (1.0 - smoothstep(0.75, 0.97, uWipe));
+      relX = sr;
+    }
+#endif
+    // (round 107, the owner's word) THE TONGUE'S WAVE AS THE PRELOADER'S
+    // BAND: the page changes its words under a raised band of its own paper
+    // running out from the switch, convex, matte, lit and shaded as the
+    // preloader's sheet is (src/band.ts finish), the seam between the words
+    // as they were and as they are under its crest. Lumps go round it, two
+    // sets against each other (the preloader's opening's, round 92), blowing
+    // it up here and letting it down there, broadening it as they pass; it
+    // is drawn in tight at first, a bump on the page, and grows as it opens
+    // out; its outer slope is the longer, the page rising ahead of it; the
+    // page inside rocks after it in low rings. (Round 106 ran the theme's
+    // wave, the other look's paper spilt ahead of a lit edge.)
+#ifdef TONGUE_BAND
+    {
+      vec2 rd = w / max(L, 1e-4);
+      vec2 tg = vec2(-rd.y, rd.x);
+      float ab = atan(w.y, w.x);
+      float gr = smoothstep(0.0, 0.2, R);
+      // (the owner's word, seen: convex, but sharp; the waves wider. Its
+      // lumps broad, four and seven round it, and the band itself wider
+      // and its slopes gentler)
+      float a6 = 4.0 * ab + uWipeT.x * 1.7 + uWipeT.y;
+      float a11 = 7.0 * ab - uWipeT.x * 2.4 + 1.3;
+      float I = gr * (0.35 * sin(a6) + 0.18 * sin(a11));
+      float dI = gr * (1.4 * cos(a6) + 1.26 * cos(a11));
+      // (its half width; the sheet drawn up about it, a skirt three times
+      // as wide outside it, as narrow inside)
+      float bw0 = 0.018 + 0.02 * smoothstep(0.0, 0.5, R);
+      float bw = bw0 * (1.0 + 0.35 * I);
+      float bx = x / bw;
+      float be = exp(-bx * bx);
+      float sk = x > 0.0 ? 2.8 : 1.0;
+      float bx2 = bx / sk;
+      float be2 = 0.3 * exp(-bx2 * bx2);
+      float H = 1.25 * bw0 * live;
+      float h = 0.7 + I;
+      rimN = rd * (H * h * (be * (-2.0 * bx) + be2 * (-2.0 * bx2 / sk)) / bw) + tg * (H * dI * (be + be2) / max(L, bw0));
+      rimA = (1.0 - smoothstep(1.0, 1.5, abs(bx))) * live;
+      rimR = (1.0 - smoothstep(2.0, 3.0, abs(bx2))) * live;
+      rimL = vec3(bx, ab, I);
+    }
+#endif
+    // (round 91) THE WAY IN'S EDGE A RAISED LIP of the preloader's sheet,
+    // bulges along it going round: the sheet pushed up from under it as the
+    // site opens out of it (lit and shaded below, as the cursor's dent is;
+    // the site itself still waves alone). (Round 92: higher and wider, its
+    // bulges bigger, two sets of them going round against each other, and a
+    // low swell running out before it, the sheet rising ahead of the
+    // opening.)
+    if (uVeil > 0.5) {
+      float env = (1.0 - smoothstep(0.6, 0.95, uWipe)) * smoothstep(0.0, 0.025, uWipe);
+      float sx = (x - 3.0 * uLip) / (1.3 * uLip);
+      float sw = 0.2 * exp(-sx * sx) * env;
+      vec2 rd = w / max(L, 1e-4);
+      vec2 tg = vec2(-rd.y, rd.x);
+      lip = vec3(sw, rd * (-2.0 * sx / (1.3 * uLip)) * sw) * (0.055 / uLip);
+      // (round 94) THE PRELOADER'S BAND THE OPENING'S RIM from the first:
+      // drawn in tight as the site began to come in, it rides out on the
+      // edge just outside its cut, blown up and let down as it was (round
+      // 95: the same ring, src/band.ts, still swinging; this one comes in
+      // as the preloader's gives way, so the two are one), the sheet drawn
+      // up and down about it. As the opening grows the band grows with it,
+      // higher and wider, and lumpier: round 92's bulges, two sets going
+      // round against each other, come up in it (in round 93 they stood
+      // apart, outside a plain rim)
+      float ab = atan(w.y, w.x);
+      vec4 B = bandAt(ab);
+      vec2 I = B.xy;
+      float gr = smoothstep(0.0, 3.0 * uLip, R);
+      float a6 = 6.0 * ab + uWipeT.x * 2.0;
+      float a11 = 11.0 * ab - uWipeT.x * 3.1 + 1.3;
+      I += gr * vec2(0.35 * sin(a6) + 0.2 * sin(a11), 2.1 * cos(a6) + 2.2 * cos(a11));
+      float sc = uLip * (1.0 + 2.5 * gr);
+      float rs = min(R / uLip + ${Pn(tl)}, 1.0);
+      // (round 114: its dents on the dark page as the preloader's, src/orb.ts,
+      // eased and broadened)
+      float bv = 0.4 + I.x;
+      float bs = dot(uVeilBg, vec3(0.299, 0.587, 0.114)) < 0.5 ? min(bv, 0.0) : 0.0;
+      float bea = 1.0 - bs / ${Pn(ed)};
+      float bA = ${Pn(nl*(1+il))} * bv / bea * sc;
+      float bdA = ${Pn(nl*(1+il))} * I.y / (bea * bea) * sc;
+      float bo = sc * rs * B.z;
+      float dbo = sc * rs * B.w;
+      float bw0 = ${Pn(.19*(.6+.4*(1+il)))} * (0.4 + 0.6 * rs) * sc;
+      float bw = bw0 * (1.0 + 0.35 * I.x - ${Pn(sl)} * bs);
+      float dbw = bw0 * (0.35 - (bs < 0.0 ? ${Pn(sl)} : 0.0)) * I.y;
+      float bx = (x - ${Pn(tl)} * sc - bo) / bw;
+      float be = exp(-bx * bx);
+      float sk = bx > 0.0 ? 2.6 : 1.0;
+      float bx2 = bx / sk;
+      float be2 = 0.3 * exp(-bx2 * bx2);
+      float bde = be * (-2.0 * bx) + be2 * (-2.0 * bx2 / sk);
+      // (as the preloader's, none of it at the very middle)
+      float rr = L / uLip;
+      float cm = rr * rr / (rr * rr + 0.05);
+      float dcm = 0.1 * rr / ((rr * rr + 0.05) * (rr * rr + 0.05)) / uLip;
+      float benv = (1.0 - smoothstep(0.6, 0.95, uWipe)) * smoothstep(0.0, ${Pn(Nc)}, uWipeT.x);
+      float hb = bA * (be + be2);
+      band = vec3(cm * hb, rd * (cm * bA * bde / bw + dcm * hb) + tg * cm * (bdA * (be + be2) - bA * bde * (dbo + bx * dbw) / bw) / max(L, 1e-4)) * benv;
+      rel = 1.0;
+      // (the site under the sheet: in its shade just inside the cut, the
+      // deeper where the rim stands against the light)
+      // (round 96: its exponent kept at or below 0: outside the cut, far
+      // out on a wide screen, it overflowed, and 0 x infinity left those
+      // pixels black, half the page, as the site began to open)
+      pit = env * step(x, 0.0) * exp(min(x, 0.0) / (0.008 * (1.0 + 0.9 * max(dot(rd, normalize(vec2(-0.45, 0.55))), 0.0))));
+    }
+  }
+#endif
+  // (no split at rest: one read, not three)
+  vec3 c = texture2D(tSrc, uv).rgb;
+  if (uSplit > 0.0) {
+    vec2 k = d * r2 * uSplit;
+    c.r = texture2D(tSrc, uv - k).r;
+    c.b = texture2D(tSrc, uv + k).b;
+  }
+  if (uBloom > 0.0) c += texture2D(tBloom, uv).rgb * uBloom;
+#ifdef HAS_WIPE
+  if (uWipe < 1.0) {
+    vec3 o = uVeil > 0.5 ? uVeilBg : texture2D(tOld, uv).rgb;
+    o = mix(o, uWipeTo, exp(-max(x, 0.0) / 0.1) * 0.16 * live);
+    // (each colour parts at a hair's different radius: a thin cool fringe,
+    // the blue reaching out, the red holding back; round 87: not on the way
+    // in, waves alone; round 107: nor under the tongue's band)
+    float fr = 0.0035 * (1.0 - uVeil) * FRINGE;
+    // (round 109: in relief the words as they were melt into the words as
+    // they are across the swell's front, no seam cut through them)
+    float sm = mix(0.006, 0.022, SOFT) + 0.014 * CALM;
+    vec3 m = smoothstep(vec3(-sm), vec3(sm), vec3(x + fr, x, x - fr));
+    m *= 1.0 - smoothstep(0.85, 1.0, uWipe);
+#ifdef TONGUE_EMBOSS
+    // (round 110, a tongue of my own: the owner asked for mine) THE WORDS
+    // PRESSED: the site is paper the pointer presses; as the wave passes,
+    // the words it leaves are pressed into the paper, going, and the words
+    // it brings are pressed up out of it behind, coming, the one fading
+    // into the other across it. Only what changes is pressed: the pictures,
+    // the same in both tongues, lie as they are; the page bends through the
+    // wave's swell as through the theme's, no colour, no light of its own.
+    {
+      float pl = step(0.5, dot(uWipeTo, vec3(0.299, 0.587, 0.114)));
+      vec2 ex = vec2(1.5 / uRes.x, 0.0);
+      vec2 ey = vec2(0.0, 1.5 / uRes.y);
+      vec3 o1 = texture2D(tOld, uv + ex).rgb;
+      vec3 o2 = texture2D(tOld, uv + ey).rgb;
+      vec3 c1 = texture2D(tSrc, uv + ex).rgb;
+      vec3 c2 = texture2D(tSrc, uv + ey).rgb;
+      // (what changed, where both are colourless, as type is: a colour on a
+      // picture is no word)
+      float chg = smoothstep(0.03, 0.15, max(length(c - o), max(length(c1 - o1), length(c2 - o2)))) * live;
+      chg *= (1.0 - smoothstep(0.08, 0.16, satOf(o))) * (1.0 - smoothstep(0.08, 0.16, satOf(c)));
+      // (each word's height: how far from the paper its ink is; its slope,
+      // a pixel and a half across)
+      float h0 = inkH(o), h1 = inkH(c);
+      vec2 g0 = vec2(inkH(o1) - h0, inkH(o2) - h0);
+      vec2 g1 = vec2(inkH(c1) - h1, inkH(c2) - h1);
+      float wb = (0.07 + 0.03 * smoothstep(0.0, 0.5, wR)) * (1.0 + 0.35 * CALM);
+      // (the word going over across the wave: the one it leaves fading into
+      // the one it brings, wherever it lies, on the paper or on a picture,
+      // its print's shade too; pressed in ahead of the edge, deepest a
+      // little ahead of it, and pressed up behind it, highest a little
+      // behind, flat at the edge where the two meet)
+      float t = smoothstep(wb, -1.5 * wb, x);
+      float d0 = smoothstep(wb, 0.35 * wb, x) * smoothstep(0.0, 0.35 * wb, x);
+      float d1 = smoothstep(0.0, 0.35 * wb, -x) * (1.0 - smoothstep(0.6 * wb, 1.5 * wb, -x));
+      vec3 n = normalize(vec3(1.3 * (d0 * g0 - d1 * g1), 1.0));
+      vec3 wd = mix(o, c, t) + finish(uWipeTo, n, pl) - uWipeTo;
+      o = mix(o, wd, chg);
+      c = mix(c, wd, chg);
+    }
+#endif
+    c = mix(c, o, m);
+    // (its front, facing the way it runs, catches the light; its back
+    // falls a little into shade; a soft sheen along its crest)
+    // (round 76: the back's shade deeper, seen on the light page; a bright
+    // line where the front faces the light most, seen on the dark one)
+    // (round 87: the theme switch's only: the way in is waves alone, no
+    // light, no shade, no line of light at its edge)
+    float plain = (1.0 - uVeil) * LIT;
+    float lit = clamp(-slope, -1.0, 1.0) * plain;
+    float front = max(lit, 0.0);
+    c += (1.0 - c) * exp(-x * x / 0.00002) * 0.12 * live * plain;
+    // (round 77: both a third stronger)
+    c *= 1.0 + 0.16 * front - 0.28 * max(-lit, 0.0);
+    c += (1.0 - c) * (front * 0.16 + pow(front * 1.16, 6.0) * 0.3 + swell * 0.06 * plain);
+    // (round 109, the owner's word: the tongue's wave as the theme's, at
+    // home on the page's own paper; a variant, src/main.ts TONGUE) ITS NEON:
+    // the site's (as the band's, below), going round the theme's wave and on
+    // in time: a cool thread hugging its edge, a softer light running out
+    // ahead of it over the words it leaves, a warm one on the back of its
+    // swell. On the dark page it glows; the light page's paper takes its
+    // colour, as white paper takes a coloured light.
+    // (round 109) the theme's wave in relief: the page itself drawn up into
+    // the swell's light and shade, words and pictures and all, as the
+    // preloader's sheet is; and, ITS SHIMMER, the site's neon in its light:
+    // its slopes facing the light take a cool colour, those turned away a
+    // warm one, the colours going round it and on in time and changing
+    // across it, as light does in a thin film; nothing of it on the flat
+#ifdef TONGUE_RELIEF
+    if (relK > 0.0) {
+      float pl = step(0.5, dot(uWipeTo, vec3(0.299, 0.587, 0.114)));
+      // (round 110, a tongue of my own: the pointer's dent, src/press.ts,
+      // rolled out over the page as the theme's wave: the paper pressed in
+      // along it, the words changing at its foot; no colours)
+      vec3 n = normalize(vec3(-BULGE * relG, 1.0));
+      vec3 f = finish(c, n, pl);
+#ifndef TONGUE_DENT
+      if (uNeon > 0.0) {
+        vec3 Ls = normalize(vec3(-0.45, 0.55, 0.7));
+        float lt = (0.38 + 0.62 * max(dot(n, Ls), 0.0)) / (0.38 + 0.62 * Ls.z);
+        float lf = clamp((lt - 1.0) / 0.23, 0.0, 1.0);
+        float sf = clamp((1.0 - lt) / 0.45, 0.0, 1.0);
+        float hue = wA / 6.28318 + uWipeT.x * 0.11 + relX * 0.09;
+        vec3 cool = neonRim(hue);
+        vec3 warm = neonRim(hue + 0.42);
+        if (pl < 0.5) f += (cool * lf * 0.34 + warm * sf * 0.05) * uNeon;
+        else f *= mix(vec3(1.0), cool, lf * 0.34 * uNeon) * mix(vec3(1.0), warm, sf * 0.28 * uNeon);
+      }
+#endif
+      // (the page's bare paper takes the relief whole; its words and
+      // pictures bend through it and take its light and shade softly, not
+      // washed out under its lit slope; round 110: the dent's, more softly)
+      float bare = 1.0 - smoothstep(0.03, 0.18, length(c - uWipeTo));
+      c = mix(c, f, relK * mix(mix(0.5, 0.3, step(BULGE, 0.0)), 0.95, bare));
+    }
+#endif
+#ifdef TONGUE_WATER
+    // (round 110, a tongue of my own) THE THEME'S WAVE AS CLEAR WATER: no
+    // colour runs out with it, the page is the same paper; it only bends the
+    // page through its swell and the rings it leaves, half as far again as the
+    // theme's, its colours parting at the edge as glass parts them; under
+    // its crest the light it gathers (a bright line on the dark page), on
+    // its flanks the light it spreads (a soft shade on the light one)
+    {
+      float k = live * (1.0 - smoothstep(0.75, 0.97, uWipe));
+      float pl = step(0.5, dot(uWipeTo, vec3(0.299, 0.587, 0.114)));
+      float s2 = slope * slope / (4.0 * max(swell * swell, 1e-6));
+      float gather = exp(-10.0 * s2) * swell;
+      float spread = min(max(2.0 * s2 - 1.0, 0.0), 1.0) * swell;
+      if (pl < 0.5) c = (c + (1.0 - c) * gather * 0.16 * k) * (1.0 - spread * 0.06 * k);
+      else c *= 1.0 - spread * 0.09 * k;
+    }
+#endif
+#ifdef TONGUE_NEON
+    {
+      float hue = wA / 6.28318 + uWipeT.x * 0.11;
+      vec3 cool = neonRim(hue);
+      vec3 warm = neonRim(hue + 0.42);
+      float xo = max(x, 0.0);
+      float thread = exp(-(x - 0.004) * (x - 0.004) / 0.00007);
+      float ahead = exp(-xo / 0.045) * step(0.0, x) * 0.3;
+      float back = exp(-(x + 0.07) * (x + 0.07) / 0.0016);
+      float k = live * (1.0 - smoothstep(0.75, 0.97, uWipe));
+      float pl = step(0.5, dot(uWipeTo, vec3(0.299, 0.587, 0.114)));
+      if (pl < 0.5) c += (cool * (thread * 0.6 + ahead * 0.35) + warm * back * 0.3) * k;
+      else c = mix(c, c * mix(vec3(1.0), cool, 0.9), min(thread * 0.6 + ahead * 0.3, 1.0) * k) + (c * warm - c) * min(back * 0.25, 1.0) * k;
+    }
+#endif
+    // (round 107) the tongue's band over it, its relief in its own light:
+    // its crest the page's paper, hiding the seam; the sheet about it the
+    // page itself, words and all, drawn up into its light and its shade
+    // (on white paper its light cannot show, only its shade: softer there,
+    // or the band reads as a grey smudge)
+#ifdef TONGUE_BAND
+    if (rimR > 0.0) {
+      float pl = step(0.5, dot(uWipeTo, vec3(0.299, 0.587, 0.114)));
+      vec3 f = finish(uWipeTo, normalize(vec3(-rimN * (1.0 - 0.45 * pl), 1.0)), pl);
+      c = mix(c, uWipeTo, rimA) + (f - uWipeTo) * rimR;
+      // (round 109, the owner's word: colours in it, as the theme's wave
+      // has its own at its edge, only neon, so the two read as one family)
+      // ITS NEON: the site's own (the newsletter's ring, src/press.ts
+      // conicAt), a cool light running out ahead of the band and a warm one
+      // behind it, as the theme's wave parts its colours, each going round
+      // it and on in time; brightest where the band swells, a thread of it
+      // along its crest. On the dark page it glows; on the light one the
+      // paper takes its colour, as white paper takes a coloured light.
+      float hue = rimL.y / 6.28318 + uWipeT.x * 0.11 + uWipeT.y * 0.16;
+      vec3 cool = neonRim(hue);
+      vec3 warm = neonRim(hue + 0.42);
+      float sw = 0.75 + 0.6 * max(rimL.z, 0.0);
+      float ahead = exp(-(rimL.x - 1.7) * (rimL.x - 1.7) / 0.7) * sw;
+      float behind = exp(-(rimL.x + 1.45) * (rimL.x + 1.45) / 0.45) * sw;
+      float crest = exp(-(rimL.x - 0.35) * (rimL.x - 0.35) * 3.0) * 0.35;
+      float k = live * (1.0 - smoothstep(0.75, 0.97, uWipe));
+      if (pl < 0.5) c += (cool * (ahead * 0.62 + crest) + warm * behind * 0.48) * k;
+      else c = mix(c, c * mix(vec3(1.0), cool * 1.08, 0.85), min(ahead * 0.62 + crest, 1.0) * k) + (mix(c, c * warm, 0.8) - c) * min(behind * 0.5, 1.0) * k;
+    }
+#endif
+  }
+#endif
+  c = film(c);
+  // the vignette falls on the dark; paper stays clean white to its corners
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c *= 1.0 - uVignette * smoothstep(0.18, 0.62, r2 * 2.0) * mix(1.0, 0.15, smoothstep(0.35, 0.9, l));
+  // grain: stronger in the mid-tones, almost none on paper white or black
+  float g = hash(vUv * uRes + uFrame * 13.17) - 0.5;
+  c += g * uGrain * (0.35 + 0.65 * (1.0 - abs(l * 2.0 - 1.0)));
+  // (the preloader's page past the edge, its own colour exactly: no film,
+  // no vignette, no grain on it, as the veil itself had none; round 91: its
+  // lip at the edge lit from the upper left, as the preloader's sheet is
+  // (src/orb.ts): round 92, a broad satin sheen on it, more matte than
+  // gloss)
+#ifdef HAS_WIPE
+  vec3 vp = uVeilBg;
+  // (round 93) matte as the preloader's sheet is, its light eased towards
+  // white and its shade a grey, neither burnt out nor black; the site in
+  // its shade inside the cut
+  c *= 1.0 - 0.24 * pit;
+  if (rel > 0.5) {
+    vec3 n = normalize(vec3(-lip.yz * 0.04 - band.yz, 1.0));
+    // (round 102: its finish as the preloader's, src/band.ts; round 114:
+    // the preloader's own, its shade on the dark page eased)
+    vp = sheetFinish(vp, n, step(0.5, dot(uVeilBg, vec3(0.299, 0.587, 0.114))));
+  }
+  c = mix(c, vp, veil);
+#endif
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+
+
+
+======== 31 ======== before: …in() {   gl_Position = vec4(aQ, 0.0, 1.0); } `,ZC=
+
+precision highp float;
+uniform vec2 uC;       // its middle (the canvas's px, y up)
+uniform float uR;      // the band's radius at rest (px)
+uniform float uHalf;   // half the square (px)
+uniform vec3 uBg;      // the sheet
+uniform float uLight;  // 1: the light page; 0: the dark
+uniform float uRad;    // where the band is now (its radius at rest 1)
+uniform float uBlow;   // how blown up it is (1: at rest)
+uniform float uAmp;    // how high it all stands (0: a flat sheet)
+uniform float uFade;   // all of it (going)
+uniform vec2 uHole;    // the opening in its middle (px; 0: none), and what is left inside it
+
+
+
+======== 32 ======== before: …; 0: none), and what is left inside it `+td+nd+tb+
+
+// the sheet at p (the band's radius at rest 1): x its height, yz its slope
+// (worked out with it, not read again a pixel to each side: four times the
+// work)
+vec3 sheet(vec2 p) {
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  vec2 rd = p / max(r, 1e-4);
+  vec2 tg = vec2(-rd.y, rd.x);
+  vec4 B = bandAt(a);
+  // (its height along it, from below the sheet to well above; its line bent
+  // out and in; fatter where it swells)
+  // (round 114, the owner's word: on the dark page its dents too deep and too
+  // sharp, not running into its swells) where it sinks below the sheet, on
+  // the dark page, not as deep (its depth eased off towards a floor: v as it
+  // is above the sheet, below it v / (1 - v / DENT)) and broader the deeper
+  // it sinks, not narrower as a swell narrows going down: a sloping hollow,
+  // its sides as soft as a swell's
+  float v = 0.4 + B.x;
+  float sink = uLight < 0.5 ? min(v, 0.0) : 0.0;
+  float ease = 1.0 - sink / ${Pn(ed)};
+  float A = ${Pn(nl)} * v / ease * uBlow;
+  float dA = ${Pn(nl)} * B.y / (ease * ease) * uBlow;
+  float rs = min(uRad, 1.0);
+  float r0 = uRad + rs * B.z;
+  float dr0 = rs * B.w;
+  float w0 = 0.19 * (0.6 + 0.4 * uBlow) * (0.4 + 0.6 * rs);
+  // (broader from where it goes below the sheet: no kink in the sheet for it,
+  // its height nought there)
+  float w = w0 * (1.0 + 0.35 * B.x - ${Pn(sl)} * sink);
+  float dw = w0 * (0.35 - (sink < 0.0 ? ${Pn(sl)} : 0.0)) * B.y;
+  float x = (r - r0) / w;
+  float e = exp(-x * x);
+  // (and the sheet about it drawn with it, broadly, outwards only: up about
+  // a swell, down about a sag; inside, the middle stays flat)
+  float sk = x > 0.0 ? 2.6 : 1.0;
+  float x2 = x / sk;
+  float e2 = 0.3 * exp(-x2 * x2);
+  float h = A * (e + e2);
+  float de = e * (-2.0 * x) + e2 * (-2.0 * x2 / sk);
+  float dhda = dA * (e + e2) - A * de * (dr0 + x * dw) / w;
+  // (none of it at the very middle, where the angle's ways meet)
+  float c = r * r / (r * r + 0.05);
+  float dc = 0.1 * r / ((r * r + 0.05) * (r * r + 0.05));
+  vec3 S = vec3(c * h, rd * (c * A * de / w + dc * h) + tg * c * dhda / max(r, 1e-3));
+  // (round 100) and its own impulses running out over it beyond the band
+  // (coming out from under its swell; gone softly at the square's reach)
+  S += ripples(p, uRad) * c * smoothstep(uRad - 0.05, uRad + 0.35, r) * (1.0 - smoothstep(uRad + 1.5, uRad + 1.95, r));
+  return S * uAmp;
+}
+void main() {
+  vec2 px = gl_FragCoord.xy - uC;
+  vec2 p = px / uR;
+  // (far out from the band, and well inside it, the sheet lies flat:
+  // nothing drawn)
+  float lp = length(p);
+  if (lp > uRad + 1.95 || lp < uRad - 0.65) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  vec3 s = sheet(p);
+  vec3 n = normalize(vec3(-s.yz, 1.0));
+  // its finish, src/band.ts: (round 105) soft relief, no colours; (round
+  // 114) its shade on the dark page eased
+  vec3 T = sheetFinish(uBg, n, uLight);
+  // (a little noise against banding in its soft shading)
+  T += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  T = clamp(T, 0.0, 1.0);
+  // onto the page: the least cover that gives this colour over it (the
+  // sheet itself left clear: the veil's own shows through, and the site,
+  // as it opens)
+  vec3 up = max(T - uBg, 0.0) / max(1.0 - uBg, 0.004);
+  vec3 dn = max(uBg - T, 0.0) / max(uBg, 0.004);
+  float al = clamp(max(max(max(up.r, up.g), up.b), max(max(dn.r, dn.g), dn.b)), 0.0, 1.0);
+  // (the opening in its middle, its edge a little soft; what was in it not
+  // gone at once; and nothing reaching the square's edge)
+  float m = uFade * (1.0 - smoothstep(0.82, 0.98, length(px) / uHalf));
+  if (uHole.x > 0.0) m *= mix(uHole.y, 1.0, smoothstep(uHole.x, uHole.x + 0.25 * uR, length(px)));
+  gl_FragColor = vec4(T - uBg * (1.0 - al), al) * m;
+}
+
