@@ -1,0 +1,2742 @@
+{
+ "$g": {
+  "name": "blackBox",
+  "what": "GL black box: ring buffers of rare and per-frame GL calls plus mark(step), dumped into the visit report"
+ },
+ "Ut": {
+  "name": "clamp01",
+  "what": "clamp to 0..1"
+ },
+ "It": {
+  "name": "clamp",
+  "what": "clamp(value, lo, hi)"
+ },
+ "ct": {
+  "name": "mix",
+  "what": "linear mix"
+ },
+ "Ne": {
+  "name": "ramp",
+  "what": "0..1 ramp from an edge over a width"
+ },
+ "wl": {
+  "name": "easeOutExpo",
+  "what": "exponential ease-out 0..1"
+ },
+ "qd": {
+  "name": "easeOutCubic",
+  "what": "cubic ease-out"
+ },
+ "Oe": {
+  "name": "smooth",
+  "what": "smoothstep polynomial"
+ },
+ "Ar": {
+  "name": "smoothBetween",
+  "what": "smoothstep between two edges"
+ },
+ "Yg": {
+  "name": "wobble",
+  "what": "damped sine wobble over 0..1"
+ },
+ "fh": {
+  "name": "bezier",
+  "what": "cubic-bezier easing factory"
+ },
+ "Xd": {
+  "name": "easeInOut",
+  "what": "ease in-out curve"
+ },
+ "ga": {
+  "name": "easeOpen",
+  "what": "card-to-page opening ease"
+ },
+ "eo": {
+  "name": "easeClose",
+  "what": "page close ease"
+ },
+ "wi": {
+  "name": "easeOpenUpright",
+  "what": "upright-phone opening ease"
+ },
+ "st": {
+  "name": "damp",
+  "what": "frame-rate independent damping factor"
+ },
+ "oe": {
+  "name": "REDUCED",
+  "what": "prefers-reduced-motion flag"
+ },
+ "Ae": {
+  "name": "COARSE",
+  "what": "coarse-pointer (phone) flag"
+ },
+ "dh": {
+  "name": "CHROMIUM_DESK",
+  "what": "Chromium desktop flag"
+ },
+ "wP": {
+  "name": "rafBound",
+  "what": "requestAnimationFrame bound to window"
+ },
+ "SP": {
+  "name": "setTimerBound",
+  "what": "setTimeout bound to window"
+ },
+ "MP": {
+  "name": "setIntervalBound",
+  "what": "setInterval bound to window"
+ },
+ "A2": {
+  "name": "takePicture",
+  "what": "one take (picture) of project n: src, width, height by orientation"
+ },
+ "R2": {
+  "name": "PROJECT_ROWS",
+  "what": "raw project rows: title, client, year, upright flag, duration, text"
+ },
+ "C2": {
+  "name": "formatDuration",
+  "what": "seconds to m:ss"
+ },
+ "tt": {
+  "name": "PROJECTS",
+  "what": "project list built from the rows (takes, video, reel, loop)"
+ },
+ "ff": {
+  "name": "CONTACT_LINKS",
+  "what": "profile pane contact links: email, Instagram, LinkedIn"
+ },
+ "df": {
+  "name": "ICON_PATHS",
+  "what": "SVG path data for the pane icons"
+ },
+ "gm": {
+  "name": "TONGUES",
+  "what": "language list (en, ru, he) with ready flags"
+ },
+ "Cx": {
+  "name": "LANG_STORAGE_KEY",
+  "what": "localStorage key holding the chosen language"
+ },
+ "P2": {
+  "name": "readSavedLanguage",
+  "what": "read the saved language, default en"
+ },
+ "ss": {
+  "name": "language",
+  "what": "current language id"
+ },
+ "vm": {
+  "name": "setLanguage",
+  "what": "set current language, html lang, and save it"
+ },
+ "L2": {
+  "name": "STRINGS",
+  "what": "UI strings by key, each with en and ru"
+ },
+ "_n": {
+  "name": "textFor",
+  "what": "UI string in the current language by key"
+ },
+ "I2": {
+  "name": "RU_PROJECTS",
+  "what": "Russian title/place/text per project slug"
+ },
+ "ar": {
+  "name": "localizedProject",
+  "what": "title/place/text of a project in the current language"
+ },
+ "Px": {
+  "name": "takesLabel",
+  "what": "'N TAKES' label with Russian plural forms"
+ },
+ "xm": {
+  "name": "translateDom",
+  "what": "fill data-t / data-t-label elements with current-language text"
+ },
+ "_m": {
+  "name": "FONT_STACK",
+  "what": "font-family stack for printed text"
+ },
+ "Lx": {
+  "name": "pictureLoads",
+  "what": "pictureLoads: src to load promise"
+ },
+ "pf": {
+  "name": "pictures",
+  "what": "pictures: src to loaded {tex, img, aspect}"
+ },
+ "Fo": {
+  "name": "pictureNow",
+  "what": "loaded picture for a src or null"
+ },
+ "mf": {
+  "name": "uploadRenderer",
+  "what": "WebGL renderer used to pre-upload textures"
+ },
+ "Fx": {
+  "name": "setUploadRenderer",
+  "what": "store the renderer for texture uploads"
+ },
+ "Dx": {
+  "name": "uploadHold",
+  "what": "awaitable hook that makes a picture wait before upload (quiet moment)"
+ },
+ "Nx": {
+  "name": "setUploadHold",
+  "what": "install the upload-hold hook"
+ },
+ "Io": {
+  "name": "uploadQueue",
+  "what": "queue of texture-upload jobs"
+ },
+ "Ox": {
+  "name": "uploadWaiters",
+  "what": "callbacks waiting for the queue to drain"
+ },
+ "rc": {
+  "name": "uploadPumpRunning",
+  "what": "upload pump is scheduled"
+ },
+ "F2": {
+  "name": "UPLOAD_BUDGET_MS",
+  "what": "ms of uploads allowed per frame"
+ },
+ "kx": {
+  "name": "uploadPaused",
+  "what": "predicate: hold uploads now (dragging, animating)"
+ },
+ "Ux": {
+  "name": "setUploadPaused",
+  "what": "install the pause predicate"
+ },
+ "D2": {
+  "name": "pumpUploadQueue",
+  "what": "per-frame pump running queued uploads within the budget"
+ },
+ "vf": {
+  "name": "queueUpload",
+  "what": "add an upload job and start the pump"
+ },
+ "Bx": {
+  "name": "whenUploadsDrained",
+  "what": "promise resolved when queue is empty"
+ },
+ "Hx": {
+  "name": "uploadsIdle",
+  "what": "true when no uploads queued or running"
+ },
+ "ym": {
+  "name": "uploadRigCache",
+  "what": "cached 1x1 draw rig"
+ },
+ "zx": {
+  "name": "getUploadRig",
+  "what": "build a 1x1 render target, scene and material that draws a texture"
+ },
+ "Vx": {
+  "name": "uploadMaterial",
+  "what": "the rig's material"
+ },
+ "ac": {
+  "name": "drawTextureOnce",
+  "what": "draw a texture into the 1x1 target so it truly uploads to the GPU"
+ },
+ "Ix": {
+  "name": "uploadTexture",
+  "what": "initTexture then draw once"
+ },
+ "bm": {
+  "name": "prepareTexture",
+  "what": "texture settings (mipmaps, anisotropy) and queue its upload"
+ },
+ "N2": {
+  "name": "bitmapFlipCache",
+  "what": "cached promise of the flipY bitmap check"
+ },
+ "O2": {
+  "name": "bitmapFlipWorks",
+  "what": "test whether createImageBitmap flipY works correctly"
+ },
+ "k2": {
+  "name": "flipBitmap",
+  "what": "image to flipped ImageBitmap when supported"
+ },
+ "U2": {
+  "name": "standIn",
+  "what": "plain dark stand-in canvas for a picture that never loads"
+ },
+ "wm": {
+  "name": "decodeForce",
+  "what": "src to function forcing a waiting picture to go on"
+ },
+ "Gx": {
+  "name": "decodeGates",
+  "what": "decodeGates: src to promise that settles when the picture's turn started"
+ },
+ "Wx": {
+  "name": "pictureTurn",
+  "what": "promise for a src's decode gate"
+ },
+ "Ei": {
+  "name": "loadPicture",
+  "what": "load a picture to a texture with retries, decode fallback"
+ },
+ "Sm": {
+  "name": "forcePictures",
+  "what": "let the listed pictures go on at once, skipping the upload hold"
+ },
+ "or": {
+  "name": "CARD_ASPECT",
+  "what": "card width / height 1.528"
+ },
+ "gf": {
+  "name": "CARD_PRINT_WIDTH",
+  "what": "width of a card print canvas, px"
+ },
+ "Lo": {
+  "name": "CARD_PRINT_HEIGHT",
+  "what": "height of a card print canvas"
+ },
+ "sc": {
+  "name": "CARD_PRINT_SCALE",
+  "what": "print scale, reduced on phones"
+ },
+ "Mm": {
+  "name": "printCardCanvas",
+  "what": "draw a card's name, number and place into a canvas"
+ },
+ "Em": {
+  "name": "canvasTexture",
+  "what": "premultiplied canvas texture, prepared"
+ },
+ "qr": {
+  "name": "liveTimeUniform",
+  "what": "shared uLiveT uniform"
+ },
+ "Ra": {
+  "name": "LIVE_AMOUNT",
+  "what": "how alive the pictures are (0 with reduced motion)"
+ },
+ "Do": {
+  "name": "seedFromPath",
+  "what": "stable 0..1 seed hashed from a picture path"
+ },
+ "lr": {
+  "name": "maskPathFor",
+  "what": "path of a picture's mask image (none: null)"
+ },
+ "qx": {
+  "name": "liveTimeGlsl",
+  "what": "GLSL: uLiveT and pageUV, a website scrolling in its window"
+ },
+ "No": {
+  "name": "liveFlowGlsl",
+  "what": "GLSL: noise and liveFlow, swirling curl field"
+ },
+ "Oo": {
+  "name": "liveAtGlsl",
+  "what": "GLSL: liveAt and liveSheen, flow applied and sheen band"
+ },
+ "Xr": {
+  "name": "sceneMaterials",
+  "what": "unique materials of scenes"
+ },
+ "Xx": {
+  "name": "compileShaderVariants",
+  "what": "compile all variants for the target and the screen, in parallel when possible"
+ },
+ "At": {
+  "name": "SITE_CONFIG",
+  "what": "design panel numbers: background, cards, hover, ribbon, floor, cursor wave, motion, arrows"
+ },
+ "$r": {
+  "name": "BACKGROUND",
+  "what": "page background colour: rgb, hex, light flag"
+ },
+ "cn": {
+  "name": "FLEX_NODES",
+  "what": "nodes along the band's flex simulation (512)"
+ },
+ "B2": {
+  "name": "FLEX_SUBSTEPS_PER_SEC",
+  "what": "flex simulation steps per second (240)"
+ },
+ "Ca": {
+  "name": "FLEX_CHANNELS",
+  "what": "three wave-equation channels of the band (speed, stiffness, damping, reach, drift waves)"
+ },
+ "xf": {
+  "name": "BandFlex",
+  "what": "wave simulation of the ribbon's material: push, press and turn, uploaded as a float texture"
+ },
+ "$x": {
+  "name": "flexGlsl",
+  "what": "GLSL: uFlex texture and flexAt lookup"
+ },
+ "Yx": {
+  "name": "FLEX_NODES_OUT",
+  "what": "alias of FLEX_NODES for the uniform"
+ },
+ "Bn": {
+  "name": "CARD_HEIGHT",
+  "what": "card height, world units"
+ },
+ "Rn": {
+  "name": "setUniformIfChanged",
+  "what": "assign a uniform value only when it changed"
+ },
+ "vi": {
+  "name": "CARD_WIDTH",
+  "what": "card width, world units"
+ },
+ "iy": {
+  "name": "WORLD_PER_DESIGN_PX",
+  "what": "world units per design pixel"
+ },
+ "sy": {
+  "name": "CARD_GAP_X",
+  "what": "gap between cards, world"
+ },
+ "zs": {
+  "name": "CARD_PITCH",
+  "what": "card width plus gap along the lying band"
+ },
+ "Rm": {
+  "name": "CARD_PITCH_UPRIGHT",
+  "what": "card height plus gap, pitch on the upright phone"
+ },
+ "gi": {
+  "name": "CARD_COUNT",
+  "what": "number of cards"
+ },
+ "Kx": {
+  "name": "BAND_LOOP_LENGTH",
+  "what": "length of the whole loop of cards"
+ },
+ "H2": {
+  "name": "SPREAD_PUSH",
+  "what": "how far neighbours are pushed from a spread point"
+ },
+ "z2": {
+  "name": "PEEK_PULL",
+  "what": "pull of neighbours toward a card peeking from an open page"
+ },
+ "V2": {
+  "name": "HOVER_TILT_GAIN",
+  "what": "hover tilt gain"
+ },
+ "G2": {
+  "name": "PICK_POLL_SECONDS",
+  "what": "seconds of polling for hover pick after the pointer stops"
+ },
+ "Zx": {
+  "name": "UPRIGHT_ARC_SWING",
+  "what": "arc swing-out of neighbours around the opening page, upright"
+ },
+ "W2": {
+  "name": "UPRIGHT_TRAIL_MAX",
+  "what": "max trail of a neighbour's far side, upright"
+ },
+ "Jx": {
+  "name": "UPRIGHT_LAG_MAX",
+  "what": "max corner lag of the page while opening (OUT) and closing (IN), upright"
+ },
+ "ko": {
+  "name": "CARD_SHADOW",
+  "what": "shadow reach, back offset, drop and max"
+ },
+ "ry": {
+  "name": "HOVER_LIFT",
+  "what": "how far a hovered card comes forward"
+ },
+ "jx": {
+  "name": "CARD_RECT_SAMPLES",
+  "what": "sample points along and across a card for its screen rectangle"
+ },
+ "Yr": {
+  "name": "RIBBON_BASE",
+  "what": "tuned base numbers of the band (start, wavelength, bend, tilt, lean)"
+ },
+ "oc": {
+  "name": "RIBBON_CONFIG",
+  "what": "ribbon section of the site config"
+ },
+ "mt": {
+  "name": "RIBBON",
+  "what": "derived band constants: start, bend, swing, tilt, lean, twist, lift, size, FOV"
+ },
+ "Qx": {
+  "name": "UPRIGHT_PITCH_RATIO",
+  "what": "upright pitch / lying pitch"
+ },
+ "q2": {
+  "name": "UPRIGHT_BULGE_SCALE",
+  "what": "bulge scale on upright phone"
+ },
+ "cc": {
+  "name": "BULGE_SPRING",
+  "what": "spring numbers for the band's bulge"
+ },
+ "si": {
+  "name": "GLIDE_LIMITS",
+  "what": "glide: durations, speed limits and snap thresholds"
+ },
+ "yf": {
+  "name": "FLICK_BOOST",
+  "what": "flick continues the last swipe within a time"
+ },
+ "Kr": {
+  "name": "GLIDE_LANDING",
+  "what": "landing overshoot spring of a glide"
+ },
+ "wf": {
+  "name": "BULGE_WIDTH_SQ",
+  "what": "bulge width squared"
+ },
+ "Tm": {
+  "name": "BAND_SHAPES",
+  "what": "band shape ids: sweep, arc, flat"
+ },
+ "ey": {
+  "name": "CURVE_BAKE_STEPS",
+  "what": "integration steps per baked curve sample"
+ },
+ "_f": {
+  "name": "CURVE_POINTS",
+  "what": "points in the baked centre-line table (4096)"
+ },
+ "Zr": {
+  "name": "CURVE_TEX_SIDE",
+  "what": "side of the square curve texture (64)"
+ },
+ "bf": {
+  "name": "CURVE_HALF_SPAN",
+  "what": "half span of the baked curve along the band"
+ },
+ "X2": {
+  "name": "bandGlsl",
+  "what": "GLSL: the band's centre line, bank, frame and curve lookup"
+ },
+ "ay": {
+  "name": "photoCoverGlsl",
+  "what": "GLSL: cardST, cover-fit of the photo with zoom and parallax"
+ },
+ "Am": {
+  "name": "cardVert",
+  "what": "card vertex shader: bend on the band, hover, flight to the page, close dent"
+ },
+ "ty": {
+  "name": "cardFrag",
+  "what": "card fragment shader: print, photo, gloss, reflection, paper"
+ },
+ "ny": {
+  "name": "cardFragDefines",
+  "what": "extra defines for the card fragment on phones"
+ },
+ "$2": {
+  "name": "cardShadowFrag",
+  "what": "card shadow fragment shader"
+ },
+ "Y2": {
+  "name": "cardPickFrag",
+  "what": "card pick fragment shader writing the card id"
+ },
+ "Uo": {
+  "name": "paperLevel",
+  "what": "paper grey level for theme 0..1"
+ },
+ "lc": {
+  "name": "INTRO_RELAY",
+  "what": "timings of the band's laying out anew"
+ },
+ "Sf": {
+  "name": "RibbonScene",
+  "what": "three.js scene of the ribbon: band, cards, scroll, glide, hover, pick, fly to page"
+ },
+ "oy": {
+  "name": "SOUND_STORAGE_KEY",
+  "what": "localStorage key for sound on/off (\"holm-music\")"
+ },
+ "K2": {
+  "name": "MUSIC_URL",
+  "what": "path of the looping forest music file"
+ },
+ "Z2": {
+  "name": "MUSIC_VOLUME",
+  "what": "target music loudness (gain squared, 0.14)"
+ },
+ "J2": {
+  "name": "MUSIC_FADE_IN_SECONDS",
+  "what": "time constant for music fade-in after the first start (1.1)"
+ },
+ "j2": {
+  "name": "MUSIC_FIRST_FADE_IN_SECONDS",
+  "what": "quicker fade-in time constant for the very first start (0.28)"
+ },
+ "Q2": {
+  "name": "MUSIC_FADE_OUT_SECONDS",
+  "what": "time constant for music fade-out (0.9)"
+ },
+ "eA": {
+  "name": "MUSIC_PAUSE_DELAY",
+  "what": "seconds after fading out before the music element pauses (2.4)"
+ },
+ "ly": {
+  "name": "NOTE_SCALE_STEPS",
+  "what": "semitone steps of the scale the card notes climb through"
+ },
+ "Cm": {
+  "name": "NOTE_ROOT_HZ",
+  "what": "root frequency of the note sound (392 Hz)"
+ },
+ "tA": {
+  "name": "MOUTH_GAIN",
+  "what": "peak gain of the sung vowel voice in the language-switch sound"
+ },
+ "Pm": {
+  "name": "TICK_BASE_HZ",
+  "what": "base pitch of the ribbon tick (480 Hz)"
+ },
+ "Lm": {
+  "name": "TICK_BASE_GAIN",
+  "what": "base loudness of the ribbon tick"
+ },
+ "nA": {
+  "name": "PORTAL_SOUND_VARIANTS",
+  "what": "[length, flag, cold|pink|full] combos of portal sounds to pre-bake"
+ },
+ "Mf": {
+  "name": "TONGUE_VOICES",
+  "what": "per-language (en/ru/he) root, note steps and vowel formants for the language-switch sound"
+ },
+ "hy": {
+  "name": "SOUND_SAMPLE_RATE",
+  "what": "audio sample rate (48000)"
+ },
+ "cy": {
+  "name": "makeSoundSamples",
+  "what": "generates noisy impulse responses (room, space) and a noise buffer"
+ },
+ "iA": {
+  "name": "trimSilentTail",
+  "what": "cuts trailing silence off an audio buffer"
+ },
+ "Ef": {
+  "name": "SoundEngine",
+  "what": "WebAudio sound: music with dim/far space, UI sounds, baked offline buffers"
+ },
+ "sA": {
+  "name": "fullscreenQuadVert",
+  "what": "vertex shader of a full-screen quad (vUv)"
+ },
+ "Im": {
+  "name": "horizonGlsl",
+  "what": "GLSL helper: wobbling round horizon SDF (horizonIn) shared by portal code"
+ },
+ "rA": {
+  "name": "portalFrag",
+  "what": "fragment shader of the portal black hole: lensing, stars, nebula, neon ring, SHUT variant"
+ },
+ "Bo": {
+  "name": "PORTAL_TINTS",
+  "what": "rgb tints of the portal ring, cold and pink"
+ },
+ "hc": {
+  "name": "makePortalState",
+  "what": "fresh portal/black-hole settings object (on, centre, radius, glow...)"
+ },
+ "Tf": {
+  "name": "PortalPass",
+  "what": "full-screen pass drawing the portal over ribbon/list textures; open and shut materials"
+ },
+ "Pa": {
+  "name": "MAX_NAME_ROWS",
+  "what": "most rows of names the FULL list shader handles (uTop/uBot arrays)"
+ },
+ "uy": {
+  "name": "NAME_SWELL",
+  "what": "FULL list: strength k of the names' swell under the pointer"
+ },
+ "aA": {
+  "name": "fullListVert",
+  "what": "full-screen vertex shader of the FULL list names pass"
+ },
+ "oA": {
+  "name": "fullListNamesFrag",
+  "what": "FULL list names: letter-by-letter reveal, swell under pointer, step-back of unpointed names"
+ },
+ "lA": {
+  "name": "hoverPictureVert",
+  "what": "vertex shader of the hover picture: stretch, jelly, swing, live flow"
+ },
+ "cA": {
+  "name": "hoverPictureFrag",
+  "what": "fragment shader of the hover picture: crossfade of two pictures, rounded corners"
+ },
+ "Af": {
+  "name": "STAR_COUNT",
+  "what": "max number of stars/pollen points in the FULL list sky"
+ },
+ "hA": {
+  "name": "neonPaletteGlsl",
+  "what": "GLSL snippet: neon() and neonL() colour palettes (dark/light page)"
+ },
+ "uA": {
+  "name": "starVert",
+  "what": "vertex shader of the sky stars/pollen/glints on the FULL page"
+ },
+ "fA": {
+  "name": "starFrag",
+  "what": "fragment shader of a star: soft glow or four-point glint"
+ },
+ "fy": {
+  "name": "makeInkTexture",
+  "what": "wraps a canvas as a linear, mip-less CanvasTexture with no colour space"
+ },
+ "Rf": {
+  "name": "FullListView",
+  "what": "the FULL list page: names printed to a canvas, hover picture, sky stars, lens swell (instance kt/list)"
+ },
+ "C0": {
+  "name": "splitByElement",
+  "what": "map from element to its SplitText instance"
+ },
+ "pC": {
+  "name": "splitIntoLines",
+  "what": "reverts then SplitText-splits an element into lines/words/chars; returns the lines"
+ },
+ "O_": {
+  "name": "splitTargetsIn",
+  "what": "the element itself and its descendants marked [data-split]"
+ },
+ "Zf": {
+  "name": "preparedReveals",
+  "what": "map element to its prepared (paused) text reveal timeline and width"
+ },
+ "k_": {
+  "name": "prepareTextReveal",
+  "what": "builds a paused text reveal for an element ahead of time"
+ },
+ "Jo": {
+  "name": "playTextReveal",
+  "what": "plays the prepared reveal (or builds one) for an element after a delay"
+ },
+ "U_": {
+  "name": "buildTextRevealTimeline",
+  "what": "GSAP timeline: lines rise, chars fade up, [data-fade] items follow"
+ },
+ "Lc": {
+  "name": "fadeOutText",
+  "what": "short fade-up-out of an element (leave)"
+ },
+ "za": {
+  "name": "clearTextReveal",
+  "what": "kills tweens of an element and its split parts and clears inline opacity/transform"
+ },
+ "jo": {
+  "name": "revertSplitsIn",
+  "what": "reverts the SplitText of every [data-split] target in a root"
+ },
+ "P0": {
+  "name": "revertSplit",
+  "what": "reverts and forgets one element's SplitText"
+ },
+ "B_": {
+  "name": "SHEET_FOV",
+  "what": "field of view (deg) of the sheet page's perspective camera"
+ },
+ "Xs": {
+  "name": "setUniformIfChanged2",
+  "what": "assigns a uniform value only when it differs"
+ },
+ "Qo": {
+  "name": "SCROLL_IN",
+  "what": "page content scroll-in: start offset, duration, fade, cascade"
+ },
+ "mC": {
+  "name": "sheetPictureVert",
+  "what": "vertex shader of a page picture: bend with scroll, wobble after landing, live flow"
+ },
+ "gC": {
+  "name": "sheetPictureFrag",
+  "what": "fragment shader of a page picture: live flow, blur-in, rounded corners, clipped to the sheet's bowed canvas"
+ },
+ "$s": {
+  "name": "pageBox",
+  "what": "the open page's box (x,y,w,h) inset from the screen, smaller margins on phones"
+ },
+ "el": {
+  "name": "SheetPage",
+  "what": "an open project page (sheet): scrolling column, pictures, hero, film, ring; instances sheet/sheet2/sheet3"
+ },
+ "vC": {
+  "name": "LAYER_CORNER_RADIUS",
+  "what": "default corner radius (px) of a page layer's clip in the compositor"
+ },
+ "H_": {
+  "name": "makeFilmLayerUniforms",
+  "what": "fresh set of uniform vectors for one film layer (uFilm0/uFilm1)"
+ },
+ "z_": {
+  "name": "fullscreenVert",
+  "what": "full-screen quad vertex shader for the dent sim and compositor"
+ },
+ "xC": {
+  "name": "dentFieldFrag",
+  "what": "cursor dent height-field spring sim: height, velocity, push lane"
+ },
+ "V_": {
+  "name": "pageCompositorFrag",
+  "what": "the page compositor (~56KB): scene+ink+dent, layers, film, bar, morph/strip/rubber, neon, reveal; #define variants"
+ },
+ "$i": {
+  "name": "DENT_MAP_SIZE",
+  "what": "dent map texture width in texels"
+ },
+ "Ic": {
+  "name": "DENT_SIM_HZ",
+  "what": "fixed step rate of the dent sim"
+ },
+ "G_": {
+  "name": "DENT_PRESS_MIN",
+  "what": "dent depth floor while the pointer is pressed on"
+ },
+ "W_": {
+  "name": "DENT_FEELS",
+  "what": "soft/medium/deep dent presets (depth, light, size)"
+ },
+ "yC": {
+  "name": "DEEPEN_STILL_GAIN",
+  "what": "extra dent depth when print is still (FULL page)"
+ },
+ "_C": {
+  "name": "FILM_RECT_PAD",
+  "what": "px padding around film rects used for scissored passes"
+ },
+ "bC": {
+  "name": "FILM_SCISSOR_VARIANTS",
+  "what": "compositor variant indices that may be drawn only inside film rects"
+ },
+ "Jf": {
+  "name": "PageCompositor",
+  "what": "dent field sim plus final page compositor with variant materials, layers, film, bar, neon, reveal (instance press)"
+ },
+ "jf": {
+  "name": "INK_REUSE_ON",
+  "what": "flag: reuse kept ink of unchanged elements (mutation observer, kept map)"
+ },
+ "wC": {
+  "name": "traceBowedRoundRect",
+  "what": "canvas path: rounded rect whose left/right sides bow out by a sine (sheet edge bow)"
+ },
+ "q_": {
+  "name": "TRANSPARENT_COLOR_RE",
+  "what": "matches rgba(0,0,0,0)/transparent computed colours (nothing to paint)"
+ },
+ "yt": {
+  "name": "round2",
+  "what": "rounds to 2 decimals"
+ },
+ "X_": {
+  "name": "EVERYWHERE_RECT",
+  "what": "huge rect meaning no clip / anywhere"
+ },
+ "$_": {
+  "name": "END_OP_KEY",
+  "what": "serialised end-of-clip op marker"
+ },
+ "la": {
+  "name": "growRect",
+  "what": "rect grown by a margin on every side, rounded"
+ },
+ "Y_": {
+  "name": "rectOfDomRect",
+  "what": "DOMRect to plain {x,y,w,h}, rounded"
+ },
+ "SC": {
+  "name": "applyTextTransform",
+  "what": "applies CSS text-transform to a string"
+ },
+ "K_": {
+  "name": "textLookOf",
+  "what": "font/letter-spacing/transform/colour of an element's computed style, for printing"
+ },
+ "Z_": {
+  "name": "isSplitPiece",
+  "what": "element is a split-text char/word/line piece"
+ },
+ "J_": {
+  "name": "NEON_RING_COLORS",
+  "what": "conic gradient colour stops of neon ring borders"
+ },
+ "MC": {
+  "name": "QUIET_ATTR_RE",
+  "what": "attributes whose changes do not need a reprint (inert, tabindex, role, title, most aria)"
+ },
+ "Va": {
+  "name": "InkPrinter",
+  "what": "walks DOM roots and prints text/boxes/svg/borders into a canvas for upload as ink textures"
+ },
+ "D0": {
+  "name": "BAND_BURST_SECONDS",
+  "what": "length of the loader band's burst-out"
+ },
+ "Nc": {
+  "name": "VEIL_RIDE_SECONDS",
+  "what": "how long the loader ring rides out/fades when the veil opens"
+ },
+ "Yi": {
+  "name": "BAND_HARMONICS",
+  "what": "number of Fourier harmonics of the loader band's ring shape"
+ },
+ "tl": {
+  "name": "VEIL_RING_REST_RADIUS",
+  "what": "radius scale term of the loader ring (rest/open radius factor)"
+ },
+ "nl": {
+  "name": "BAND_HEIGHT",
+  "what": "relief height scale of the loader band"
+ },
+ "il": {
+  "name": "BAND_BLOW_GAIN",
+  "what": "how much the band blows up with the burst"
+ },
+ "ed": {
+  "name": "DENT_FLOOR_DEPTH",
+  "what": "depth where dark-page dents ease off to a floor"
+ },
+ "sl": {
+  "name": "DENT_BROADEN",
+  "what": "how much deeper dents broaden"
+ },
+ "Pn": {
+  "name": "glslFloat",
+  "what": "number to 4-decimal string for GLSL source"
+ },
+ "EC": {
+  "name": "BAND_HEAD_SPEED",
+  "what": "angular speed of the band's travelling head at rest"
+ },
+ "TC": {
+  "name": "BAND_HEAD_BURST_SPEED",
+  "what": "extra head speed during burst"
+ },
+ "AC": {
+  "name": "BAND_SPAN_BASE",
+  "what": "base angular span of the head bump"
+ },
+ "RC": {
+  "name": "BAND_SPAN_PROGRESS",
+  "what": "span added by loading progress"
+ },
+ "j_": {
+  "name": "BAND_HEAD_FORCE",
+  "what": "push strength of the head bump on the band"
+ },
+ "Q_": {
+  "name": "BAND_STIFFNESS_BASE",
+  "what": "spring stiffness of harmonic 0"
+ },
+ "L0": {
+  "name": "BAND_STIFFNESS_GROWTH",
+  "what": "stiffness growth per harmonic (squared)"
+ },
+ "CC": {
+  "name": "BAND_DAMPING",
+  "what": "band shape damping"
+ },
+ "PC": {
+  "name": "GULP_STRENGTH",
+  "what": "strength of the random gulp kick"
+ },
+ "LC": {
+  "name": "GULP_WIDTH",
+  "what": "angular width of a gulp"
+ },
+ "I0": {
+  "name": "GULP_INTERVAL",
+  "what": "min/max seconds between gulps"
+ },
+ "F0": {
+  "name": "GULP_SECONDS",
+  "what": "duration of one gulp"
+ },
+ "Dc": {
+  "name": "RIPPLE_COUNT",
+  "what": "max simultaneous ripple impulses"
+ },
+ "Ga": {
+  "name": "RIPPLE_SHAPE",
+  "what": "ripple speed, width, life, amplitude"
+ },
+ "IC": {
+  "name": "PROGRESS_KICK",
+  "what": "kick on the blown-up shape per loading progress step"
+ },
+ "FC": {
+  "name": "PRESS_FORCE",
+  "what": "force of a pointer press on the band"
+ },
+ "DC": {
+  "name": "PRESS_WIDTH",
+  "what": "angular width of the press dent"
+ },
+ "NC": {
+  "name": "LINE_FOLLOW",
+  "what": "how much the line shape follows the blown shape"
+ },
+ "OC": {
+  "name": "LINE_STIFFNESS",
+  "what": "spring stiffness of the line shape"
+ },
+ "kC": {
+  "name": "LINE_DAMPING",
+  "what": "damping of the line shape"
+ },
+ "eb": {
+  "name": "LINE_WOBBLE_AMP",
+  "what": "idle wobble amplitude of harmonic 3 of the line"
+ },
+ "UC": {
+  "name": "bandHarmonicGlsl",
+  "what": "GLSL line for one harmonic term of bandAt"
+ },
+ "td": {
+  "name": "bandAtGlsl",
+  "what": "GLSL: evaluates the band's Fourier harmonics at an angle (height, slope, radius, its slope)"
+ },
+ "tb": {
+  "name": "ripplesGlsl",
+  "what": "GLSL: height and slope of the travelling ripples from impulses"
+ },
+ "nd": {
+  "name": "softReliefFinishGlsl",
+  "what": "GLSL: finish() and sheetFinish() soft-relief lighting of the sheet"
+ },
+ "BC": {
+  "name": "seededRandom",
+  "what": "small seeded PRNG returning a function"
+ },
+ "Qf": {
+  "name": "LoaderBand",
+  "what": "physics of the preloader's ring band: Fourier harmonics, head, gulps, ripples, press"
+ },
+ "Fc": {
+  "name": "addBump",
+  "what": "adds a gaussian bump at an angle into harmonic arrays"
+ },
+ "HC": {
+  "name": "fullscreenVert2",
+  "what": "vertex shader of the post passes"
+ },
+ "zC": {
+  "name": "brightPassFrag",
+  "what": "bloom bright pass with threshold and knee"
+ },
+ "VC": {
+  "name": "bloomDownFrag",
+  "what": "bloom downsample"
+ },
+ "GC": {
+  "name": "bloomUpFrag",
+  "what": "bloom upsample (tent)"
+ },
+ "id": {
+  "name": "gradeFinalFrag",
+  "what": "final grade: bloom, colour split, vignette, grain, theme/tongue wave wipe, veil"
+ },
+ "WC": {
+  "name": "copyFrag",
+  "what": "plain copy shader"
+ },
+ "N0": {
+  "name": "BLOOM_LEVELS",
+  "what": "number of bloom down/up levels"
+ },
+ "O0": {
+  "name": "GRADE_TARGET_OPTIONS",
+  "what": "render target options (byte or half float)"
+ },
+ "sd": {
+  "name": "TONGUE_DEFINES",
+  "what": "shader #define sets per language-wave kind"
+ },
+ "rd": {
+  "name": "Grade",
+  "what": "post-process: scene target, bloom chain, grain, vignette, theme and tongue wave wipes, loader veil"
+ },
+ "nb": {
+  "name": "flipTimelines",
+  "what": "WeakMap: label element -> its running flip (scaleY) timeline"
+ },
+ "rl": {
+  "name": "setFlipLabel",
+  "what": "sets a button label, flipping the word with a scaleY squash when it changes"
+ },
+ "qC": {
+  "name": "ORB_RISE_TIME",
+  "what": "seconds the veil orb takes to rise to full height"
+ },
+ "XC": {
+  "name": "ORB_RADIUS_PER_MIN_SIDE",
+  "what": "orb ring radius as a fraction of the shorter viewport side"
+ },
+ "ib": {
+  "name": "ORB_RADIUS_MIN",
+  "what": "smallest orb ring radius, px"
+ },
+ "$C": {
+  "name": "ORB_RADIUS_MAX",
+  "what": "largest orb ring radius, px"
+ },
+ "YC": {
+  "name": "ORB_CANVAS_PER_RADIUS",
+  "what": "orb canvas side as a multiple of the ring radius"
+ },
+ "KC": {
+  "name": "orbQuadVert",
+  "what": "full-square vertex shader of the orb canvas"
+ },
+ "ZC": {
+  "name": "orbBandSheetFrag",
+  "what": "fragment shader of the loader orb: the band swelling out of the flat sheet, lit as relief, cover alpha over the page"
+ },
+ "ad": {
+  "name": "VeilOrb",
+  "what": "class: own small WebGL canvas drawing the loader band/ring (orb), its resize, rise, ride-out and free"
+ },
+ "rb": {
+  "name": "THEME_STORAGE_KEY",
+  "what": "localStorage key of the remembered theme"
+ },
+ "ab": {
+  "name": "LIGHT_SCHEME_QUERY",
+  "what": "media query string for system light scheme"
+ },
+ "sb": {
+  "name": "themeWord",
+  "what": "boolean light -> \"light\"/\"dark\""
+ },
+ "JC": {
+  "name": "systemPrefersLight",
+  "what": "reads the system light-scheme preference"
+ },
+ "ob": {
+  "name": "rememberThemeChoice",
+  "what": "stores chosen theme together with the system theme at that time"
+ },
+ "lb": {
+  "name": "onSystemThemeChange",
+  "what": "forgets the stored choice and calls back when the system theme changes"
+ },
+ "Wa": {
+  "name": "REVEAL_CELL_PX",
+  "what": "px per cell of the reveal map texture"
+ },
+ "jC": {
+  "name": "REVEAL_TIME_SCALE",
+  "what": "seconds to byte scale (1 byte = 0.01 s)"
+ },
+ "cb": {
+  "name": "revealTimeToByte",
+  "what": "encodes a time in seconds as a clamped byte"
+ },
+ "Oc": {
+  "name": "InkRevealMap",
+  "what": "class: low-res data texture telling per pixel when text lines/fade items come up from below (lay, play, go)"
+ },
+ "Ve": {
+  "name": "queryOne",
+  "what": "document.querySelector shortcut"
+ },
+ "Zs": {
+  "name": "DEBUG_GL",
+  "what": "debug flag: shader error checks, eager warm-up, intro forced"
+ },
+ "rn": {
+  "name": "report",
+  "what": "visit report (fixed)"
+ },
+ "pt": {
+  "name": "renderer",
+  "what": "fixed name"
+ },
+ "Hb": {
+  "name": "screenPixels",
+  "what": "viewport area in px used for the pixel budget"
+ },
+ "QC": {
+  "name": "dprForPixelBudget",
+  "what": "pixel ratio that fits a pixel budget, rounded down to quarters"
+ },
+ "Ms": {
+  "name": "dprInitial",
+  "what": "pixel ratio the renderer starts with"
+ },
+ "pl": {
+  "name": "dprDevice",
+  "what": "device pixel ratio capped at 2"
+ },
+ "Za": {
+  "name": "dprMin",
+  "what": "fixed name"
+ },
+ "an": {
+  "name": "dprMax",
+  "what": "fixed name"
+ },
+ "zb": {
+  "name": "DPR_STORAGE_KEY",
+  "what": "localStorage key of the pixel ratio that held up on this device"
+ },
+ "Vb": {
+  "name": "dprRemembered",
+  "what": "pixel ratio remembered from an earlier visit (0 = none)"
+ },
+ "hg": {
+  "name": "rememberDprMax",
+  "what": "stores the current top pixel ratio for next visit"
+ },
+ "Ka": {
+  "name": "GL_LOST",
+  "what": "fixed name"
+ },
+ "vd": {
+  "name": "glLostNow",
+  "what": "true while the GL context is lost"
+ },
+ "Gc": {
+  "name": "SPARE",
+  "what": "fixed name"
+ },
+ "br": {
+  "name": "spared",
+  "what": "fixed name"
+ },
+ "cl": {
+  "name": "sparing",
+  "what": "fixed name"
+ },
+ "e3": {
+  "name": "spareFilms",
+  "what": "fixed name"
+ },
+ "hl": {
+  "name": "glBox",
+  "what": "fixed name"
+ },
+ "W0": {
+  "name": "glSettledSince",
+  "what": "time the first frame/scene settled; GL loss before 8 s is not recovered by reload"
+ },
+ "hb": {
+  "name": "reload",
+  "what": "fixed name"
+ },
+ "k0": {
+  "name": "reloadStarted",
+  "what": "a reload after GL loss has already been started"
+ },
+ "ug": {
+  "name": "afterGlLost",
+  "what": "fixed name"
+ },
+ "fe": {
+  "name": "W",
+  "what": "fixed name"
+ },
+ "me": {
+  "name": "H4",
+  "what": "fixed name"
+ },
+ "ml": {
+  "name": "orbBand",
+  "what": "band state object (quick, blown, line, imp) that drives the orb"
+ },
+ "Es": {
+  "name": "veilOrb",
+  "what": "the loader orb instance on .v-orb"
+ },
+ "Ji": {
+  "name": "sceneTarget",
+  "what": "multisampled render target of the 3D scene (ribbon)"
+ },
+ "hs": {
+  "name": "compositeTarget",
+  "what": "render target the page compositor draws into (MSAA on desktop)"
+ },
+ "mr": {
+  "name": "compositeTargetPlain",
+  "what": "non-multisampled composite target on phones, else same as compositeTarget"
+ },
+ "ub": {
+  "name": "currentCompositeTarget",
+  "what": "picks the composite target for the current mode"
+ },
+ "xd": {
+  "name": "warmedUp",
+  "what": "shader/texture warm-up finished"
+ },
+ "Gb": {
+  "name": "veilFrames",
+  "what": "?counter set to 0, never read here"
+ },
+ "$c": {
+  "name": "picturesSettled",
+  "what": "?warm programs right at start (desktop or debug)"
+ },
+ "Wb": {
+  "name": "picturesAllReady",
+  "what": "?hook that always returns false"
+ },
+ "t3": {
+  "name": "pictureWaitSeconds",
+  "what": "?number set to 0, never read here"
+ },
+ "Y": {
+  "name": "ribbon",
+  "what": "fixed name"
+ },
+ "fb": {
+  "name": "nextFrame",
+  "what": "promise resolving on the next animation frame"
+ },
+ "n3": {
+  "name": "warmUpAll",
+  "what": "compiles every program, draws each variant once, initialises textures, pre-prints pages behind the loader"
+ },
+ "kt": {
+  "name": "list",
+  "what": "fixed name"
+ },
+ "Me": {
+  "name": "sheet",
+  "what": "fixed name"
+ },
+ "ji": {
+  "name": "sheet2",
+  "what": "second page sheet (#sheet2), twin of the first, for switching pages"
+ },
+ "fs": {
+  "name": "pageTurning",
+  "what": "?boolean set to false, not used here"
+ },
+ "pr": {
+  "name": "compositor",
+  "what": "page compositor (final composite of scene, ink, pages, film)"
+ },
+ "Ze": {
+  "name": "press",
+  "what": "fixed name"
+ },
+ "qb": {
+  "name": "introEnabled",
+  "what": "whether the intro/loader reveal plays"
+ },
+ "Xb": {
+  "name": "introInkHidden",
+  "what": "intro on phones: ink starts hidden (inkIn = 0)"
+ },
+ "Ct": {
+  "name": "themeWipe",
+  "what": "wipe pass: copies old frame and runs the theme/language wave"
+ },
+ "i3": {
+  "name": "sheetRingEls",
+  "what": "the .sh-ring elements of the sheets"
+ },
+ "Lt": {
+  "name": "inkSheets",
+  "what": "phone mode: sheets print their own ink canvases (same as phone flag)"
+ },
+ "Mn": {
+  "name": "uiInk",
+  "what": "ink printer for UI text/buttons, ring, film UI"
+ },
+ "wr": {
+  "name": "sheetSlots",
+  "what": "per-sheet records (element, ink, texture, reveal map, clip) on phones"
+ },
+ "pa": {
+  "name": "slotOfSheet",
+  "what": "finds the sheet slot of a sheet element"
+ },
+ "us": {
+  "name": "uiReveal",
+  "what": "reveal map for the UI ink"
+ },
+ "Fd": {
+  "name": "allInks",
+  "what": "all ink printers (UI + sheets)"
+ },
+ "$b": {
+  "name": "newsletterField",
+  "what": "the .nl-field element"
+ },
+ "yd": {
+  "name": "dashStyle",
+  "what": "line width and glow of dashed ring drawing"
+ },
+ "_r": {
+  "name": "clipInkTo",
+  "what": "clips an element's ink to a bowed shape (sheet slot or UI ink)"
+ },
+ "Yn": {
+  "name": "BUTTONS",
+  "what": "fixed name"
+ },
+ "Yb": {
+  "name": "showSheetButtons",
+  "what": "fades in close, ring, nav buttons and play with stagger"
+ },
+ "Kb": {
+  "name": "hideSheetButtons",
+  "what": "kills appear tweens and leaves buttons"
+ },
+ "Zb": {
+  "name": "layoutSheetReveal",
+  "what": "lays the reveal map of a sheet (text lines, buttons) or falls back to DOM appear"
+ },
+ "Jb": {
+  "name": "playSheetReveal",
+  "what": "plays the reveal map of a sheet or the DOM fallback"
+ },
+ "_d": {
+  "name": "pagePrints",
+  "what": "Map slug -> pre-printed page texture, sub-rect and key"
+ },
+ "q0": {
+  "name": "stalePrintTextures",
+  "what": "replaced page textures waiting to be freed"
+ },
+ "db": {
+  "name": "lastIdleCheckAt",
+  "what": "?counter set to 0, not used here"
+ },
+ "pb": {
+  "name": "markedAt",
+  "what": "?counter set to 0, not used here"
+ },
+ "Yc": {
+  "name": "printKey",
+  "what": "key of size, theme and language a print is valid for"
+ },
+ "Fi": {
+  "name": "printSheetEl",
+  "what": "hidden clone #sheet3 used to print pages off-screen"
+ },
+ "X0": {
+  "name": "printSheet",
+  "what": "sheet object bound to the clone"
+ },
+ "Kc": {
+  "name": "printSheetInk",
+  "what": "ink printer of the clone"
+ },
+ "ca": {
+  "name": "pendingPrint",
+  "what": "?pending print slot, reset to null"
+ },
+ "fg": {
+  "name": "preprintProject",
+  "what": "prints a project page into the cache"
+ },
+ "jb": {
+  "name": "capturePrint",
+  "what": "typesets a project in the clone and captures its ink rect"
+ },
+ "Qb": {
+  "name": "storePrint",
+  "what": "copies the captured rect into a texture and stores it in pagePrints"
+ },
+ "Dd": {
+  "name": "usePrintOrLive",
+  "what": "gives a sheet slot the cached print or its live ink"
+ },
+ "al": {
+  "name": "ringColours",
+  "what": "cached stroke colours of the progress ring for the theme"
+ },
+ "mb": {
+  "name": "parseRgbCss",
+  "what": "parses rgb()/rgba() text into 0..1 colour"
+ },
+ "s3": {
+  "name": "ringGeometry",
+  "what": "centre and radii of the sheet ring, and sets its colours"
+ },
+ "r3": {
+  "name": "nextProjectToPrint",
+  "what": "nearest project without a valid print"
+ },
+ "Xe": {
+  "name": "compositorState",
+  "what": "shortcut for compositor.s"
+ },
+ "Et": {
+  "name": "soundtrack",
+  "what": "music/sound player"
+ },
+ "gb": {
+  "name": "stopSerial",
+  "what": "counter of stop events, to restore lag smoothing"
+ },
+ "Js": {
+  "name": "markStop",
+  "what": "relaxes gsap lag smoothing for a moment after a stop, logs the stop"
+ },
+ "gl": {
+  "name": "THEME_COLOURS",
+  "what": "background colour for dark and light theme"
+ },
+ "En": {
+  "name": "isLight",
+  "what": "current theme is light"
+ },
+ "$0": {
+  "name": "applyThemeColours",
+  "what": "pushes theme colours to ribbon, list, compositor, wipe, sheets"
+ },
+ "qe": {
+  "name": "wipeCapture",
+  "what": "targets and state for the theme/language wipe (old frames)"
+ },
+ "a3": {
+  "name": "hasFramebuffer",
+  "what": "render target already has its GL framebuffer"
+ },
+ "$a": {
+  "name": "allocateTargetStep",
+  "what": "allocates one render target size per call; returns true if it did work (warm-up step)"
+ },
+ "e1": {
+  "name": "startThemeWipe",
+  "what": "captures old look and starts the wave from a point (theme or tongue)"
+ },
+ "dg": {
+  "name": "setTheme",
+  "what": "applies the theme, with wave when origin given, re-prints pages, updates buttons"
+ },
+ "Zc": {
+  "name": "themeButton",
+  "what": "#ui-look button"
+ },
+ "o3": {
+  "name": "themeIconSvg",
+  "what": "svg inside the theme button"
+ },
+ "t1": {
+  "name": "themeIconPaths",
+  "what": "nine paths (moon/sun and rays) of the theme icon"
+ },
+ "Hc": {
+  "name": "themeIconAnim",
+  "what": "animated progress of the theme icon"
+ },
+ "zn": {
+  "name": "fmt2",
+  "what": "number to 2 decimals"
+ },
+ "l3": {
+  "name": "moonSunPath",
+  "what": "path of the moon turning into a sun disc for a progress"
+ },
+ "U0": {
+  "name": "drawThemeIcon",
+  "what": "writes the theme icon paths (or ink draws them)"
+ },
+ "c3": {
+  "name": "animateThemeIcon",
+  "what": "sets aria-label and tweens the icon to light/dark"
+ },
+ "pg": {
+  "name": "switchTheme",
+  "what": "theme button handler: lamp sound, wave from the button, remember choice"
+ },
+ "n1": {
+  "name": "langButtons",
+  "what": "language buttons in the tongue switch"
+ },
+ "Y0": {
+  "name": "langSwitch",
+  "what": "#ui-lang element"
+ },
+ "i1": {
+  "name": "markActiveLang",
+  "what": "marks the active language button and the id label"
+ },
+ "s1": {
+  "name": "switchLanguage",
+  "what": "tongue switch: wave from the button, reload texts, re-print pages"
+ },
+ "un": {
+  "name": "soundIconBox",
+  "what": "measured box, colour and state of the sound icon for ink drawing"
+ },
+ "K0": {
+  "name": "soundSvg",
+  "what": "svg of the sound button"
+ },
+ "vb": {
+  "name": "soundLabel",
+  "what": ".lbl holding the sound svg"
+ },
+ "xb": {
+  "name": "uiBar",
+  "what": "#ui bar"
+ },
+ "yb": {
+  "name": "measureSoundIcon",
+  "what": "measures box, stroke width and colour of the sound icon"
+ },
+ "r1": {
+  "name": "syncSoundButton",
+  "what": "sound button on/pressed state from the player"
+ },
+ "bd": {
+  "name": "soundBars",
+  "what": "state of the five equaliser bars (x, rest height, on, from, to, live)"
+ },
+ "od": {
+  "name": "SOUND_BAR_TIMING",
+  "what": "duration and stagger of bar switch"
+ },
+ "a1": {
+  "name": "soundPath",
+  "what": "path of the sound icon bars"
+ },
+ "_b": {
+  "name": "soundBarHeight",
+  "what": "current half height of a bar, with live wobble"
+ },
+ "h3": {
+  "name": "updateSoundBars",
+  "what": "per frame: bars on/off easing, live motion, draws via ink or svg path"
+ },
+ "bb": {
+  "name": "hoveredControl",
+  "what": "last hovered button/link/input, for hover sound"
+ },
+ "pe": {
+  "name": "state",
+  "what": "current page state: featured, sheet, full, newsletter, profile"
+ },
+ "Wc": {
+  "name": "ribbonLive",
+  "what": "true while the ribbon is updated and drawn (false once FULL list is fully open)"
+ },
+ "wb": {
+  "name": "frozenTime",
+  "what": "? time accumulated while the frame is frozen, subtracted from the shader clock"
+ },
+ "Di": {
+  "name": "listOpen",
+  "what": "true while the FULL list is open or opening"
+ },
+ "kc": {
+  "name": "stillSmooth",
+  "what": "? smoothed stillness value fed to the renderer"
+ },
+ "Ni": {
+  "name": "pageOpen",
+  "what": "true while a project page (sheet) is open"
+ },
+ "Jc": {
+  "name": "activeDrive",
+  "what": "running gsap tween of the current transition, or null"
+ },
+ "o1": {
+  "name": "driveWeight",
+  "what": "? strength passed with the running transition, scales its time-uniform pulse"
+ },
+ "jc": {
+  "name": "driveTag",
+  "what": "label of the running transition (film, unring, fromFull)"
+ },
+ "et": {
+  "name": "isDriving",
+  "what": "true while a transition is running"
+ },
+ "zc": {
+  "name": "ribbonLayoutStamp",
+  "what": "? last view size and card for which the ribbon fly layout was done"
+ },
+ "l1": {
+  "name": "driveWaiters",
+  "what": "resolvers waiting for the running transition to end"
+ },
+ "c1": {
+  "name": "whenDriveDone",
+  "what": "promise that resolves when no transition runs"
+ },
+ "Z0": {
+  "name": "queuedAction",
+  "what": "one action deferred until the running transition ends"
+ },
+ "ci": {
+  "name": "afterDrive",
+  "what": "wraps a click handler so it waits for the running transition"
+ },
+ "h1": {
+  "name": "durationScale",
+  "what": "global multiplier on transition durations"
+ },
+ "Qi": {
+  "name": "DURATION",
+  "what": "seconds of each transition (open, close, full, ring, swap...)"
+ },
+ "js": {
+  "name": "drive",
+  "what": "runs one timed transition with update and complete callbacks"
+ },
+ "mg": {
+  "name": "rectToClip",
+  "what": "pixel rect to clip-space box"
+ },
+ "gg": {
+  "name": "rectCentre",
+  "what": "centre point of a rect"
+ },
+ "Ln": {
+  "name": "navButtons",
+  "what": "top-level UI buttons (logo, profile, news, featured, full)"
+ },
+ "vg": {
+  "name": "initialHash",
+  "what": "location hash at load"
+ },
+ "u3": {
+  "name": "STATE_HASH",
+  "what": "url hash for each state"
+ },
+ "f3": {
+  "name": "ribbonLabels",
+  "what": "labels hidden while a page is open"
+ },
+ "J0": {
+  "name": "arrowsEl",
+  "what": "ribbon arrows element"
+ },
+ "u1": {
+  "name": "arrowsEnabled",
+  "what": "arrows are configured to show"
+ },
+ "ul": {
+  "name": "ribbonLabelFade",
+  "what": "alpha and lift of ribbon labels as a page opens or closes"
+ },
+ "xg": {
+  "name": "syncNavLabels",
+  "what": "prints nav button labels for the current state"
+ },
+ "Sr": {
+  "name": "setState",
+  "what": "switches state, labels, aria and url target"
+ },
+ "gr": {
+  "name": "urlSync",
+  "what": "pending history url to write"
+ },
+ "d3": {
+  "name": "flushUrl",
+  "what": "writes the pending url with replaceState"
+ },
+ "_t": {
+  "name": "sheetEl",
+  "what": "current page element"
+ },
+ "wd": {
+  "name": "sheetSpareEl",
+  "what": "second page element for page-to-page switch"
+ },
+ "Nd": {
+  "name": "lerpRect",
+  "what": "interpolates two rects"
+ },
+ "Sd": {
+  "name": "clipSheetTo",
+  "what": "clips/translates the page to a rect during the flight"
+ },
+ "ih": {
+  "name": "openProject",
+  "what": "card to page paper flight"
+ },
+ "_i": {
+  "name": "REVEAL",
+  "what": "timings of the page content coming up"
+ },
+ "f1": {
+  "name": "revealPageContent",
+  "what": "starts the page content scroll-in"
+ },
+ "qc": {
+  "name": "ribbonGap",
+  "what": "gap between cards"
+ },
+ "p3": {
+  "name": "layoutRibbon",
+  "what": "sets ribbon pitch, box and radius from the page box"
+ },
+ "Md": {
+  "name": "neighbourPageRect",
+  "what": "page rect of the neighbour at a row offset"
+ },
+ "Ja": {
+  "name": "turnPage",
+  "what": "switch to next/previous project while page is open"
+ },
+ "Od": {
+  "name": "closeProject",
+  "what": "page to card flight back"
+ },
+ "m3": {
+  "name": "viewDiagonal",
+  "what": "diagonal of the view"
+ },
+ "d1": {
+  "name": "setFullPortal",
+  "what": "sets portal parameters for the FULL list wave at progress"
+ },
+ "Qc": {
+  "name": "openFullList",
+  "what": "ribbon to FULL list"
+ },
+ "sh": {
+  "name": "closeFullList",
+  "what": "FULL list back to ribbon"
+ },
+ "ha": {
+  "name": "ringEl",
+  "what": "portal ring element"
+ },
+ "Sn": {
+  "name": "ringPanes",
+  "what": "newsletter and profile panes"
+ },
+ "Sb": {
+  "name": "emailInput",
+  "what": "newsletter email field"
+ },
+ "p1": {
+  "name": "blurEmail",
+  "what": "blurs the email field"
+ },
+ "Uc": {
+  "name": "ringGeometryCache",
+  "what": "cache of ring geometry per view size"
+ },
+ "rh": {
+  "name": "ringGeometry2",
+  "what": "centre and radii of the portal ring"
+ },
+ "vr": {
+  "name": "RING_REST",
+  "what": "resting values of the ring portal"
+ },
+ "yg": {
+  "name": "ringBreath",
+  "what": "small slow wobble of ring radius"
+ },
+ "m1": {
+  "name": "paneBox",
+  "what": "measured box of the visible ring pane"
+ },
+ "eh": {
+  "name": "fitPane",
+  "what": "scales the pane to fit inside the ring"
+ },
+ "g1": {
+  "name": "showRingPane",
+  "what": "shows and prints a ring pane"
+ },
+ "vl": {
+  "name": "openRing",
+  "what": "opens newsletter or profile portal"
+ },
+ "v1": {
+  "name": "focusRingPane",
+  "what": "focuses first control of the pane"
+ },
+ "ll": {
+  "name": "pendingRingPane",
+  "what": "? pane to show after load, or null"
+ },
+ "pd": {
+  "name": "ringJustClosed",
+  "what": "? set when the ring has closed, for cleanup in the frame"
+ },
+ "g3": {
+  "name": "swapRingPane",
+  "what": "switches between newsletter and profile ring"
+ },
+ "yl": {
+  "name": "closeRing",
+  "what": "ring back to ribbon"
+ },
+ "_g": {
+  "name": "closeAnything",
+  "what": "returns to the ribbon from any state"
+ },
+ "Vn": {
+  "name": "filmUiEl",
+  "what": "film controls overlay"
+ },
+ "bg": {
+  "name": "filmCloseButton",
+  "what": "? first button of the film overlay"
+ },
+ "_l": {
+  "name": "hasCloseTag",
+  "what": "? mouse device, close pill follows the cursor"
+ },
+ "dl": {
+  "name": "reels",
+  "what": "map of reel url to image and texture"
+ },
+ "xr": {
+  "name": "reelState",
+  "what": "which reel is uploaded"
+ },
+ "x1": {
+  "name": "loadReel",
+  "what": "loads the filmstrip image of a project"
+ },
+ "y1": {
+  "name": "uploadReel",
+  "what": "makes the texture of a loaded reel"
+ },
+ "_1": {
+  "name": "showReel",
+  "what": "sets the reel texture on the renderer"
+ },
+ "Ed": {
+  "name": "FILM_BOX",
+  "what": "film box inset, radius and edge"
+ },
+ "v3": {
+  "name": "MORPH_SPAN",
+  "what": "span of the button to film morph"
+ },
+ "Mb": {
+  "name": "FILM_FADE",
+  "what": "film fade out/in seconds"
+ },
+ "Zi": {
+  "name": "FILM_BAR",
+  "what": "film bar height, max width and gap"
+ },
+ "gt": {
+  "name": "EMPTY_RECT",
+  "what": "zero rect"
+ },
+ "jn": {
+  "name": "films",
+  "what": "the two film slots"
+ },
+ "Ot": {
+  "name": "filmUi",
+  "what": "measured boxes of film overlay parts"
+ },
+ "se": {
+  "name": "filmBar",
+  "what": "controls bar state and elements"
+ },
+ "qa": {
+  "name": "BAR_JELLY",
+  "what": "jelly spring of the bar"
+ },
+ "Yt": {
+  "name": "activeFilm",
+  "what": "film of the current page that is not leaving"
+ },
+ "kd": {
+  "name": "anyFilm",
+  "what": "true if any film slot is on"
+ },
+ "b1": {
+  "name": "PAGE_PARTS",
+  "what": "page parts made inert during a film"
+ },
+ "ds": {
+  "name": "elementRect",
+  "what": "bounding rect of an element, optionally grown"
+ },
+ "x3": {
+  "name": "FIT_TOLERANCE",
+  "what": "ratio tolerance for fitting the film in the foot layout"
+ },
+ "w1": {
+  "name": "filmBoxIn",
+  "what": "film box and bar placement inside a page"
+ },
+ "Eb": {
+  "name": "EMPTY_BAR_BOX",
+  "what": "empty bar box"
+ },
+ "re": {
+  "name": "landscape",
+  "what": "fullscreen turn state of the film"
+ },
+ "ws": {
+  "name": "TURN_TUNING",
+  "what": "timings of the fullscreen turn"
+ },
+ "y3": {
+  "name": "STRIP_PINCH",
+  "what": "pinch of the strip while turning"
+ },
+ "xl": {
+  "name": "TURN_SPRING",
+  "what": "springs for the turn spin and size"
+ },
+ "ld": {
+  "name": "STRIP_CURL",
+  "what": "curl radius of the strip"
+ },
+ "_3": {
+  "name": "pointOnCurl",
+  "what": "point along the curled strip path"
+ },
+ "cd": {
+  "name": "dampedStep",
+  "what": "damped oscillator step response"
+ },
+ "j0": {
+  "name": "MID_SPRING",
+  "what": "spring of the strip middle"
+ },
+ "S1": {
+  "name": "isTurning",
+  "what": "turn running or pending"
+ },
+ "Td": {
+  "name": "isPhoneLandscape",
+  "what": "phone held landscape"
+ },
+ "fa": {
+  "name": "isTurnedPortrait",
+  "what": "film turned in a portrait screen"
+ },
+ "M1": {
+  "name": "landscapeFrame",
+  "what": "screen rect as seen in landscape"
+ },
+ "b3": {
+  "name": "landscapeBarRect",
+  "what": "bar rect in the landscape frame"
+ },
+ "w3": {
+  "name": "fitRectToScreen",
+  "what": "shrinks a rotated rect to stay on screen"
+ },
+ "S3": {
+  "name": "blendRects",
+  "what": "blends two rects with stretch"
+ },
+ "Tb": {
+  "name": "rectToBox",
+  "what": "rect to centre box with angle"
+ },
+ "Ab": {
+  "name": "boxEnds",
+  "what": "end points of a box's long axis"
+ },
+ "Rb": {
+  "name": "rayToScreenEdge",
+  "what": "distance along a ray to the screen edge"
+ },
+ "M3": {
+  "name": "stepStripMid",
+  "what": "springs the strip middle to a point"
+ },
+ "E3": {
+  "name": "toLandscapePoint",
+  "what": "rotates a point into landscape"
+ },
+ "wg": {
+  "name": "syncTurnButton",
+  "what": "updates fullscreen button state and label"
+ },
+ "E1": {
+  "name": "resetTurn",
+  "what": "resets the turn state"
+ },
+ "T3": {
+  "name": "growRect2",
+  "what": "partial rect along its long side"
+ },
+ "ls": {
+  "name": "stripInk",
+  "what": "canvas and texture of the bar print"
+ },
+ "A3": {
+  "name": "printBarStrip",
+  "what": "prints bar into a canvas texture for the turn"
+ },
+ "On": {
+  "name": "FILMSTRIP",
+  "what": "filmstrip scrubber layout"
+ },
+ "R3": {
+  "name": "drawFilmstrip",
+  "what": "draws the filmstrip scrubber"
+ },
+ "Ud": {
+  "name": "setFilmFullscreen",
+  "what": "turns the film fullscreen or back"
+ },
+ "C3": {
+  "name": "stepTurn",
+  "what": "frame step of the fullscreen turn"
+ },
+ "Cb": {
+  "name": "applyWantedTurn",
+  "what": "runs a queued turn request"
+ },
+ "Bd": {
+  "name": "layoutFilmUi",
+  "what": "measures and places the film overlay and bar"
+ },
+ "Sg": {
+  "name": "filmAspect",
+  "what": "video aspect ratio"
+ },
+ "ah": {
+  "name": "duckMusic",
+  "what": "lowers the music while a film plays sound"
+ },
+ "Mg": {
+  "name": "resumeTimes",
+  "what": "saved play time per video"
+ },
+ "T1": {
+  "name": "rememberTime",
+  "what": "saves current time of a film"
+ },
+ "P3": {
+  "name": "onGithubPages",
+  "what": "true on github.io host"
+ },
+ "L3": {
+  "name": "videoSources",
+  "what": "video urls, with hd first on github pages"
+ },
+ "A1": {
+  "name": "setFilmSources",
+  "what": "sets video sources of a film slot"
+ },
+ "I3": {
+  "name": "primeFilm",
+  "what": "preloads or drops the video of the open page"
+ },
+ "R1": {
+  "name": "startFilm",
+  "what": "starts a film in a slot"
+ },
+ "F3": {
+  "name": "openFilm",
+  "what": "watch video, button to film"
+ },
+ "D3": {
+  "name": "invertEaseOpen",
+  "what": "inverse of the open ease"
+ },
+ "Eg": {
+  "name": "closeFilm",
+  "what": "film back to the page"
+ },
+ "C1": {
+  "name": "leaveFilm",
+  "what": "marks a film as leaving"
+ },
+ "Tg": {
+  "name": "endFilm",
+  "what": "releases a film slot"
+ },
+ "N3": {
+  "name": "filmCovering",
+  "what": "true when a film fully covers its page"
+ },
+ "O3": {
+  "name": "updateFilms",
+  "what": "frame step of films and turn"
+ },
+ "Bc": {
+  "name": "keepReels",
+  "what": "reels to keep"
+ },
+ "k3": {
+  "name": "reelPlan",
+  "what": "last reel selection signature"
+ },
+ "U3": {
+  "name": "planReels",
+  "what": "chooses which reels to keep and upload"
+ },
+ "P1": {
+  "name": "formatClock",
+  "what": "m:ss clock text from seconds"
+ },
+ "L1": {
+  "name": "setText",
+  "what": "set textContent only when changed"
+ },
+ "Xc": {
+  "name": "setAttr",
+  "what": "set attribute only when changed"
+ },
+ "oh": {
+  "name": "syncFilmButtons",
+  "what": "refresh play/sound button state, labels and duration of a film"
+ },
+ "ua": {
+  "name": "PILL_TIMING",
+  "what": "film pill timing: dot grow, run (stretch), appear threshold"
+ },
+ "Ii": {
+  "name": "playPill",
+  "what": "state of the pill that appears on the open page's film (alpha, time)"
+ },
+ "nt": {
+  "name": "playMorph",
+  "what": "state of the sheet's play button flying/morphing into the film bar (and back)"
+ },
+ "Ki": {
+  "name": "PLAY_MORPH_ARC",
+  "what": "lift, lag, sag, ripple numbers for the play-to-bar morph"
+ },
+ "md": {
+  "name": "playGlyphEl",
+  "what": "DOM element #film-glyph holding the play button's text to capture"
+ },
+ "Vc": {
+  "name": "playGlyphCapture",
+  "what": "print capture of the play-button glyphs into a texture"
+ },
+ "da": {
+  "name": "playGlyphPieces",
+  "what": "source rects (uv) of the glyph pieces in the capture, plus cache key"
+ },
+ "I1": {
+  "name": "playGlyphPieceCount",
+  "what": "5 pieces on stacked layout, 4 otherwise"
+ },
+ "Hd": {
+  "name": "playGlyphKey",
+  "what": "cache key of the glyph capture (language, theme, ratio, pieces)"
+ },
+ "hd": {
+  "name": "GLYPH_PIECE_TIMING",
+  "what": "per-piece start, run, turn and back timing of the glyph flight"
+ },
+ "Dt": {
+  "name": "glyphFlight",
+  "what": "per-piece rects, progress and turn of the glyphs flying into the bar, plus the scrub line"
+ },
+ "B0": {
+  "name": "glyphRange",
+  "what": "DOM Range used to measure single letters"
+ },
+ "Ag": {
+  "name": "measureGlyphPieces",
+  "what": "split the play button's text into 4/5 piece rects (icon, words, letters)"
+ },
+ "Rg": {
+  "name": "capturePlayGlyph",
+  "what": "print the play glyph into its texture and store the piece rects"
+ },
+ "B3": {
+  "name": "stepPlayMorph",
+  "what": "per-frame step of the play-button to film-bar morph"
+ },
+ "Pb": {
+  "name": "pillRect",
+  "what": "rect of the film pill growing from a dot to its full length (left or mid)"
+ },
+ "H3": {
+  "name": "stepFilmPlayer",
+  "what": "per-frame step of the film player UI: pills, bar, scrub, jelly, time labels"
+ },
+ "F1": {
+  "name": "scrubFilmToPointer",
+  "what": "seek the open film from a pointer position on the track"
+ },
+ "Q0": {
+  "name": "filmTapStart",
+  "what": "pointer-down record for tap-to-play/pause on the film"
+ },
+ "Cg": {
+  "name": "stepRibbonBy",
+  "what": "step the featured ribbon to previous/next card"
+ },
+ "D1": {
+  "name": "fillPaneTexts",
+  "what": "fill newsletter/profile pane texts in the current language"
+ },
+ "N1": {
+  "name": "makeCredit",
+  "what": "build the 'made by VLADYONE' credit paragraph"
+ },
+ "eg": {
+  "name": "makeLink",
+  "what": "create an anchor with aria-label (external ones open in a new tab)"
+ },
+ "tg": {
+  "name": "svgIcon",
+  "what": "SVG string from icon path list"
+ },
+ "z3": {
+  "name": "relabelProjectButtons",
+  "what": "re-label screen-reader project buttons after a language change"
+ },
+ "th": {
+  "name": "stageEl",
+  "what": "the #stage element"
+ },
+ "it": {
+  "name": "cursor",
+  "what": "DOM cursor element with smoothed and target pointer position"
+ },
+ "V3": {
+  "name": "magnetEnabled",
+  "what": "true when device is neither coarse nor reduced-motion"
+ },
+ "G3": {
+  "name": "magnetTargets",
+  "what": "top buttons that lean toward the cursor, with quickTo setters"
+ },
+ "W3": {
+  "name": "magnetLast",
+  "what": "last inputs of the magnet step, to skip unchanged frames"
+ },
+ "q3": {
+  "name": "stepMagnet",
+  "what": "nudge the top buttons toward the cursor when it is near"
+ },
+ "Ys": {
+  "name": "TAG_SPRING",
+  "what": "(fixed)"
+ },
+ "Be": {
+  "name": "tag",
+  "what": "(fixed)"
+ },
+ "O1": {
+  "name": "isOverFilmTag",
+  "what": "pointer is over the open film where the close tag shows (not on bar or keep area)"
+ },
+ "X3": {
+  "name": "tagStep",
+  "what": "(fixed)"
+ },
+ "ng": {
+  "name": "FilmTexture",
+  "what": "VideoTexture whose update is deferred until sent (fresh flag)"
+ },
+ "Lb": {
+  "name": "FILM_UPLOADS_PER_FRAME",
+  "what": "max film frame uploads to the GPU per frame"
+ },
+ "$3": {
+  "name": "FILM_UPLOAD_ORDER",
+  "what": "neighbour offsets in the order films are uploaded"
+ },
+ "Ss": {
+  "name": "cardFilms",
+  "what": "(fixed)"
+ },
+ "Y3": {
+  "name": "FILM_KEEP_RANGE",
+  "what": "number of neighbours around the active card whose films play"
+ },
+ "Ib": {
+  "name": "filmUploadTick",
+  "what": "counter stamping the last upload of each film"
+ },
+ "K3": {
+  "name": "renderCount",
+  "what": "count of full scene renders"
+ },
+ "lh": {
+  "name": "autoplayBlocked",
+  "what": "(fixed)"
+ },
+ "Fb": {
+  "name": "openFilmShownIndex",
+  "what": "index of the open project whose film texture is currently handed to sheet/list"
+ },
+ "Z3": {
+  "name": "anyCardFilmPlaying",
+  "what": "some card film has a texture and is playing"
+ },
+ "J3": {
+  "name": "playCardFilm",
+  "what": "(fixed)"
+ },
+ "j3": {
+  "name": "makeCardFilm",
+  "what": "(fixed)"
+ },
+ "Q3": {
+  "name": "updateCardFilms",
+  "what": "(fixed)"
+ },
+ "cs": {
+  "name": "TILT",
+  "what": "device tilt tuning: lean, span, rest, roll, shake, kick, ring"
+ },
+ "Nt": {
+  "name": "tilt",
+  "what": "device orientation and motion state"
+ },
+ "eP": {
+  "name": "stepTilt",
+  "what": "per-frame step feeding the held-phone tilt to the ribbon"
+ },
+ "Pg": {
+  "name": "isPaneOpen",
+  "what": "newsletter, profile or FULL list is the current state"
+ },
+ "Lg": {
+  "name": "isLeavingPane",
+  "what": "a transition out of the ring or FULL list is running"
+ },
+ "Ig": {
+  "name": "leavePane",
+  "what": "close the open pane (FULL list or ring)"
+ },
+ "Ad": {
+  "name": "paneDrag",
+  "what": "pointer-down record that may turn into a ribbon drag from a pane"
+ },
+ "k1": {
+  "name": "startPaneDrag",
+  "what": "record pointer-down on a pane"
+ },
+ "yr": {
+  "name": "SWIPE",
+  "what": "sheet-to-sheet swipe tuning: reach, commit, tension, follow, back"
+ },
+ "Ke": {
+  "name": "swipe",
+  "what": "state of the sideways drag of the open sheet toward a neighbour"
+ },
+ "Rd": {
+  "name": "BOW_SPRING",
+  "what": "bow spring numbers (w, z, land)"
+ },
+ "fl": {
+  "name": "EDGE_STRETCH_SPRING",
+  "what": "spring numbers of the sheet stretch at the ends"
+ },
+ "Xa": {
+  "name": "NEIGHBOUR_FLIGHT",
+  "what": "numbers of the flight between neighbouring sheets (w, z, dur, bow)"
+ },
+ "en": {
+  "name": "bow",
+  "what": "spring state of the sheet's bow {x, v}"
+ },
+ "Cd": {
+  "name": "stepBow",
+  "what": "step the bow spring in sub-steps"
+ },
+ "Fg": {
+  "name": "swipeSheet",
+  "what": "update the swipe from a sideways drag distance, commit past threshold"
+ },
+ "As": {
+  "name": "edgeStretch",
+  "what": "state of the rubber stretch of a sheet pushed past its end"
+ },
+ "U1": {
+  "name": "stepEdgeStretch",
+  "what": "per-frame step of the edge stretch and clip"
+ },
+ "B1": {
+  "name": "endEdgeStretch",
+  "what": "stop the edge stretch and clear clip"
+ },
+ "H1": {
+  "name": "takeOverEdgeStretch",
+  "what": "hand the edge stretch's bow over to the swipe, true if it was on"
+ },
+ "tP": {
+  "name": "stepSwipe",
+  "what": "per-frame step of the swipe spring and its return"
+ },
+ "Pd": {
+  "name": "bowedClipRect",
+  "what": "clip rect of the sheet with its bow"
+ },
+ "nP": {
+  "name": "followSwipe",
+  "what": "move the ribbon and bow with the swipe offset"
+ },
+ "Dg": {
+  "name": "commitSwipe",
+  "what": "commit the swipe to the neighbour sheet with current speed"
+ },
+ "zd": {
+  "name": "releaseSwipe",
+  "what": "let go: spring the swipe back to rest"
+ },
+ "Ld": {
+  "name": "mouseSwipe",
+  "what": "mouse drag record on the sheet (start, axis)"
+ },
+ "Id": {
+  "name": "swipeEndedRecently",
+  "what": "a drag just ended, so swallow the click"
+ },
+ "nh": {
+  "name": "sideOfSheet",
+  "what": "-1/0/1 if x is left of, over or right of the sheet"
+ },
+ "ud": {
+  "name": "wheelSwipeSum",
+  "what": "summed sideways wheel delta"
+ },
+ "Db": {
+  "name": "wheelLastAt",
+  "what": "time of the last sideways wheel event"
+ },
+ "Nb": {
+  "name": "wheelLockUntil",
+  "what": "time until sideways wheel is ignored after a commit"
+ },
+ "Ob": {
+  "name": "wheelReleaseTimer",
+  "what": "timer that releases the swipe after wheel stops"
+ },
+ "li": {
+  "name": "touchSwipe",
+  "what": "touch record on the sheet (start, axis)"
+ },
+ "ol": {
+  "name": "lastWidth",
+  "what": "window width at the last size application"
+ },
+ "H0": {
+  "name": "lastHeight",
+  "what": "window height at the last size application"
+ },
+ "bl": {
+  "name": "resizeRenderTargets",
+  "what": "resize the render targets to the current ratio"
+ },
+ "z1": {
+  "name": "applySize",
+  "what": "apply window size to renderer, targets and all layers"
+ },
+ "z0": {
+  "name": "resizeRafId",
+  "what": "pending resize animation frame"
+ },
+ "V1": {
+  "name": "lastResizeAt",
+  "what": "time of the last settled resize"
+ },
+ "kb": {
+  "name": "resizeTimer",
+  "what": "debounce timer of resize"
+ },
+ "Ub": {
+  "name": "settleResize",
+  "what": "apply the size and redraw"
+ },
+ "ue": {
+  "name": "cadence",
+  "what": "(fixed)"
+ },
+ "G1": {
+  "name": "MAX_RATIO_UPS",
+  "what": "how many times the pixel ratio may be raised"
+ },
+ "Ts": {
+  "name": "trial",
+  "what": "(fixed)"
+ },
+ "iP": {
+  "name": "TRIAL_FILM_WAIT",
+  "what": "seconds the trial waits for playing films to show"
+ },
+ "sP": {
+  "name": "trialFilmWaiting",
+  "what": "a film plays but has not shown yet"
+ },
+ "rP": {
+  "name": "trialStep",
+  "what": "(fixed)"
+ },
+ "aP": {
+  "name": "endTrial",
+  "what": "stop the trial and fall back to the resting ratio"
+ },
+ "ig": {
+  "name": "restDpr",
+  "what": "resting pixel ratio (cap 1.5 unless fixed)"
+ },
+ "Ks": {
+  "name": "frameGaps",
+  "what": "recent real gaps between animation frames"
+ },
+ "gd": {
+  "name": "lastFrameDrew",
+  "what": "the previous frame drew the scene (gaps then include draw cost)"
+ },
+ "Ng": {
+  "name": "displayLooksCapped",
+  "what": "gap statistics show the display runs at about half rate"
+ },
+ "oP": {
+  "name": "cadenceStep",
+  "what": "judge frame cost and lower or raise quality, half rate or lite mode"
+ },
+ "lP": {
+  "name": "markDprDown",
+  "what": "ask for a lower pixel ratio"
+ },
+ "cP": {
+  "name": "applyDprDown",
+  "what": "lower the pixel ratio at a quiet moment"
+ },
+ "Vd": {
+  "name": "isQuietForTuning",
+  "what": "nothing is moving, so quality may change"
+ },
+ "hP": {
+  "name": "restoreFullRate",
+  "what": "try the full frame rate again after half rate"
+ },
+ "uP": {
+  "name": "applyDprUp",
+  "what": "raise the pixel ratio at a quiet moment"
+ },
+ "Rs": {
+  "name": "veil",
+  "what": "the #veil loader element"
+ },
+ "sg": {
+  "name": "veilCount",
+  "what": "percentage text in the veil"
+ },
+ "Og": {
+  "name": "veilCredit",
+  "what": "credit paragraph in the veil"
+ },
+ "fP": {
+  "name": "veilPointer",
+  "what": "pointer on the veil feeds the loader ring"
+ },
+ "Ya": {
+  "name": "loadShown",
+  "what": "smoothed loading progress shown"
+ },
+ "fd": {
+  "name": "loaderTime",
+  "what": "seconds since the loader began"
+ },
+ "V0": {
+  "name": "loaderRush",
+  "what": "phone loader may run to 100 now"
+ },
+ "dP": {
+  "name": "loaderStep",
+  "what": "per-frame loader progress and decision to unveil"
+ },
+ "G0": {
+  "name": "unveilRetryQueued",
+  "what": "a retry of tryUnveil is queued"
+ },
+ "W1": {
+  "name": "tryUnveil",
+  "what": "unveil once frame gaps are measured"
+ },
+ "ch": {
+  "name": "wakePictureLoader",
+  "what": "release the picture loader's waiters"
+ },
+ "Bb": {
+  "name": "pictureLoaderStarted",
+  "what": "picture loading has started"
+ },
+ "rg": {
+  "name": "loadPictures",
+  "what": "(fixed)"
+ },
+ "tn": {
+  "name": "unveiled",
+  "what": "(fixed)"
+ },
+ "q1": {
+  "name": "hideVeil",
+  "what": "hide the veil and start the report"
+ },
+ "pP": {
+  "name": "openVeilRing",
+  "what": "open the loader ring into the site (wipe)"
+ },
+ "ag": {
+  "name": "unveil",
+  "what": "reveal the site: fade or ring wipe, appear, open the deep-linked page"
+ },
+ "Rt": {
+  "name": "now",
+  "what": "(fixed)"
+ },
+ "og": {
+  "name": "coarseQuery",
+  "what": "media query for no hover or coarse pointer"
+ },
+ "lg": {
+  "name": "hoverCapable",
+  "what": "true when the device has a hovering pointer"
+ },
+ "dd": {
+  "name": "lastRibbonIds",
+  "what": "last active and hovered card seen by the frame"
+ },
+ "$n": {
+  "name": "idle",
+  "what": "input and quiet-time tracker used to skip frames"
+ },
+ "mP": {
+  "name": "TIMER_BEAT_OFFSET",
+  "what": "fraction of a beat after which a timer frame fires"
+ },
+ "X1": {
+  "name": "MAX_TIMER_FRAMES",
+  "what": "extra timer frames per animation frame"
+ },
+ "qt": {
+  "name": "regulator",
+  "what": "frame regulator for slow-held displays: timers, owed time, drawn count"
+ },
+ "gP": {
+  "name": "timerFrame",
+  "what": "extra frame fired by a timer if the real frame has not come"
+ },
+ "vP": {
+  "name": "scheduleTimerFrames",
+  "what": "arm timer frames after a real frame"
+ },
+ "xP": {
+  "name": "recordFrameGap",
+  "what": "record a gap before unveiling"
+ },
+ "yP": {
+  "name": "watchCapRecovery",
+  "what": "detect the display is fast again and drop held"
+ },
+ "cg": {
+  "name": "frame",
+  "what": "the main per-frame function (updates, then draws)"
+ },
+ "$1": {
+  "name": "frameProbe",
+  "what": "optional probe hook with mark and raf"
+ }
+}

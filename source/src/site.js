@@ -4,7 +4,14 @@ import { gsap } from "gsap";
 import { CustomEase } from "gsap/CustomEase";
 import { SplitText } from "gsap/SplitText";
 
-function $g(i, e) {
+/**
+ * PART 1. Boot helpers: black box, math and easing, device flags, project list and contact links.
+ * Language strings and Russian project texts, text printing helpers.
+ * Picture loading and upload queue (texture uploads within a frame budget, retries), card print canvas, live-flow GLSL.
+ * Config numbers for the ribbon, BandFlex wave simulation, ribbon geometry constants.
+ * GLSL for the band, card vertex/fragment/shadow/pick shaders, then RibbonScene (scene, scroll, glide, hover pick, flight to page).
+ */
+function blackBox(i, e) {
   let t = performance.now(),
     n = [],
     s = [],
@@ -71,16 +78,16 @@ function $g(i, e) {
       `${e} || ${n.join(" | ")} || each frame: ${s.join(" | ")} || ${JSON.stringify(r)} || last drawn with ${c}, ${h} draws`,
   };
 }
-var Ut = (i) => Math.min(1, Math.max(0, i)),
-  It = (i, e, t) => Math.min(t, Math.max(e, i)),
-  ct = (i, e, t) => i + (e - i) * t,
-  Ne = (i, e, t) => Ut((i - e) / t),
-  wl = (i) => (i >= 1 ? 1 : 1 - Math.pow(2, -10 * i)),
-  qd = (i) => 1 - (1 - i) ** 3,
-  Oe = (i) => i * i * (3 - 2 * i),
-  Ar = (i, e, t) => Oe(Ut((t - i) / (e - i))),
-  Yg = (i, e = 5, t = 16) => (i <= 0 || i >= 1 ? 0 : Math.exp(-e * i) * Math.sin(t * i));
-function fh(i, e, t, n) {
+var clamp01 = (i) => Math.min(1, Math.max(0, i)),
+  clamp = (i, e, t) => Math.min(t, Math.max(e, i)),
+  mix = (i, e, t) => i + (e - i) * t,
+  ramp = (i, e, t) => clamp01((i - e) / t),
+  easeOutExpo = (i) => (i >= 1 ? 1 : 1 - Math.pow(2, -10 * i)),
+  easeOutCubic = (i) => 1 - (1 - i) ** 3,
+  smooth = (i) => i * i * (3 - 2 * i),
+  smoothBetween = (i, e, t) => smooth(clamp01((t - i) / (e - i))),
+  wobble = (i, e = 5, t = 16) => (i <= 0 || i >= 1 ? 0 : Math.exp(-e * i) * Math.sin(t * i));
+function bezier(i, e, t, n) {
   let s = 3 * i - 3 * t + 1,
     r = 3 * t - 6 * i,
     a = 3 * i,
@@ -98,26 +105,26 @@ function fh(i, e, t, n) {
       if (Math.abs(g) < 1e-6) break;
       d -= (h(d) - f) / g;
     }
-    return (d = Ut(d)), ((o * d + l) * d + c) * d;
+    return (d = clamp01(d)), ((o * d + l) * d + c) * d;
   };
 }
-var Xd = fh(0.76, 0, 0.24, 1),
-  ga = fh(0.2, 0, 0.25, 1),
-  eo = fh(0.5, 0, 0.2, 1),
-  wi = fh(0.36, 0.04, 0.2, 1),
-  st = (i, e) => 1 - Math.exp(-i * e),
-  oe = typeof window < "u" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  Ae = typeof window < "u" && window.matchMedia("(pointer: coarse)").matches,
-  dh = typeof window < "u" && !Ae && /Chrome\//.test(navigator.userAgent);
-var wP = window.requestAnimationFrame.bind(window),
-  SP = window.setTimeout.bind(window),
-  MP = window.setInterval.bind(window);
-var A2 = (i, e, t) => ({
+var easeInOut = bezier(0.76, 0, 0.24, 1),
+  easeOpen = bezier(0.2, 0, 0.25, 1),
+  easeClose = bezier(0.5, 0, 0.2, 1),
+  easeOpenUpright = bezier(0.36, 0.04, 0.2, 1),
+  damp = (i, e) => 1 - Math.exp(-i * e),
+  REDUCED = typeof window < "u" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  COARSE = typeof window < "u" && window.matchMedia("(pointer: coarse)").matches,
+  CHROMIUM_DESK = typeof window < "u" && !COARSE && /Chrome\//.test(navigator.userAgent);
+var rafBound = window.requestAnimationFrame.bind(window),
+  setTimerBound = window.setTimeout.bind(window),
+  setIntervalBound = window.setInterval.bind(window);
+var takePicture = (i, e, t) => ({
     src: `photos/p${String(i).padStart(2, "0")}-${e}.webp`,
     w: t ? 720 : 1280,
     h: t ? 1280 : 720,
   }),
-  R2 = [
+  PROJECT_ROWS = [
     ["Cones", "Bodega Boyz", 2024, !1, 23.96, "A film for Bodega Boyz: Cones."],
     ["Deuces", "Bodega Boyz", 2024, !1, 20.68, "A film for Bodega Boyz: Deuces."],
     ["Shorties", "Bodega Boyz", 2024, !0, 18.92, "A film for Bodega Boyz: Shorties, upright for the phone."],
@@ -128,22 +135,22 @@ var A2 = (i, e, t) => ({
     ["Ping Pong", "Roei", 2025, !1, 27.56, "A film for Roei: Ping Pong."],
     ["Tanaor", "Tanaor", 2025, !1, 27.92, "A film for Tanaor."],
   ],
-  C2 = (i) => `${Math.floor(i / 60)}:${String(Math.round(i % 60)).padStart(2, "0")}`,
-  tt = R2.map(([i, e, t, n, s, r], a) => ({
+  formatDuration = (i) => `${Math.floor(i / 60)}:${String(Math.round(i % 60)).padStart(2, "0")}`,
+  PROJECTS = PROJECT_ROWS.map(([i, e, t, n, s, r], a) => ({
     slug: i.toLowerCase().replace(/ /g, "-"),
     title: i,
     site: "",
     place: e,
     year: t,
-    meta: [n ? "9:16" : "16:9", C2(s)],
+    meta: [n ? "9:16" : "16:9", formatDuration(s)],
     text: r,
-    takes: [1, 2, 3, 4].map((o) => A2(a + 1, o, n)),
+    takes: [1, 2, 3, 4].map((o) => takePicture(a + 1, o, n)),
     video: [`videos/p${String(a + 1).padStart(2, "0")}.mp4`],
     reel: `videos/p${String(a + 1).padStart(2, "0")}-reel.webp`,
     loop: `videos/p${String(a + 1).padStart(2, "0")}-loop.mp4`,
     loopAt: Math.round(s * 0.15 * 100) / 100,
   })),
-  ff = [
+  CONTACT_LINKS = [
     {
       name: "Email",
       handle: "__CONTACT_EMAIL__",
@@ -163,7 +170,7 @@ var A2 = (i, e, t) => ({
       icon: "linkedin",
     },
   ],
-  df = {
+  ICON_PATHS = {
     screen: ["M3 4.5h18v11.5H3z", "M9 20h6", "M12 16v4"],
     mail: ["M3.5 6h17v12h-17z", "M3.8 6.5l8.2 6.3l8.2-6.3"],
     instagram: [
@@ -173,7 +180,7 @@ var A2 = (i, e, t) => ({
     ],
     linkedin: ["M5 10v9", "M5 5.6v.1", "M10 19v-9", "M10 13.6a3.6 3.6 0 0 1 7.2 0V19"],
   };
-var gm = [
+var TONGUES = [
     {
       id: "en",
       ready: !0,
@@ -187,22 +194,22 @@ var gm = [
       ready: !1,
     },
   ],
-  Cx = "holm-lang",
-  P2 = () => {
+  LANG_STORAGE_KEY = "holm-lang",
+  readSavedLanguage = () => {
     try {
-      return localStorage.getItem(Cx) === "ru" ? "ru" : "en";
+      return localStorage.getItem(LANG_STORAGE_KEY) === "ru" ? "ru" : "en";
     } catch {
       return "en";
     }
   },
-  ss = P2();
-function vm(i) {
-  (ss = i), (document.documentElement.lang = i);
+  language = readSavedLanguage();
+function setLanguage(i) {
+  (language = i), (document.documentElement.lang = i);
   try {
-    localStorage.setItem(Cx, i);
+    localStorage.setItem(LANG_STORAGE_KEY, i);
   } catch {}
 }
-var L2 = {
+var STRINGS = {
     title: {
       en: "VLADYONE, portrait photography",
       ru: "VLADYONE, \u043F\u043E\u0440\u0442\u0440\u0435\u0442\u043D\u0430\u044F \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u044F",
@@ -376,8 +383,8 @@ var L2 = {
       ru: "\u041F\u043E\u0440\u0442\u0440\u0435\u0442 \xB7 \u0420\u0435\u0434\u0430\u043A\u0446\u0438\u043E\u043D\u043D\u0430\u044F \u0441\u044A\u0451\u043C\u043A\u0430 \xB7 \u041A\u0430\u043C\u043F\u0430\u043D\u0438\u0438 \xB7 \u041F\u0435\u0447\u0430\u0442\u044C \u0438 \u0430\u0440\u0445\u0438\u0432",
     },
   },
-  _n = (i) => L2[i][ss === "ru" ? "ru" : "en"],
-  I2 = {
+  textFor = (i) => STRINGS[i][language === "ru" ? "ru" : "en"],
+  RU_PROJECTS = {
     "golden-hour": {
       title: "\u0417\u043E\u043B\u043E\u0442\u043E\u0439 \u0447\u0430\u0441",
       place: "\u0421\u0442\u0430\u043C\u0431\u0443\u043B",
@@ -444,68 +451,69 @@ var L2 = {
       text: "\u0414\u0438\u0430\u0444\u0440\u0430\u0433\u043C\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430 \u0434\u043E \u043A\u043E\u043D\u0446\u0430, \u043C\u043E\u0434\u0435\u043B\u044C \u043D\u0430 \u0448\u0430\u0433 \u0431\u043B\u0438\u0436\u0435, \u0447\u0435\u043C \u043D\u0443\u0436\u043D\u043E. \u0424\u043E\u043A\u0443\u0441 \u043B\u0451\u0433 \u043D\u0430 \u0433\u043B\u0430\u0437\u0430 \u0438 \u0442\u0430\u043C \u043E\u0441\u0442\u0430\u043B\u0441\u044F.",
     },
   },
-  ar = (i) =>
-    (ss === "ru" && I2[i.slug]) || {
+  localizedProject = (i) =>
+    (language === "ru" && RU_PROJECTS[i.slug]) || {
       title: i.title,
       place: i.place,
       text: i.text,
     };
-function Px(i) {
-  if (ss !== "ru") return `${i} ${i === 1 ? "TAKE" : "TAKES"}`;
+function takesLabel(i) {
+  if (language !== "ru") return `${i} ${i === 1 ? "TAKE" : "TAKES"}`;
   let e = i % 10,
     t = i % 100;
   return `${i} ${e === 1 && t !== 11 ? "\u041A\u0410\u0414\u0420" : e >= 2 && e <= 4 && (t < 12 || t > 14) ? "\u041A\u0410\u0414\u0420\u0410" : "\u041A\u0410\u0414\u0420\u041E\u0412"}`;
 }
-function xm(i = document) {
+function translateDom(i = document) {
   for (let e of i.querySelectorAll("[data-t]")) {
-    let t = _n(e.dataset.t);
+    let t = textFor(e.dataset.t);
     e.textContent !== t && (e.textContent = t);
   }
   for (let e of i.querySelectorAll("[data-t-label]")) {
-    let t = _n(e.dataset.tLabel);
+    let t = textFor(e.dataset.tLabel);
     e.getAttribute("aria-label") !== t && e.setAttribute("aria-label", t);
   }
   for (let e of i.querySelectorAll("[data-t-ph]")) {
-    let t = _n(e.dataset.tPh);
+    let t = textFor(e.dataset.tPh);
     e.placeholder !== t && (e.placeholder = t);
   }
 }
-var _m = '"Helvetica Neue", Helvetica, Arial, system-ui, sans-serif',
-  Lx = new Map(),
-  pf = new Map(),
-  Fo = (i) => pf.get(i) ?? null,
-  mf = null,
-  Fx = (i) => (mf = i),
-  Dx = () => Promise.resolve(),
-  Nx = (i) => (Dx = i),
-  Io = [],
-  Ox = [],
-  rc = !1,
-  F2 = 6,
-  kx = () => !1,
-  Ux = (i) => (kx = i);
-function D2() {
-  if (rc) return;
-  rc = !0;
+var FONT_STACK = '"Helvetica Neue", Helvetica, Arial, system-ui, sans-serif',
+  pictureLoads = new Map(),
+  pictures = new Map(),
+  pictureNow = (i) => pictures.get(i) ?? null,
+  uploadRenderer = null,
+  setUploadRenderer = (i) => (uploadRenderer = i),
+  uploadHold = () => Promise.resolve(),
+  setUploadHold = (i) => (uploadHold = i),
+  uploadQueue = [],
+  uploadWaiters = [],
+  uploadPumpRunning = !1,
+  UPLOAD_BUDGET_MS = 6,
+  uploadPaused = () => !1,
+  setUploadPaused = (i) => (uploadPaused = i);
+function pumpUploadQueue() {
+  if (uploadPumpRunning) return;
+  uploadPumpRunning = !0;
   let i = () => {
-    if (kx()) return void requestAnimationFrame(i);
+    if (uploadPaused()) return void requestAnimationFrame(i);
     let e = performance.now();
-    do Io.shift()();
-    while (Io.length && performance.now() - e < F2);
-    if (Io.length) return void requestAnimationFrame(i);
-    rc = !1;
-    for (let t of Ox.splice(0)) t();
+    do uploadQueue.shift()();
+    while (uploadQueue.length && performance.now() - e < UPLOAD_BUDGET_MS);
+    if (uploadQueue.length) return void requestAnimationFrame(i);
+    uploadPumpRunning = !1;
+    for (let t of uploadWaiters.splice(0)) t();
   };
   requestAnimationFrame(i);
 }
-function vf(i) {
-  Io.push(i), D2();
+function queueUpload(i) {
+  uploadQueue.push(i), pumpUploadQueue();
 }
-var Bx = () => (Io.length || rc ? new Promise((i) => Ox.push(i)) : Promise.resolve()),
-  Hx = () => !Io.length && !rc,
-  ym = null,
-  zx = () => {
-    if (ym) return ym;
+var whenUploadsDrained = () =>
+    uploadQueue.length || uploadPumpRunning ? new Promise((i) => uploadWaiters.push(i)) : Promise.resolve(),
+  uploadsIdle = () => !uploadQueue.length && !uploadPumpRunning,
+  uploadRigCache = null,
+  getUploadRig = () => {
+    if (uploadRigCache) return uploadRigCache;
     let i = new THREE.ShaderMaterial({
         vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
         fragmentShader: "uniform sampler2D t; void main() { gl_FragColor = texture2D(t, vec2(0.5)); }",
@@ -522,7 +530,7 @@ var Bx = () => (Io.length || rc ? new Promise((i) => Ox.push(i)) : Promise.resol
     let t = new THREE.Scene();
     return (
       t.add(e),
-      (ym = {
+      (uploadRigCache = {
         scene: t,
         cam: new THREE.Camera(),
         rt: new THREE.WebGLRenderTarget(1, 1, {
@@ -532,33 +540,33 @@ var Bx = () => (Io.length || rc ? new Promise((i) => Ox.push(i)) : Promise.resol
       })
     );
   },
-  Vx = () => zx().mat;
-function ac(i) {
-  let e = mf;
+  uploadMaterial = () => getUploadRig().mat;
+function drawTextureOnce(i) {
+  let e = uploadRenderer;
   if (!e) return;
-  let t = zx();
+  let t = getUploadRig();
   t.mat.uniforms.t.value = i;
   let n = e.getRenderTarget();
   e.setRenderTarget(t.rt), e.render(t.scene, t.cam), e.setRenderTarget(n), (t.mat.uniforms.t.value = null);
 }
-var Ix = (i) => {
-  mf && (mf.initTexture(i), ac(i));
+var uploadTexture = (i) => {
+  uploadRenderer && (uploadRenderer.initTexture(i), drawTextureOnce(i));
 };
-function bm(i, e = !1) {
+function prepareTexture(i, e = !1) {
   return (
     (i.colorSpace = THREE.NoColorSpace),
     (i.anisotropy = 8),
     (i.minFilter = THREE.LinearMipmapLinearFilter),
     (i.generateMipmaps = !0),
     (i.needsUpdate = !0),
-    e ? Ix(i) : vf(() => Ix(i)),
+    e ? uploadTexture(i) : queueUpload(() => uploadTexture(i)),
     i
   );
 }
-var N2 = null,
-  O2 = () =>
-    N2 ??
-    (N2 = (async () => {
+var bitmapFlipCache = null,
+  bitmapFlipWorks = () =>
+    bitmapFlipCache ??
+    (bitmapFlipCache = (async () => {
       try {
         let i = document.createElement("canvas");
         (i.width = 1), (i.height = 2);
@@ -577,8 +585,8 @@ var N2 = null,
         return !1;
       }
     })());
-async function k2(i) {
-  if (Ae || typeof createImageBitmap > "u" || !(await O2())) return i;
+async function flipBitmap(i) {
+  if (COARSE || typeof createImageBitmap > "u" || !(await bitmapFlipWorks())) return i;
   try {
     return await createImageBitmap(i, {
       imageOrientation: "flipY",
@@ -589,17 +597,17 @@ async function k2(i) {
     return i;
   }
 }
-function U2(i) {
+function standIn(i) {
   let e = document.createElement("canvas");
   (e.width = 900), (e.height = 600);
   let t = e.getContext("2d");
   return (t.fillStyle = "#1c1c1c"), t.fillRect(0, 0, 900, 600), e;
 }
-var wm = new Map(),
-  Gx = new Map(),
-  Wx = (i) => Gx.get(i) ?? Promise.resolve();
-function Ei(i, e) {
-  let t = Lx.get(i);
+var decodeForce = new Map(),
+  decodeGates = new Map(),
+  pictureTurn = (i) => decodeGates.get(i) ?? Promise.resolve();
+function loadPicture(i, e) {
+  let t = pictureLoads.get(i);
   if (t) return t;
   let n = () => {},
     s = new Promise((r) => (n = r));
@@ -616,7 +624,7 @@ function Ei(i, e) {
         (a = new Image()),
           (a.decoding = "async"),
           (a.fetchPriority = "high"),
-          (a.src = Ae ? i.replace(/^photos\/(?=[^/]+\.webp$)/, "photos/m/") : i),
+          (a.src = COARSE ? i.replace(/^photos\/(?=[^/]+\.webp$)/, "photos/m/") : i),
           a
             .decode()
             .catch((x) =>
@@ -625,17 +633,21 @@ function Ei(i, e) {
                   ? 0
                   : Promise.reject(x)
                 : new Promise((y, z) => {
-                    a.addEventListener("load", () => y(0), { once: !0 }),
-                      a.addEventListener("error", () => z(x), { once: !0 });
+                    a.addEventListener("load", () => y(0), {
+                      once: !0,
+                    }),
+                      a.addEventListener("error", () => z(x), {
+                        once: !0,
+                      });
                   }),
             )
             .then(
               async () => {
-                performance.now() - at > 2500 && rn?.note("pic slow", performance.now() - at, i);
-                let o = await k2(a),
+                performance.now() - at > 2500 && report?.note("pic slow", performance.now() - at, i);
+                let o = await flipBitmap(a),
                   l = (c = !1) => {
-                    if (pf.has(i)) return;
-                    wm.delete(i);
+                    if (pictures.has(i)) return;
+                    decodeForce.delete(i);
                     let h = new THREE.Texture(o);
                     typeof ImageBitmap < "u" &&
                       o instanceof ImageBitmap &&
@@ -643,68 +655,72 @@ function Ei(i, e) {
                         (h.onUpdate = null), (h.image = a), o.close();
                       });
                     let u = {
-                      tex: bm(h, c),
+                      tex: prepareTexture(h, c),
                       img: a,
                       aspect: a.naturalWidth / a.naturalHeight,
                     };
-                    pf.set(i, u), r(u);
+                    pictures.set(i, u), r(u);
                   };
-                wm.set(i, () => l(!0)), n(), await Dx(), await e?.(), l();
+                decodeForce.set(i, () => l(!0)), n(), await uploadHold(), await e?.(), l();
               },
               (x) => {
                 n();
-                rn?.note(
+                report?.note(
                   tries < 3 ? "pic retry" : "pic lost",
                   tries + 1,
                   i + " " + (x?.name || "") + " " + (x?.message || ""),
                 );
                 if (++tries < 4) return void setTimeout(go, [1500, 4e3, 9e3][tries - 1]);
-                let o = U2(i),
+                let o = standIn(i),
                   l = {
-                    tex: bm(new THREE.CanvasTexture(o)),
+                    tex: prepareTexture(new THREE.CanvasTexture(o)),
                     img: o,
                     aspect: 1.5,
                   };
-                pf.set(i, l), r(l);
+                pictures.set(i, l), r(l);
               },
             );
       };
       go();
     })),
-    Lx.set(i, t),
-    Gx.set(i, s),
+    pictureLoads.set(i, t),
+    decodeGates.set(i, s),
     t
   );
 }
-function Sm(i) {
-  for (let e of i) wm.get(e)?.();
+function forcePictures(i) {
+  for (let e of i) decodeForce.get(e)?.();
 }
-var or = 1.528,
-  gf = 1360,
-  Lo = Math.round(gf / or),
-  sc = Ae ? Math.min(1, Math.max(screen.width, screen.height) / gf) : 1;
-function Mm(i, e, t, n = !1) {
+var CARD_ASPECT = 1.528,
+  CARD_PRINT_WIDTH = 1360,
+  CARD_PRINT_HEIGHT = Math.round(CARD_PRINT_WIDTH / CARD_ASPECT),
+  CARD_PRINT_SCALE = COARSE ? Math.min(1, Math.max(screen.width, screen.height) / CARD_PRINT_WIDTH) : 1;
+function printCardCanvas(i, e, t, n = !1) {
   let s = document.createElement("canvas");
-  (s.width = Math.round(gf * sc)), (s.height = Math.round(Lo * sc));
+  (s.width = Math.round(CARD_PRINT_WIDTH * CARD_PRINT_SCALE)),
+    (s.height = Math.round(CARD_PRINT_HEIGHT * CARD_PRINT_SCALE));
   let r = s.getContext("2d");
-  r.scale(sc, sc);
-  let a = (l) => (r.shadowBlur = l * sc),
-    o = r.createLinearGradient(0, Lo * (n ? 0.62 : 0.72), 0, Lo);
+  r.scale(CARD_PRINT_SCALE, CARD_PRINT_SCALE);
+  let a = (l) => (r.shadowBlur = l * CARD_PRINT_SCALE),
+    o = r.createLinearGradient(0, CARD_PRINT_HEIGHT * (n ? 0.62 : 0.72), 0, CARD_PRINT_HEIGHT);
   return (
     o.addColorStop(0, "rgba(0,0,0,0)"),
     o.addColorStop(1, `rgba(0,0,0,${n ? 0.24 : 0.16})`),
     (r.fillStyle = o),
-    r.fillRect(0, 0, gf, Lo),
+    r.fillRect(0, 0, CARD_PRINT_WIDTH, CARD_PRINT_HEIGHT),
     (r.fillStyle = "#f4f3ef"),
     (r.textBaseline = "alphabetic"),
     (r.shadowColor = "rgba(0,0,0,0.35)"),
     n
-      ? ((r.font = `italic 700 72px ${_m}`), (r.letterSpacing = "-0.5px"), a(18), r.fillText(i.title, 64, Lo - 66))
-      : ((r.font = `500 42px ${_m}`),
+      ? ((r.font = `italic 700 72px ${FONT_STACK}`),
+        (r.letterSpacing = "-0.5px"),
+        a(18),
+        r.fillText(i.title, 64, CARD_PRINT_HEIGHT - 66))
+      : ((r.font = `500 42px ${FONT_STACK}`),
         (r.letterSpacing = "-0.4px"),
         (r.globalAlpha = 0.72),
         a(10),
-        r.fillText(i.title, 62, Lo - 58)),
+        r.fillText(i.title, 62, CARD_PRINT_HEIGHT - 58)),
     (r.globalAlpha = 0.8),
     a(8),
     (r.font = "500 20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
@@ -717,21 +733,21 @@ function Mm(i, e, t, n = !1) {
     s
   );
 }
-function Em(i) {
+function canvasTexture(i) {
   let e = new THREE.CanvasTexture(i);
-  return (e.premultiplyAlpha = !0), Ae && (e.onUpdate = () => void (i.width = i.height = 0)), bm(e);
+  return (e.premultiplyAlpha = !0), COARSE && (e.onUpdate = () => void (i.width = i.height = 0)), prepareTexture(e);
 }
-var qr = {
+var liveTimeUniform = {
     value: 0,
   },
-  Ra = oe ? 0 : 1;
-function Do(i) {
+  LIVE_AMOUNT = REDUCED ? 0 : 1;
+function seedFromPath(i) {
   let e = 7;
   for (let t = 0; t < i.length; t++) e = (e * 31 + i.charCodeAt(t)) % 100003;
   return (e % 1e3) / 1e3;
 }
-var lr = (i) => null,
-  qx = `
+var maskPathFor = (i) => null,
+  liveTimeGlsl = `
 uniform float uLiveT;
 // A website seen through its window (f: the window's share of the page's
 // height): it rests at the top, glides down to the frames, rests, glides to
@@ -743,8 +759,8 @@ vec2 pageUV(vec2 st, float f, float seed) {
   return vec2(st.x, 1.0 - s * (1.0 - f) - (1.0 - st.y) * f);
 }
 `,
-  No = `
-${qx}
+  liveFlowGlsl = `
+${liveTimeGlsl}
 float lvH(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float lvN(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -767,8 +783,8 @@ vec2 liveFlow(vec2 st, float asp, float seed) {
   return lvCurl(q + drift);
 }
 `,
-  Oo = `
-${qx}
+  liveAtGlsl = `
+${liveTimeGlsl}
 // where st is read, the flow there given (src: liveFlow); amt: 0 still .. 1
 // alive
 vec2 liveAt(vec2 st, float asp, float seed, float amt, vec2 flow) {
@@ -785,7 +801,7 @@ float liveSheen(vec2 st, float seed, float amt) {
   return amt * exp(-x * x / 0.02) * 0.1;
 }
 `;
-function Xr(...i) {
+function sceneMaterials(...i) {
   let e = new Set();
   for (let t of i)
     t.traverse((n) => {
@@ -794,7 +810,7 @@ function Xr(...i) {
     });
   return [...e];
 }
-async function Xx(i, e, t, n) {
+async function compileShaderVariants(i, e, t, n) {
   let s = new THREE.PlaneGeometry(2, 2),
     r = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     a = (c) => {
@@ -827,7 +843,7 @@ async function Xx(i, e, t, n) {
     s.dispose();
   }
 }
-var At = {
+var SITE_CONFIG = {
     background: "#050505",
     window: "dark",
     cards: {
@@ -876,8 +892,8 @@ var At = {
     },
     label: "Gallery",
   },
-  $r = (() => {
-    let i = At.background.replace("#", ""),
+  BACKGROUND = (() => {
+    let i = SITE_CONFIG.background.replace("#", ""),
       e = [0, 2, 4].map((t) => parseInt(i.slice(t, t + 2), 16) / 255);
     return {
       rgb: e,
@@ -885,9 +901,9 @@ var At = {
       light: e[0] * 0.3 + e[1] * 0.59 + e[2] * 0.11 > 0.5,
     };
   })();
-var cn = 512,
-  B2 = 240,
-  Ca = [
+var FLEX_NODES = 512,
+  FLEX_SUBSTEPS_PER_SEC = 240,
+  FLEX_CHANNELS = [
     {
       c: 2.6,
       k: 52,
@@ -965,34 +981,34 @@ var cn = 512,
       ],
     },
   ],
-  xf = class {
+  BandFlex = class {
     constructor(e) {
       this.loop = e;
-      this.data = new Float32Array(cn * 4);
-      this.u = Ca.map(() => new Float32Array(cn));
-      this.v = Ca.map(() => new Float32Array(cn));
-      this.lap = new Float32Array(cn);
-      this.sn = Ca.map((e) =>
+      this.data = new Float32Array(FLEX_NODES * 4);
+      this.u = FLEX_CHANNELS.map(() => new Float32Array(FLEX_NODES));
+      this.v = FLEX_CHANNELS.map(() => new Float32Array(FLEX_NODES));
+      this.lap = new Float32Array(FLEX_NODES);
+      this.sn = FLEX_CHANNELS.map((e) =>
         e.waves.map((t) =>
           Float32Array.from(
             {
-              length: cn,
+              length: FLEX_NODES,
             },
-            (n, s) => Math.sin((2 * Math.PI * t.n * s) / cn),
+            (n, s) => Math.sin((2 * Math.PI * t.n * s) / FLEX_NODES),
           ),
         ),
       );
-      this.cs = Ca.map((e) =>
+      this.cs = FLEX_CHANNELS.map((e) =>
         e.waves.map((t) =>
           Float32Array.from(
             {
-              length: cn,
+              length: FLEX_NODES,
             },
-            (n, s) => Math.cos((2 * Math.PI * t.n * s) / cn),
+            (n, s) => Math.cos((2 * Math.PI * t.n * s) / FLEX_NODES),
           ),
         ),
       );
-      this.push = new Float32Array(cn);
+      this.push = new Float32Array(FLEX_NODES);
       this.t = 0;
       this.acc = 0;
       this.lastSv = 0;
@@ -1006,8 +1022,8 @@ var cn = 512,
         kick: 0,
         roll: 0,
       };
-      (this.dx = e / cn),
-        (this.tex = new THREE.DataTexture(this.data, cn, 1, THREE.RGBAFormat, THREE.FloatType)),
+      (this.dx = e / FLEX_NODES),
+        (this.tex = new THREE.DataTexture(this.data, FLEX_NODES, 1, THREE.RGBAFormat, THREE.FloatType)),
         (this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter),
         (this.tex.needsUpdate = !0);
     }
@@ -1019,7 +1035,7 @@ var cn = 512,
       (s.m = e), (s.press = Math.min(1.5, t)), (s.turn = s.press * n);
     }
     force(e, t, n) {
-      let s = Ca[e],
+      let s = FLEX_CHANNELS[e],
         r = this.push;
       r.fill(0);
       for (let a = 0; a < s.waves.length; a++) {
@@ -1032,7 +1048,7 @@ var cn = 512,
           d = u * (s.rest * Math.sin(l) + t * Math.sin(c) + n * Math.sin(h)),
           m = this.sn[e][a],
           g = this.cs[e][a];
-        for (let p = 0; p < cn; p++) r[p] += m[p] * f + g[p] * d;
+        for (let p = 0; p < FLEX_NODES; p++) r[p] += m[p] * f + g[p] * d;
       }
       return r;
     }
@@ -1041,7 +1057,7 @@ var cn = 512,
         a = Math.round(t / this.dx);
       for (let o = a - r; o <= a + r; o++) {
         let l = o * this.dx - t;
-        e[((o % cn) + cn) % cn] += n * Math.exp(-(l * l) / (0.6 * 0.6));
+        e[((o % FLEX_NODES) + FLEX_NODES) % FLEX_NODES] += n * Math.exp(-(l * l) / (0.6 * 0.6));
       }
     }
     step(e, t) {
@@ -1055,34 +1071,35 @@ var cn = 512,
       r.press = r.turn = 0;
       let l = ((r.m % this.loop) + this.loop) % this.loop;
       this.t += e;
-      let c = Math.max(1, Math.ceil(e * B2 - 1e-6)),
+      let c = Math.max(1, Math.ceil(e * FLEX_SUBSTEPS_PER_SEC - 1e-6)),
         h = e / c,
         u = 1 / (this.dx * this.dx),
         f = this.lap;
-      for (let d = 0; d < Ca.length; d++) {
-        let m = Ca[d],
+      for (let d = 0; d < FLEX_CHANNELS.length; d++) {
+        let m = FLEX_CHANNELS[d],
           g = this.u[d],
           p = this.v[d],
           v = this.force(d, t + this.air.drive, s + this.air.kick),
           _ = d === 1 ? -a * 0.5 : d === 2 ? o * 0.45 : 0;
         if ((_ !== 0 && this.press(v, l, m.k * m.reach * _), d === 2 && this.air.roll !== 0)) {
           let b = m.k * m.reach * 0.5 * this.air.roll;
-          for (let w = 0; w < cn; w++) v[w] += b;
+          for (let w = 0; w < FLEX_NODES; w++) v[w] += b;
         }
         let T = m.c * m.c * u;
         for (let b = 0; b < c; b++) {
-          f[0] = g[cn - 1] - 2 * g[0] + g[1];
-          for (let w = 1; w < cn - 1; w++) f[w] = g[w - 1] - 2 * g[w] + g[w + 1];
-          f[cn - 1] = g[cn - 2] - 2 * g[cn - 1] + g[0];
-          for (let w = 0; w < cn; w++) (p[w] += (T * f[w] - m.k * g[w] - m.g * p[w] + v[w]) * h), (g[w] += p[w] * h);
+          f[0] = g[FLEX_NODES - 1] - 2 * g[0] + g[1];
+          for (let w = 1; w < FLEX_NODES - 1; w++) f[w] = g[w - 1] - 2 * g[w] + g[w + 1];
+          f[FLEX_NODES - 1] = g[FLEX_NODES - 2] - 2 * g[FLEX_NODES - 1] + g[0];
+          for (let w = 0; w < FLEX_NODES; w++)
+            (p[w] += (T * f[w] - m.k * g[w] - m.g * p[w] + v[w]) * h), (g[w] += p[w] * h);
         }
         let y = this.data;
-        for (let b = 0; b < cn; b++) y[b * 4 + d] = g[b];
+        for (let b = 0; b < FLEX_NODES; b++) y[b * 4 + d] = g[b];
       }
       this.tex.needsUpdate = !0;
     }
   },
-  $x = `
+  flexGlsl = `
 uniform highp sampler2D uFlex;
 uniform vec2 uFlexN; // nodes, the loop's length
 void flexAt(float m, out vec4 v, out vec4 slope) {
@@ -1100,38 +1117,38 @@ void flexAt(float m, out vec4 v, out vec4 slope) {
   slope = (hi - lo) * (uFlexN.x / uFlexN.y); // (one node apart)
 }
 `,
-  Yx = cn;
-var Bn = 1.2,
-  Rn = (i, e) => void (i.value !== e && (i.value = e)),
-  vi = Bn * or,
-  iy = Bn / ((At.cards.size / 100) * 800),
-  sy = At.cards.gapX * iy,
-  zs = vi + sy,
-  Rm = Bn + sy,
-  gi = tt.length,
-  Kx = gi * zs,
-  H2 = 0.07,
-  z2 = 0.16,
-  V2 = 0.11,
-  G2 = 1.2,
-  Zx = [0.5, 0.46],
-  W2 = 0.3,
-  Jx = {
+  FLEX_NODES_OUT = FLEX_NODES;
+var CARD_HEIGHT = 1.2,
+  setUniformIfChanged = (i, e) => void (i.value !== e && (i.value = e)),
+  CARD_WIDTH = CARD_HEIGHT * CARD_ASPECT,
+  WORLD_PER_DESIGN_PX = CARD_HEIGHT / ((SITE_CONFIG.cards.size / 100) * 800),
+  CARD_GAP_X = SITE_CONFIG.cards.gapX * WORLD_PER_DESIGN_PX,
+  CARD_PITCH = CARD_WIDTH + CARD_GAP_X,
+  CARD_PITCH_UPRIGHT = CARD_HEIGHT + CARD_GAP_X,
+  CARD_COUNT = PROJECTS.length,
+  BAND_LOOP_LENGTH = CARD_COUNT * CARD_PITCH,
+  SPREAD_PUSH = 0.07,
+  PEEK_PULL = 0.16,
+  HOVER_TILT_GAIN = 0.11,
+  PICK_POLL_SECONDS = 1.2,
+  UPRIGHT_ARC_SWING = [0.5, 0.46],
+  UPRIGHT_TRAIL_MAX = 0.3,
+  UPRIGHT_LAG_MAX = {
     OUT: 0.17,
     IN: 0.11,
   },
-  ko = {
+  CARD_SHADOW = {
     REACH: 0.4,
     BACK: 0.16,
     DROP: 0.07,
     MAX: 0.15,
   },
-  ry = 0.08 * (At.hover.lift / 33),
-  jx = {
+  HOVER_LIFT = 0.08 * (SITE_CONFIG.hover.lift / 33),
+  CARD_RECT_SAMPLES = {
     along: [-0.5, -0.25, 0, 0.25, 0.5],
     across: [-0.5, 0.5],
   },
-  Yr = {
+  RIBBON_BASE = {
     SP: -1.13,
     LAM: 5.148,
     K0: 0.401,
@@ -1141,36 +1158,36 @@ var Bn = 1.2,
     CY: -0.014,
     CENTRE: 0.4715,
   },
-  oc = At.ribbon,
-  mt = {
-    SP: Yr.SP + (oc.curveCenter - 17) * 0.06,
-    LAM: Yr.LAM,
-    K0: Yr.K0 * (oc.depth / 50),
-    KL: Yr.KL,
-    SWING: (oc.swing - 30) * 0.008,
-    TILT: Yr.TILT * (oc.tilt / 20),
-    LEAN: Yr.LEAN * (oc.lean / 32) * 3.5,
+  RIBBON_CONFIG = SITE_CONFIG.ribbon,
+  RIBBON = {
+    SP: RIBBON_BASE.SP + (RIBBON_CONFIG.curveCenter - 17) * 0.06,
+    LAM: RIBBON_BASE.LAM,
+    K0: RIBBON_BASE.K0 * (RIBBON_CONFIG.depth / 50),
+    KL: RIBBON_BASE.KL,
+    SWING: (RIBBON_CONFIG.swing - 30) * 0.008,
+    TILT: RIBBON_BASE.TILT * (RIBBON_CONFIG.tilt / 20),
+    LEAN: RIBBON_BASE.LEAN * (RIBBON_CONFIG.lean / 32) * 3.5,
     REST: 0.15,
-    TWIST: 0.33 * (At.motion.speedTwist / 75) * 1.35 * 1.5,
+    TWIST: 0.33 * (SITE_CONFIG.motion.speedTwist / 75) * 1.35 * 1.5,
     TWIST_EDGE: 0.9,
     DEEPEN: 0.55,
-    LIFT: 0.26 * (At.motion.speedLift / 50),
+    LIFT: 0.26 * (SITE_CONFIG.motion.speedLift / 50),
     ARC: 3.4,
-    SIZE: At.cards.size / 100,
-    CY: Yr.CY,
-    CENTRE: Yr.CENTRE,
+    SIZE: SITE_CONFIG.cards.size / 100,
+    CY: RIBBON_BASE.CY,
+    CENTRE: RIBBON_BASE.CENTRE,
     FOV: 75,
   },
-  Qx = Rm / zs,
-  q2 = 0.8,
-  cc = {
+  UPRIGHT_PITCH_RATIO = CARD_PITCH_UPRIGHT / CARD_PITCH,
+  UPRIGHT_BULGE_SCALE = 0.8,
+  BULGE_SPRING = {
     REST: 0.35,
     SPEED: 0.85,
     W: 1.9,
     K: 34,
     ZETA: 0.42,
   },
-  si = {
+  GLIDE_LIMITS = {
     idle: 0.12,
     vmax: 2.2,
     min: 0.9,
@@ -1182,29 +1199,29 @@ var Bn = 1.2,
     backK: 0.8,
     tail: 4,
   },
-  yf = {
+  FLICK_BOOST = {
     within: 150,
     quick: 0.3,
     tau: 0.06,
   },
-  Kr = {
+  GLIDE_LANDING = {
     k: 0.24,
     max: 0.6,
     w: 6,
     z: 0.5,
     end: 0.01,
   },
-  wf = cc.W * cc.W,
-  Tm = {
+  BULGE_WIDTH_SQ = BULGE_SPRING.W * BULGE_SPRING.W,
+  BAND_SHAPES = {
     sweep: 0,
     arc: 1,
     flat: 2,
   },
-  ey = 40,
-  _f = 4096,
-  Zr = 64,
-  bf = 26,
-  X2 = `
+  CURVE_BAKE_STEPS = 40,
+  CURVE_POINTS = 4096,
+  CURVE_TEX_SIDE = 64,
+  CURVE_HALF_SPAN = 26,
+  bandGlsl = `
 uniform vec4  uSh0;   // SP, k, K0, KL
 uniform vec4  uSh1;   // shape (0 sweep, 1 arc, 2 flat), arc radius, swing, tilt
 uniform vec4  uSh2;   // lean, twist (at full speed), lift (at full speed), wring at rest
@@ -1218,14 +1235,14 @@ uniform vec3  uCurveR;  // its first s, 1 / its span, its count
 float theta(float s) {
   float d = s - uSh0.x;
   float t = 0.0;
-  if (uSh1.x < 0.5) t = uSh0.z * ((d < 0.0 ? uSh0.w : 1.0) / uSh0.y * sin(uSh0.y * d) + uBulge * d * exp(-d * d / ${wf.toFixed(4)}));
+  if (uSh1.x < 0.5) t = uSh0.z * ((d < 0.0 ? uSh0.w : 1.0) / uSh0.y * sin(uSh0.y * d) + uBulge * d * exp(-d * d / ${BULGE_WIDTH_SQ.toFixed(4)}));
   else if (uSh1.x < 1.5) t = d / uSh1.y;
   return t + (uSh1.x < 0.5 ? uSh1.z : 0.0); // the swing: sweep only
 }
 float kappa(float s) {
   float d = s - uSh0.x;
   if (uSh1.x < 0.5) {
-    float q = d * d / ${wf.toFixed(4)};
+    float q = d * d / ${BULGE_WIDTH_SQ.toFixed(4)};
     return uSh0.z * ((d < 0.0 ? uSh0.w : 1.0) * cos(uSh0.y * d) + uBulge * (1.0 - 2.0 * q) * exp(-q));
   }
   if (uSh1.x < 1.5) return 1.0 / uSh1.y;
@@ -1237,10 +1254,10 @@ vec2 plan(float s) {
   float u = clamp((s - uCurveR.x) * uCurveR.y, 0.0, 1.0) * (uCurveR.z - 1.0);
   float i = min(floor(u), uCurveR.z - 2.0);
   // (round 118: never outside the table, whatever the uniforms)
-  int a = clamp(int(i), 0, ${Zr * Zr - 2});
+  int a = clamp(int(i), 0, ${CURVE_TEX_SIDE * CURVE_TEX_SIDE - 2});
   int b = a + 1;
-  vec4 p0 = texelFetch(uCurve, ivec2(a % ${Zr}, a / ${Zr}), 0);
-  vec4 p1 = texelFetch(uCurve, ivec2(b % ${Zr}, b / ${Zr}), 0);
+  vec4 p0 = texelFetch(uCurve, ivec2(a % ${CURVE_TEX_SIDE}, a / ${CURVE_TEX_SIDE}), 0);
+  vec4 p1 = texelFetch(uCurve, ivec2(b % ${CURVE_TEX_SIDE}, b / ${CURVE_TEX_SIDE}), 0);
   vec4 p = mix(p0, p1, u - i);
   return p.xy + uBulge * p.zw;
 }
@@ -1258,7 +1275,7 @@ vec3 centre(float s, out float th) {
 // computer's)
 float bank(float s) {
   float q = s / uAlong;
-  return uSh2.x * kappa(s) + uSh2.y * uSv * tanh(q / 1.6) * (1.0 + ${mt.TWIST_EDGE.toFixed(3)} * smoothstep(1.5, 5.0, abs(q))) + uSh2.w * tanh(q / 2.4);
+  return uSh2.x * kappa(s) + uSh2.y * uSv * tanh(q / 1.6) * (1.0 + ${RIBBON.TWIST_EDGE.toFixed(3)} * smoothstep(1.5, 5.0, abs(q))) + uSh2.w * tanh(q / 2.4);
 }
 // columns: tangent, up, out (towards the camera); the up and out turned
 // about the tangent by the bank
@@ -1269,18 +1286,18 @@ mat3 frame(float s, float th) {
   return mat3(vec3(cos(th), 0.0, -sin(th)), vec3(n.x * sn, c, n.z * sn), vec3(n.x * c, -sn, n.z * c));
 }
 `,
-  ay = `
+  photoCoverGlsl = `
 vec2 cardST(vec2 uv) {
   vec2 q = uv - 0.5;
-  float k = uPhotoAspect / ${or.toFixed(4)};
+  float k = uPhotoAspect / ${CARD_ASPECT.toFixed(4)};
   q = k > 1.0 ? vec2(q.x / k, q.y) : vec2(q.x, q.y * k);
   q = q / uZoom + (uVert > 0.5 ? vec2(0.0, -uPar) : vec2(uPar, 0.0));
   return q + 0.5;
 }
 `,
-  Am = `
-${X2}
-${$x}
+  cardVert = `
+${bandGlsl}
+${flexGlsl}
 uniform float uS;      // the card's centre along the ribbon (wrapped per card)
 uniform float uMat;    // where the card starts in the band's own material (src/flex.ts)
 uniform float uLift;   // hover: the card comes forward a little
@@ -1315,8 +1332,8 @@ uniform float uZoom;
 uniform float uPar;
 uniform float uPageF;
 uniform float uSeed;
-${No}
-${ay}
+${liveFlowGlsl}
+${photoCoverGlsl}
 varying vec2 vFlow;
 #endif
 void main() {
@@ -1332,11 +1349,11 @@ void main() {
   bool vt = uVert > 0.5;
   // (its shadow: reaching out past the window all round, for its soft edge)
   bool shadow = uMirror > 1.5;
-  vec2 grow = shadow ? (vec2(${(vi / 2).toFixed(4)}, ${(Bn / 2).toFixed(4)}) + ${ko.REACH.toFixed(3)}) / vec2(${(vi / 2).toFixed(4)}, ${(Bn / 2).toFixed(4)}) : vec2(1.0);
+  vec2 grow = shadow ? (vec2(${(CARD_WIDTH / 2).toFixed(4)}, ${(CARD_HEIGHT / 2).toFixed(4)}) + ${CARD_SHADOW.REACH.toFixed(3)}) / vec2(${(CARD_WIDTH / 2).toFixed(4)}, ${(CARD_HEIGHT / 2).toFixed(4)}) : vec2(1.0);
   vec2 pg = position.xy * grow;
   float al = vt ? -pg.y : pg.x;
   float ac = vt ? pg.x : pg.y;
-  float wid = vt ? ${vi.toFixed(4)} : ${Bn.toFixed(4)};
+  float wid = vt ? ${CARD_WIDTH.toFixed(4)} : ${CARD_HEIGHT.toFixed(4)};
   float s = uS + al;
   float th;
   vec3 c = centre(s, th);
@@ -1345,8 +1362,8 @@ void main() {
   vec3 ey = vt ? -F[0] : F[1];
   // the card tilts under the pointer like a print pressed at one corner
   // (and the studio light slides over it as it turns)
-  vec2 tq = uTilt * ${V2.toFixed(3)};
-  vec3 p = c + F[1] * ac + F[2] * (uLift * ${ry.toFixed(4)} + dot(uv - 0.5, tq));
+  vec2 tq = uTilt * ${HOVER_TILT_GAIN.toFixed(3)};
+  vec3 p = c + F[1] * ac + F[2] * (uLift * ${HOVER_LIFT.toFixed(4)} + dot(uv - 0.5, tq));
   // (round 58, upright) a card wrung about the band's line is drawn larger
   // on its near side: on the narrow screen it slid off the line, towards
   // the side the wring brought nearer (the top of the band one way, the
@@ -1357,7 +1374,7 @@ void main() {
     p.y -= 0.25 * wid * wid * cos(th) * sin(ph) * cos(ph) / max(cameraPosition.z - c.z, 0.5);
   }
   // (normalised below, with the body's turns)
-  vN = F[2] - ex * (tq.x / ${vi.toFixed(4)}) - ey * (tq.y / ${Bn.toFixed(4)});
+  vN = F[2] - ex * (tq.x / ${CARD_WIDTH.toFixed(4)}) - ey * (tq.y / ${CARD_HEIGHT.toFixed(4)});
   // THE BODY (round 32, src/flex.ts): the sheet as the band's physics has
   // it here: lifted in its own plane (its edges wave), bowed out of it, and
   // rolled about the band's line. Its normal turns with it (the roll, and
@@ -1373,7 +1390,7 @@ void main() {
   // third) bent in or out by the edge field, the top where it is, the
   // bottom a stretch further on; the bend grows towards the edge
   vec4 fb, fbd;
-  flexAt(mat + ${(zs * 0.37).toFixed(4)}, fb, fbd);
+  flexAt(mat + ${(CARD_PITCH * 0.37).toFixed(4)}, fb, fbd);
   float eb = fb.w * fa * uFlexK.x;
   float ebd = fbd.w * fa * uFlexK.x;
   float eq = ac / wid;
@@ -1390,13 +1407,13 @@ void main() {
   // the entrance: each window rises into its place from a little below and
   // behind, the bottom edge first, like a print lifted off the table
   float rin = 1.0 - uIn;
-  p += ey * (-rin * ${(Bn * 0.32).toFixed(4)} * (1.0 - 0.25 * uv.y)) - F[2] * rin * ${(Bn * 0.5).toFixed(4)};
+  p += ey * (-rin * ${(CARD_HEIGHT * 0.32).toFixed(4)} * (1.0 - 0.25 * uv.y)) - F[2] * rin * ${(CARD_HEIGHT * 0.5).toFixed(4)};
   vBelow = 0.0;
   vLag = 0.0;
-  if (shadow) p -= F[2] * ${ko.BACK.toFixed(3)};
+  if (shadow) p -= F[2] * ${CARD_SHADOW.BACK.toFixed(3)};
   else if (uMirror > 0.5) {
     // mirrored in the floor just under this window
-    float fy = c.y - ${(Bn / 2).toFixed(4)} - uFloorGap;
+    float fy = c.y - ${(CARD_HEIGHT / 2).toFixed(4)} - uFloorGap;
     vBelow = p.y - fy;
     p.y = 2.0 * fy - p.y;
     vN.y = -vN.y;
@@ -1405,7 +1422,7 @@ void main() {
   if (vt) {
     p = vec3(p.y, -p.x, p.z);
     // (the shadow falls a little below the window, the light being above)
-    if (shadow) p.y -= ${ko.DROP.toFixed(3)};
+    if (shadow) p.y -= ${CARD_SHADOW.DROP.toFixed(3)};
     vN = vec3(vN.y, -vN.x, vN.z);
   }
   vW = p;
@@ -1447,7 +1464,7 @@ void main() {
     // swept through the air does: its side towards where it goes leads,
     // its far side trails, and the swing out (uArc) curves it on its way;
     // it lies flat again as it lands, and going home the other way about)
-    float tmax = uVert > 0.5 && uArc.x != 0.0 ? ${W2.toFixed(2)} : 0.0;
+    float tmax = uVert > 0.5 && uArc.x != 0.0 ? ${UPRIGHT_TRAIL_MAX.toFixed(2)} : 0.0;
     float trail = tmax * (0.5 - 0.5 * sign(uArc.x) * rq.x);
     // (the sides trail the middle a little on the way)
     float lag = rq.x * rq.x * 0.1;
@@ -1460,7 +1477,7 @@ void main() {
     // in, as it falls back into its card)
     if (uVert > 0.5 && uArc.x == 0.0) {
       float cn = rq.x * rq.x * rq.y * rq.y;
-      lmax = uClose < 0.5 ? ${Jx.OUT.toFixed(2)} : ${Jx.IN.toFixed(2)};
+      lmax = uClose < 0.5 ? ${UPRIGHT_LAG_MAX.OUT.toFixed(2)} : ${UPRIGHT_LAG_MAX.IN.toFixed(2)};
       lag = lmax * (uClose < 0.5 ? cn : 1.0 - cn);
     }
     float fv = clamp((uFly - lag - trail) / (1.0 - lmax - tmax), 0.0, 1.0);
@@ -1508,7 +1525,7 @@ void main() {
   }
 }
 `,
-  ty = `
+  cardFrag = `
 uniform sampler2D uTex;    // the print: the name, premultiplied
 uniform sampler2D uTexA;   // ...as the active card prints it (large, bold)
 uniform float uAct;        // 0..1 how much this card is the active one
@@ -1519,12 +1536,12 @@ uniform float uHasMask;
 uniform float uPageF;      // the window's share of the website's page (it scrolls)
 uniform float uSeed;       // the picture's own (src/core/live.ts)
 uniform float uLive;       // how alive (0 with reduced motion)
-${Oo}
+${liveAtGlsl}
 uniform float uZoom;       // the picture a little larger than its frame...
 uniform float uPar;        // ...so it can drift inside it (uv)
 uniform float uVert;
 uniform float uHasTex;
-${ay}
+${photoCoverGlsl}
 #ifdef LIVE_FLOW
 varying vec2 vFlow;
 #else
@@ -1591,7 +1608,7 @@ void main() {
 #else
   float a = (1.0 - smoothstep(-aa, aa, d)) * uAlpha * uIn;
 #endif
-  if (uMirror > 0.5) a *= uFloor * 0.17 * pow(1.0 - smoothstep(0.0, ${(Bn * 0.45).toFixed(3)}, vBelow), 1.5) * (1.0 - uFly);
+  if (uMirror > 0.5) a *= uFloor * 0.17 * pow(1.0 - smoothstep(0.0, ${(CARD_HEIGHT * 0.45).toFixed(3)}, vBelow), 1.5) * (1.0 - uFly);
   if (a < 0.004) discard;
   // (round 97) all paper (an open page's canvas, its neighbours beside it):
   // nothing of the picture, its print or its light shows through, and none
@@ -1626,7 +1643,7 @@ void main() {
     // under thick frosted glass; round its edge the glass shows milky (the
     // picture seen soft through it, lightened), and where the frosted rim
     // meets the clear middle a fine bevel catches the light
-    float de = min((0.5 - abs(vUv.x - 0.5)) * ${or.toFixed(4)}, 0.5 - abs(vUv.y - 0.5));
+    float de = min((0.5 - abs(vUv.x - 0.5)) * ${CARD_ASPECT.toFixed(4)}, 0.5 - abs(vUv.y - 0.5));
     float rimBand = (1.0 - smoothstep(0.006, 0.05, de)) * (1.0 - uFly);
     if (rimBand > 0.001) {
       // (an explicit level: this branch differs from pixel to pixel)
@@ -1641,9 +1658,9 @@ void main() {
     // the arrow bottom right: a dark glassy disc with a white arrow
     // pointing on, scaling in (0.25 -> 1)
     if (uIcon > 0.001) {
-      vec2 pq = vec2(vUv.x * ${or.toFixed(4)}, vUv.y);
+      vec2 pq = vec2(vUv.x * ${CARD_ASPECT.toFixed(4)}, vUv.y);
       float m = 0.055 + uIconSize;
-      vec2 dd = pq - vec2(${or.toFixed(4)} - m, m);
+      vec2 dd = pq - vec2(${CARD_ASPECT.toFixed(4)} - m, m);
       float r = uIconSize * mix(0.25, 1.0, uIcon);
       float ea = fwidth(pq.y) * 1.1;
       float disc = smoothstep(ea, -ea, length(dd) - r);
@@ -1714,12 +1731,12 @@ void main() {
 #endif
 }
 `,
-  ny = Ae
+  cardFragDefines = COARSE
     ? {
         EDGE_IN: "",
       }
     : {},
-  $2 = `
+  cardShadowFrag = `
 uniform float uShadow;   // the shadows' strength
 uniform float uIn;
 uniform float uAlpha;
@@ -1728,17 +1745,17 @@ uniform float uShow;
 uniform vec3  uBg;
 varying vec2 vUv;
 void main() {
-  vec2 h = vec2(${(vi / 2).toFixed(4)}, ${(Bn / 2).toFixed(4)});
-  vec2 lp = abs((vUv - 0.5) * 2.0 * (h + ${ko.REACH.toFixed(3)})) - (h - 0.06);
+  vec2 h = vec2(${(CARD_WIDTH / 2).toFixed(4)}, ${(CARD_HEIGHT / 2).toFixed(4)});
+  vec2 lp = abs((vUv - 0.5) * 2.0 * (h + ${CARD_SHADOW.REACH.toFixed(3)})) - (h - 0.06);
   float sd = length(max(lp, 0.0)) + min(max(lp.x, lp.y), 0.0) - 0.06;
   // (falling away from the window's edge like a blur's: soft from the start)
-  float fall = 1.0 - smoothstep(-0.1, ${(ko.REACH * 0.95).toFixed(3)}, sd);
+  float fall = 1.0 - smoothstep(-0.1, ${(CARD_SHADOW.REACH * 0.95).toFixed(3)}, sd);
   float sa = fall * fall * uShadow * uIn * uAlpha * (1.0 - uFly) * uShow;
   if (sa < 0.004) discard;
   gl_FragColor = vec4(uBg * 0.55, sa);
 }
 `,
-  Y2 = `
+  cardPickFrag = `
 uniform float uId;
 uniform vec2 uRad;
 varying vec2 vUv;
@@ -1748,19 +1765,19 @@ void main() {
   gl_FragColor = vec4((uId + 1.0) / 255.0, vUv, 1.0);
 }
 `,
-  Uo = (i) => 1 + (0.047 - 1) * i,
-  lc = {
+  paperLevel = (i) => 1 + (0.047 - 1) * i,
+  INTRO_RELAY = {
     hide: 0.06,
     T: 0.55,
     from: 0.9,
   },
-  Sf = class {
+  RibbonScene = class {
     constructor(e, t) {
       this.renderer = e;
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(mt.FOV, 1, 0.1, 80);
+      this.camera = new THREE.PerspectiveCamera(RIBBON.FOV, 1, 0.1, 80);
       this.cards = [];
-      this.flex = new xf(Kx);
+      this.flex = new BandFlex(BAND_LOOP_LENGTH);
       this.shared = {
         uShow: {
           value: 1,
@@ -1769,34 +1786,34 @@ void main() {
           value: this.flex.tex,
         },
         uFlexN: {
-          value: new THREE.Vector2(Yx, Kx),
+          value: new THREE.Vector2(FLEX_NODES_OUT, BAND_LOOP_LENGTH),
         },
         uGloss: {
-          value: At.cards.gloss / 50,
+          value: SITE_CONFIG.cards.gloss / 50,
         },
         uShade: {
-          value: At.cards.shade / 100,
+          value: SITE_CONFIG.cards.shade / 100,
         },
         uDepth: {
           value: new THREE.Vector2(1, 2),
         },
         uBg: {
-          value: new THREE.Vector3(...$r.rgb),
+          value: new THREE.Vector3(...BACKGROUND.rgb),
         },
         uDimTo: {
-          value: new THREE.Vector3().setScalar($r.light ? 0.86 : 0.23),
+          value: new THREE.Vector3().setScalar(BACKGROUND.light ? 0.86 : 0.23),
         },
         uPaper: {
-          value: new THREE.Vector3().setScalar(Uo($r.light ? 1 : 0)),
+          value: new THREE.Vector3().setScalar(paperLevel(BACKGROUND.light ? 1 : 0)),
         },
         uFloor: {
-          value: At.floor / 50,
+          value: SITE_CONFIG.floor / 50,
         },
         uFloorGap: {
-          value: At.cards.gapY * iy,
+          value: SITE_CONFIG.cards.gapY * WORLD_PER_DESIGN_PX,
         },
         uIconSize: {
-          value: (0.07 * At.linkIcon.size) / 100,
+          value: (0.07 * SITE_CONFIG.linkIcon.size) / 100,
         },
         uClose: {
           value: 0,
@@ -1820,16 +1837,16 @@ void main() {
           value: new THREE.Vector3(0, 0, 1),
         },
         uDeep: {
-          value: new THREE.Vector2(0, oe ? 0 : mt.DEEPEN),
+          value: new THREE.Vector2(0, REDUCED ? 0 : RIBBON.DEEPEN),
         },
         uBulge: {
-          value: cc.REST,
+          value: BULGE_SPRING.REST,
         },
         uCurve: {
           value: null,
         },
         uCurveR: {
-          value: new THREE.Vector3(-bf, 1 / (2 * bf), _f),
+          value: new THREE.Vector3(-CURVE_HALF_SPAN, 1 / (2 * CURVE_HALF_SPAN), CURVE_POINTS),
         },
         uVert: {
           value: 0,
@@ -1850,12 +1867,12 @@ void main() {
           value: 1,
         },
       };
-      this.shape = Tm[At.ribbon.shape];
-      this.bg = $r.hex;
+      this.shape = BAND_SHAPES[SITE_CONFIG.ribbon.shape];
+      this.bg = BACKGROUND.hex;
       this.vert = !1;
-      this.pitch = zs;
-      this.len = vi;
-      this.wid = Bn;
+      this.pitch = CARD_PITCH;
+      this.len = CARD_WIDTH;
+      this.wid = CARD_HEIGHT;
       this.sc = {
         target: 0,
         current: 0,
@@ -1868,7 +1885,7 @@ void main() {
         s: 0,
         y: 0,
         ty: 0,
-        w: vi * (At.cursorWave.size / 50) * 0.6,
+        w: CARD_WIDTH * (SITE_CONFIG.cursorWave.size / 50) * 0.6,
       };
       this.last = 0;
       this.drag = null;
@@ -1908,36 +1925,42 @@ void main() {
         radPx: 22,
       };
       this.intro = {
-        t: oe || !At.motion.intro ? 1 : 0,
-        from: -5 * zs,
+        t: REDUCED || !SITE_CONFIG.motion.intro ? 1 : 0,
+        from: -5 * CARD_PITCH,
       };
       this.ready = !1;
       this.loaded = 0;
       this.stills = [];
       this.films = [];
       this.hold = !0;
-      this.appear = oe || !At.motion.intro ? 1 : 0;
+      this.appear = REDUCED || !SITE_CONFIG.motion.intro ? 1 : 0;
       this.W = 1;
       this.H = 1;
       this.D = 4;
       this.cx = 0;
-      this.cy = mt.CY;
+      this.cy = RIBBON.CY;
       this.depth0 = 4;
       this.pickScene = new THREE.Scene();
       this.pickRT = new THREE.WebGLRenderTarget(1, 1);
       this.pickBuf = new Uint8Array(4);
       this.v = new THREE.Vector3();
       this.v2 = new THREE.Vector2();
-      this.geoH = new THREE.PlaneGeometry(vi, Bn, 72, 24);
-      this.geoV = new THREE.PlaneGeometry(vi, Bn, 30, 56);
-      this.rad = new THREE.Vector2(0.035 / or, 0.035);
+      this.geoH = new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT, 72, 24);
+      this.geoV = new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT, 30, 56);
+      this.rad = new THREE.Vector2(0.035 / CARD_ASPECT, 0.035);
       this.light = 0;
-      this.curve = new Float32Array(_f * 4);
-      this.curveTex = new THREE.DataTexture(this.curve, Zr, Zr, THREE.RGBAFormat, THREE.FloatType);
+      this.curve = new Float32Array(CURVE_POINTS * 4);
+      this.curveTex = new THREE.DataTexture(
+        this.curve,
+        CURVE_TEX_SIDE,
+        CURVE_TEX_SIDE,
+        THREE.RGBAFormat,
+        THREE.FloatType,
+      );
       this.curveFrom = new Float64Array(7).fill(NaN);
       this.mid = [0, 0, 0, 0];
       this.bulge = {
-        b: cc.REST,
+        b: BULGE_SPRING.REST,
         v: 0,
       };
       this.at = {
@@ -1961,7 +1984,7 @@ void main() {
         depth0: 4,
         D: 4,
         cx: 0,
-        cy: mt.CY,
+        cy: RIBBON.CY,
         zmin: 0,
         zmax: 0,
       };
@@ -2003,8 +2026,8 @@ void main() {
         t: 0,
       };
       let n = this.geoH,
-        s = gi;
-      tt.forEach((r, a) => {
+        s = CARD_COUNT;
+      PROJECTS.forEach((r, a) => {
         let o = {
             ...this.shared,
             uS: {
@@ -2056,12 +2079,12 @@ void main() {
               value: 1,
             },
             uSeed: {
-              value: Do(r.takes[0].src),
+              value: seedFromPath(r.takes[0].src),
             },
             uLive: {
-              value: Ra,
+              value: LIVE_AMOUNT,
             },
-            uLiveT: qr,
+            uLiveT: liveTimeUniform,
             uZoom: {
               value: 1.08,
             },
@@ -2102,16 +2125,16 @@ void main() {
               value: this.appear,
             },
             uMat: {
-              value: a * zs,
+              value: a * CARD_PITCH,
             },
           },
           l = (_ = {}) =>
             new THREE.ShaderMaterial({
-              vertexShader: Am,
-              fragmentShader: ty,
+              vertexShader: cardVert,
+              fragmentShader: cardFrag,
               uniforms: o,
               defines: {
-                ...ny,
+                ...cardFragDefines,
                 LIVE_FLOW: "",
                 ..._,
               },
@@ -2126,7 +2149,7 @@ void main() {
         (u.frustumCulled = !1), this.scene.add(u);
         let f = (_, T) =>
             new THREE.ShaderMaterial({
-              vertexShader: Am,
+              vertexShader: cardVert,
               fragmentShader: _,
               uniforms: {
                 ...o,
@@ -2134,19 +2157,19 @@ void main() {
                   value: T,
                 },
               },
-              defines: ny,
+              defines: cardFragDefines,
               transparent: !0,
               depthWrite: !1,
               side: THREE.DoubleSide,
             }),
-          d = [f(ty, 1), f($2, 2)],
+          d = [f(cardFrag, 1), f(cardShadowFrag, 2)],
           m = new THREE.Mesh(n, d[0]);
         (m.frustumCulled = !1), (m.renderOrder = -100), this.scene.add(m);
         let g = new THREE.Mesh(
           n,
           new THREE.ShaderMaterial({
-            vertexShader: Am,
-            fragmentShader: Y2,
+            vertexShader: cardVert,
+            fragmentShader: cardPickFrag,
             uniforms: o,
             side: THREE.DoubleSide,
           }),
@@ -2168,15 +2191,15 @@ void main() {
             icon: 0,
           });
         let p = r.takes[0],
-          v = lr(p.src);
+          v = maskPathFor(p.src);
         v &&
-          Ei(v).then((_) => {
+          loadPicture(v).then((_) => {
             (o.uMask.value = _.tex), (o.uHasMask.value = 1);
           }),
-          Ei(p.src).then((_) => {
-            vf(() => (o.uTex.value = Em(Mm(r, a, gi)))),
-              vf(() => {
-                (o.uTexA.value = Em(Mm(r, a, gi, !0))),
+          loadPicture(p.src).then((_) => {
+            queueUpload(() => (o.uTex.value = canvasTexture(printCardCanvas(r, a, CARD_COUNT)))),
+              queueUpload(() => {
+                (o.uTexA.value = canvasTexture(printCardCanvas(r, a, CARD_COUNT, !0))),
                   (o.uPhoto.value = this.films[a] ?? _.tex),
                   (this.stills[a] = _.tex),
                   (o.uPhotoAspect.value = p.page ? p.w / p.h : _.aspect),
@@ -2193,22 +2216,22 @@ void main() {
       this.flex.held(e, t, n);
     }
     get loop() {
-      return gi * this.pitch;
+      return CARD_COUNT * this.pitch;
     }
     get along() {
-      return this.vert ? Qx : 1;
+      return this.vert ? UPRIGHT_PITCH_RATIO : 1;
     }
     get k0() {
-      return this.vert ? (mt.K0 * q2) / Qx : mt.K0;
+      return this.vert ? (RIBBON.K0 * UPRIGHT_BULGE_SCALE) / UPRIGHT_PITCH_RATIO : RIBBON.K0;
     }
     get lam() {
-      return mt.LAM * this.along;
+      return RIBBON.LAM * this.along;
     }
     get rest() {
-      return oe ? 0 : mt.REST;
+      return REDUCED ? 0 : RIBBON.REST;
     }
     get twist() {
-      return mt.TWIST * (this.vert ? 1.25 : 1);
+      return RIBBON.TWIST * (this.vert ? 1.25 : 1);
     }
     picture(e, t) {
       this.films[e] = t;
@@ -2218,14 +2241,19 @@ void main() {
     }
     get materials() {
       return [
-        ...new Set([...Xr(this.scene, this.pickScene), ...this.cards.flatMap((e) => [e.full, e.paper, ...e.mirrors])]),
+        ...new Set([
+          ...sceneMaterials(this.scene, this.pickScene),
+          ...this.cards.flatMap((e) => [e.full, e.paper, ...e.mirrors]),
+        ]),
       ];
     }
     applyShade() {
-      (this.shared.uShadow.value = this.vert ? ko.MAX * this.light : 0),
+      (this.shared.uShadow.value = this.vert ? CARD_SHADOW.MAX * this.light : 0),
         (this.shared.uShade.value =
-          this.shape === 0 || this.vert ? (At.cards.shade / 100) * (1 - 0.7 * this.light) * (this.vert ? 0.5 : 1) : 0),
-        (this.shared.uGloss.value = (At.cards.gloss / 50) * (1 - 0.55 * this.light));
+          this.shape === 0 || this.vert
+            ? (SITE_CONFIG.cards.shade / 100) * (1 - 0.7 * this.light) * (this.vert ? 0.5 : 1)
+            : 0),
+        (this.shared.uGloss.value = (SITE_CONFIG.cards.gloss / 50) * (1 - 0.55 * this.light));
       let e = this.shared.uEdge.value;
       e.z = this.vert ? 0.03 + (0.33 - 0.03) * this.light : 1;
     }
@@ -2235,7 +2263,7 @@ void main() {
         (this.bg = new THREE.Color(e[0], e[1], e[2]).getHex()),
         this.shared.uBg.value.set(e[0], e[1], e[2]),
         this.shared.uDimTo.value.setScalar(0.23 + (0.86 - 0.23) * t),
-        this.shared.uPaper.value.setScalar(Uo(t));
+        this.shared.uPaper.value.setScalar(paperLevel(t));
     }
     bakeCurve() {
       let e = this.curveFrom,
@@ -2244,14 +2272,18 @@ void main() {
         e[0] === t &&
         e[1] === this.lam &&
         e[2] === this.k0 &&
-        e[3] === mt.KL &&
+        e[3] === RIBBON.KL &&
         e[4] === this.shape &&
-        e[5] === mt.ARC &&
-        e[6] === mt.SWING
+        e[5] === RIBBON.ARC &&
+        e[6] === RIBBON.SWING
       )
         return;
-      e.set([t, this.lam, this.k0, mt.KL, this.shape, mt.ARC, mt.SWING]);
-      for (let s = 0; s < _f; s++) this.curve.set(this.planAt(-bf + (2 * bf * s) / (_f - 1), this.plan), s * 4);
+      e.set([t, this.lam, this.k0, RIBBON.KL, this.shape, RIBBON.ARC, RIBBON.SWING]);
+      for (let s = 0; s < CURVE_POINTS; s++)
+        this.curve.set(
+          this.planAt(-CURVE_HALF_SPAN + (2 * CURVE_HALF_SPAN * s) / (CURVE_POINTS - 1), this.plan),
+          s * 4,
+        );
       let n = this.curveTex;
       (n.minFilter = n.magFilter = THREE.NearestFilter),
         (n.generateMipmaps = !1),
@@ -2261,12 +2293,12 @@ void main() {
     }
     planAt(e, t = [0, 0, 0, 0]) {
       let n = this.sp(),
-        s = (e - n) / ey,
+        s = (e - n) / CURVE_BAKE_STEPS,
         r = 0,
         a = 0,
         o = 0,
         l = 0;
-      for (let c = 0; c < ey; c++) {
+      for (let c = 0; c < CURVE_BAKE_STEPS; c++) {
         let h = n + (c + 0.5) * s,
           u = this.theta(h),
           f = this.thetaB(h) * s;
@@ -2276,15 +2308,15 @@ void main() {
     }
     thetaB(e) {
       let t = e - this.sp();
-      return this.shape === 0 ? this.k0 * t * Math.exp(-(t * t) / wf) : 0;
+      return this.shape === 0 ? this.k0 * t * Math.exp(-(t * t) / BULGE_WIDTH_SQ) : 0;
     }
     kappaB(e) {
       let t = e - this.sp(),
-        n = (t * t) / wf;
+        n = (t * t) / BULGE_WIDTH_SQ;
       return this.shape === 0 ? this.k0 * (1 - 2 * n) * Math.exp(-n) : 0;
     }
     stepBulge(e, t) {
-      let n = cc,
+      let n = BULGE_SPRING,
         s = this.bulge;
       this.vert && (s.b = s.v = 0);
       let r = this.vert ? 0 : n.REST + n.SPEED * t,
@@ -2294,22 +2326,22 @@ void main() {
       (this.shared.uBulge.value = s.b), (this.shared.uDeep.value.x = this.mid[1] + s.b * this.mid[3]);
     }
     sp() {
-      return this.shape === 1 ? 0 : mt.SP * this.along;
+      return this.shape === 1 ? 0 : RIBBON.SP * this.along;
     }
     theta(e) {
       let t = e - this.sp();
       if (this.shape === 0) {
         let n = (2 * Math.PI) / this.lam;
-        return ((this.k0 * (t < 0 ? mt.KL : 1)) / n) * Math.sin(n * t) + mt.SWING;
+        return ((this.k0 * (t < 0 ? RIBBON.KL : 1)) / n) * Math.sin(n * t) + RIBBON.SWING;
       }
-      return this.shape === 1 ? t / mt.ARC : 0;
+      return this.shape === 1 ? t / RIBBON.ARC : 0;
     }
     kappa(e) {
       let t = e - this.sp();
       return this.shape === 0
-        ? this.k0 * (t < 0 ? mt.KL : 1) * Math.cos(((2 * Math.PI) / this.lam) * t)
+        ? this.k0 * (t < 0 ? RIBBON.KL : 1) * Math.cos(((2 * Math.PI) / this.lam) * t)
         : this.shape === 1
-          ? 1 / mt.ARC
+          ? 1 / RIBBON.ARC
           : 0;
     }
     bandAt(e, t, n) {
@@ -2317,26 +2349,26 @@ void main() {
         r = this.planAt(e, this.plan),
         a = r[0] + s * r[2],
         o = this.theta(e) + s * this.thetaB(e),
-        l = oe ? 0 : this.sc.sv,
+        l = REDUCED ? 0 : this.sc.sv,
         c = this.shared.uDeep.value,
         h = c.x + (r[1] + s * r[3] - c.x) * (1 + c.y * Math.abs(l)),
         u = e / this.along,
-        f = 1 + mt.TWIST_EDGE * Ar(1.5, 5, Math.abs(u)),
+        f = 1 + RIBBON.TWIST_EDGE * smoothBetween(1.5, 5, Math.abs(u)),
         d =
-          mt.LEAN * (this.kappa(e) + s * this.kappaB(e)) +
+          RIBBON.LEAN * (this.kappa(e) + s * this.kappaB(e)) +
           this.twist * l * Math.tanh(u / 1.6) * f +
           this.rest * Math.tanh(u / 2.4),
         m = Math.sin(o),
         g = Math.cos(o),
         p = Math.cos(d),
         v = Math.sin(d),
-        _ = t * ry,
-        T = this.vert ? 0 : mt.TILT,
-        y = this.vert ? 0 : mt.LIFT,
+        _ = t * HOVER_LIFT,
+        T = this.vert ? 0 : RIBBON.TILT,
+        y = this.vert ? 0 : RIBBON.LIFT,
         b = this.vert && n ? (0.25 * this.wid * this.wid * g * v * p) / Math.max(this.camera.position.z - h, 0.5) : 0,
         w =
           T * e +
-          y * Math.abs(l) * Math.pow(It(-e / 4, 0, 1), 1.5) +
+          y * Math.abs(l) * Math.pow(clamp(-e / 4, 0, 1), 1.5) +
           this.cw.y * Math.exp(-(((e - this.cw.s) / this.cw.w) ** 2)) -
           b,
         M = this.at;
@@ -2366,9 +2398,9 @@ void main() {
         s = 1 / 0,
         r = -1 / 0,
         a = -1 / 0;
-      for (let o of jx.along) {
+      for (let o of CARD_RECT_SAMPLES.along) {
         this.bandAt(t.s + o * this.len, t.lift, !0);
-        for (let l of jx.across) {
+        for (let l of CARD_RECT_SAMPLES.across) {
           let c = this.toScreen(this.across(l * this.wid, this.pt));
           (n = Math.min(n, c.x)), (r = Math.max(r, c.x)), (s = Math.min(s, c.y)), (a = Math.max(a, c.y));
         }
@@ -2403,9 +2435,12 @@ void main() {
     }
     setVert(e) {
       if (e === this.vert) return;
-      this.ready && !oe && ((this.relay = 0), (this.shared.uShow.value = 0));
-      let t = (e ? Rm : zs) / this.pitch;
-      (this.vert = e), (this.pitch = e ? Rm : zs), (this.len = e ? Bn : vi), (this.wid = e ? vi : Bn);
+      this.ready && !REDUCED && ((this.relay = 0), (this.shared.uShow.value = 0));
+      let t = (e ? CARD_PITCH_UPRIGHT : CARD_PITCH) / this.pitch;
+      (this.vert = e),
+        (this.pitch = e ? CARD_PITCH_UPRIGHT : CARD_PITCH),
+        (this.len = e ? CARD_HEIGHT : CARD_WIDTH),
+        (this.wid = e ? CARD_WIDTH : CARD_HEIGHT);
       let n = this.sc;
       (n.target *= t),
         (n.current *= t),
@@ -2413,14 +2448,14 @@ void main() {
         (this.intro.from *= t),
         (this.flingV *= t),
         (this.glide = null),
-        (this.cw.w = this.len * (At.cursorWave.size / 50) * 0.6),
+        (this.cw.w = this.len * (SITE_CONFIG.cursorWave.size / 50) * 0.6),
         (this.shared.uVert.value = e ? 1 : 0),
-        (this.shared.uMatK.value = zs / this.pitch),
-        this.relay === 0 && (n.current -= lc.from * this.pitch),
+        (this.shared.uMatK.value = CARD_PITCH / this.pitch),
+        this.relay === 0 && (n.current -= INTRO_RELAY.from * this.pitch),
         this.shared.uEdge.value.set(this.shared.uEdge.value.x, e ? 0.2 : 0, e ? 0.03 : 1),
         this.shared.uFlexK.value.set(1, e ? 0.33 : 1),
         (this.shared.uAlong.value = this.along),
-        (this.shared.uDeep.value.y = oe || e ? 0 : mt.DEEPEN),
+        (this.shared.uDeep.value.y = REDUCED || e ? 0 : RIBBON.DEEPEN),
         this.applyShade();
       for (let s of this.cards) {
         for (let r of [s.mesh, s.mirror, s.pick]) r.geometry = e ? this.geoV : this.geoH;
@@ -2433,25 +2468,29 @@ void main() {
         s = `${this.vert} ${this.shape}`;
       this.setVert(e < 640 && t > e);
       let r = Math.tan((this.camera.fov * Math.PI) / 360);
-      (this.shape = this.vert ? Tm.sweep : At.ribbon.shape === "sweep" && e < 640 ? 1 : Tm[At.ribbon.shape]),
+      (this.shape = this.vert
+        ? BAND_SHAPES.sweep
+        : SITE_CONFIG.ribbon.shape === "sweep" && e < 640
+          ? 1
+          : BAND_SHAPES[SITE_CONFIG.ribbon.shape]),
         this.applyShade();
       let a = this.sc.sv,
         o = this.cw.y;
       (this.sc.sv = 0), (this.cw.y = 0);
       let l = this.point(0, 0, 0, !1),
-        c = Bn / (mt.SIZE * 2 * r),
+        c = CARD_HEIGHT / (RIBBON.SIZE * 2 * r),
         h = this.fit;
       if (this.vert) {
         let d = -1 / 0;
         for (let m = -2.6; m <= 2.6; m += 0.1) d = Math.max(d, this.point(m, 0, 0)[2]);
-        (h.D = vi / (0.9 * 2 * r * n) + d), (h.depth0 = h.D - l[2]);
+        (h.D = CARD_WIDTH / (0.9 * 2 * r * n) + d), (h.depth0 = h.D - l[2]);
       } else {
-        let d = vi / (1.68 * r * n);
+        let d = CARD_WIDTH / (1.68 * r * n);
         (h.depth0 = Math.max(c, n < 1.1 ? d : 0)), (h.D = h.depth0 + l[2]);
       }
-      let u = this.shape === 0 && !this.vert ? mt.CENTRE : 0.5;
+      let u = this.shape === 0 && !this.vert ? RIBBON.CENTRE : 0.5;
       (h.cx = l[0] - (u - 0.5) * 2 * h.depth0 * r * n),
-        (h.cy = this.vert ? l[1] + mt.CY : mt.CY),
+        (h.cy = this.vert ? l[1] + RIBBON.CY : RIBBON.CY),
         (h.zmin = 1 / 0),
         (h.zmax = -1 / 0);
       for (let d = -this.pitch * 2.5; d <= this.pitch * 2.5; d += 0.1) {
@@ -2462,8 +2501,8 @@ void main() {
         (this.fitted = !0),
         (this.sc.sv = a),
         (this.cw.y = o);
-      let f = At.cards.radius / (mt.SIZE * t);
-      this.rad.set(f / or, f);
+      let f = SITE_CONFIG.cards.radius / (RIBBON.SIZE * t);
+      this.rad.set(f / CARD_ASPECT, f);
       for (let d of this.cards) d.i !== this.fly.card && d.u.uRad.value.copy(this.rad);
       (this.camera.aspect = n), this.camera.updateProjectionMatrix(), this.pickRT.setSize(1, 1);
     }
@@ -2513,7 +2552,7 @@ void main() {
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
-          t,
+          t: t,
           t0: t,
           moved: 0,
           vx: 0,
@@ -2545,12 +2584,16 @@ void main() {
         r = e.timeStamp;
       t.moved += Math.abs(n) + Math.abs(s);
       let a = (2 * this.depth0 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.H,
-        o = (this.vert ? s : Math.abs(n) >= Math.abs(s) || !Ae ? n : s) * a * At.motion.dragSpeed;
+        o = (this.vert ? s : Math.abs(n) >= Math.abs(s) || !COARSE ? n : s) * a * SITE_CONFIG.motion.dragSpeed;
       (this.sc.target += o), (this.quiet = 0);
       let l = Math.max(1, r - t.t) / 1e3;
       if (t.carry && o) {
-        if (r - t.t0 < yf.within && o * t.carry > 0 && Math.abs(o / l) > yf.quick * Math.abs(t.carry)) {
-          let c = t.carry * yf.tau;
+        if (
+          r - t.t0 < FLICK_BOOST.within &&
+          o * t.carry > 0 &&
+          Math.abs(o / l) > FLICK_BOOST.quick * Math.abs(t.carry)
+        ) {
+          let c = t.carry * FLICK_BOOST.tau;
           this.sc.target += c;
           for (let h = 1; h < this.trail.length; h += 2) this.trail[h] += c;
         }
@@ -2589,7 +2632,7 @@ void main() {
       this.pointer.inside = !1;
     }
     landing(e, t, n, s) {
-      let r = oe ? 0 : Math.sign(n) * Math.min(Kr.k * Math.abs(n), Kr.max * this.pitch);
+      let r = REDUCED ? 0 : Math.sign(n) * Math.min(GLIDE_LANDING.k * Math.abs(n), GLIDE_LANDING.max * this.pitch);
       return {
         from: e,
         to: t,
@@ -2604,10 +2647,10 @@ void main() {
       if ((this.inst * e > 0 && (e = this.inst), !e)) return;
       let t = this.sc.current,
         n = this.pitch,
-        s = Math.round((t + It(e * 0.68, -8 * n, 8 * n)) / n) * n;
-      for (; (s - t) * e <= 0 || this.landing(t, s, e, !1).T < si.min; ) s += Math.sign(e) * n;
+        s = Math.round((t + clamp(e * 0.68, -8 * n, 8 * n)) / n) * n;
+      for (; (s - t) * e <= 0 || this.landing(t, s, e, !1).T < GLIDE_LIMITS.min; ) s += Math.sign(e) * n;
       let r = this.landing(t, s, e, !1);
-      r.T > si.ahead || (this.glide = r);
+      r.T > GLIDE_LIMITS.ahead || (this.glide = r);
     }
     settle() {
       let e = this.sc,
@@ -2615,18 +2658,21 @@ void main() {
         n = e.current,
         s = this.inst,
         r = Math.round(e.target / t) * t;
-      if (Math.abs(s) > si.on * t) {
+      if (Math.abs(s) > GLIDE_LIMITS.on * t) {
         let l = (s > 0 ? Math.ceil(n / t + 1e-6) : Math.floor(n / t - 1e-6)) * t;
-        for (; this.landing(n, l, s, !0).T < si.min; ) l += Math.sign(s) * t;
+        for (; this.landing(n, l, s, !0).T < GLIDE_LIMITS.min; ) l += Math.sign(s) * t;
         let c = this.landing(n, l, s, !0);
-        if (c.T <= si.ahead) return void (this.glide = c);
+        if (c.T <= GLIDE_LIMITS.ahead) return void (this.glide = c);
       }
       let a = r - n;
-      if (Math.abs(a) < t * 0.002 && Math.abs(s) < si.still) {
+      if (Math.abs(a) < t * 0.002 && Math.abs(s) < GLIDE_LIMITS.still) {
         e.target = e.current = r;
         return;
       }
-      let o = a * s > 0 ? It((3 * a) / s, si.min, si.max) : It(si.back + (si.backK * Math.abs(a)) / t, si.min, si.max);
+      let o =
+        a * s > 0
+          ? clamp((3 * a) / s, GLIDE_LIMITS.min, GLIDE_LIMITS.max)
+          : clamp(GLIDE_LIMITS.back + (GLIDE_LIMITS.backK * Math.abs(a)) / t, GLIDE_LIMITS.min, GLIDE_LIMITS.max);
       this.glide = {
         from: n,
         to: r,
@@ -2640,7 +2686,7 @@ void main() {
     pickDraw(e, t) {
       let n = this.renderer.getRenderTarget(),
         s = this.camera;
-      s.setViewOffset(this.W, this.H, It(Math.round(e), 0, this.W - 1), It(Math.round(t), 0, this.H - 1), 1, 1),
+      s.setViewOffset(this.W, this.H, clamp(Math.round(e), 0, this.W - 1), clamp(Math.round(t), 0, this.H - 1), 1, 1),
         this.renderer.setRenderTarget(this.pickRT),
         this.renderer.setClearColor(0, 0),
         this.renderer.clear(),
@@ -2692,24 +2738,26 @@ void main() {
         s = n.current;
       if (
         ((this.shared.uTime.value = t),
-        this.shared.uSh0.value.set(this.sp(), (2 * Math.PI) / this.lam, this.k0, mt.KL),
-        this.shared.uSh1.value.set(this.shape, mt.ARC, mt.SWING, this.vert ? 0 : mt.TILT),
-        this.shared.uSh2.value.set(mt.LEAN, this.twist, this.vert ? 0 : mt.LIFT, this.rest),
+        this.shared.uSh0.value.set(this.sp(), (2 * Math.PI) / this.lam, this.k0, RIBBON.KL),
+        this.shared.uSh1.value.set(this.shape, RIBBON.ARC, RIBBON.SWING, this.vert ? 0 : RIBBON.TILT),
+        this.shared.uSh2.value.set(RIBBON.LEAN, this.twist, this.vert ? 0 : RIBBON.LIFT, this.rest),
         this.bakeCurve(),
-        this.relay < lc.T)
+        this.relay < INTRO_RELAY.T)
       ) {
         this.relay += e;
-        let C = Math.min(1, Math.max(0, (this.relay - lc.hide) / (lc.T - lc.hide)));
+        let C = Math.min(1, Math.max(0, (this.relay - INTRO_RELAY.hide) / (INTRO_RELAY.T - INTRO_RELAY.hide)));
         this.shared.uShow.value = C * C * (3 - 2 * C);
       }
       this.ready &&
         !this.hold &&
         this.intro.t < 1 &&
-        ((this.intro.t = Math.min(1, this.intro.t + e / 2.6)), (n.target = this.intro.from * (1 - wl(this.intro.t)))),
+        ((this.intro.t = Math.min(1, this.intro.t + e / 2.6)),
+        (n.target = this.intro.from * (1 - easeOutExpo(this.intro.t)))),
         !this.drag &&
           Math.abs(this.flingV) > 0.01 &&
-          ((n.target += this.flingV * e), (this.flingV *= Math.exp((-e * 280) / Math.max(At.motion.glide, 5))));
-      let r = At.motion.autoplay;
+          ((n.target += this.flingV * e),
+          (this.flingV *= Math.exp((-e * 280) / Math.max(SITE_CONFIG.motion.glide, 5))));
+      let r = SITE_CONFIG.motion.autoplay;
       r > 0 &&
         this.input &&
         this.intro.t >= 1 &&
@@ -2720,15 +2768,15 @@ void main() {
         (n.target -= ((r * 2 * this.depth0 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.H) * e),
         this.input || (this.glide = null),
         (this.quiet += e);
-      let a = this.tail >= si.tail && this.quiet < si.idle;
+      let a = this.tail >= GLIDE_LIMITS.tail && this.quiet < GLIDE_LIMITS.idle;
       if (
         !this.drag &&
         !this.glide &&
         this.intro.t >= 1 &&
         this.input &&
         r <= 0 &&
-        (this.quiet > si.idle || a) &&
-        Math.abs(n.vel) < si.vmax
+        (this.quiet > GLIDE_LIMITS.idle || a) &&
+        Math.abs(n.vel) < GLIDE_LIMITS.vmax
       ) {
         let C = this.pitch;
         Math.abs(n.target - Math.round(n.target / C) * C) > C * 0.002 && (this.settle(), a && (this.tailTaken = !0));
@@ -2743,52 +2791,56 @@ void main() {
             : o.from + (o.to - o.from) * C * C * (3 - 2 * C) + o.v0 * o.T * C * (1 - C) * (1 - C);
         else {
           let G = o.t - o.T,
-            $ = Kr.w * Math.sqrt(1 - Kr.z * Kr.z),
-            ae = Math.exp(-Kr.z * Kr.w * G);
+            $ = GLIDE_LANDING.w * Math.sqrt(1 - GLIDE_LANDING.z * GLIDE_LANDING.z),
+            ae = Math.exp(-GLIDE_LANDING.z * GLIDE_LANDING.w * G);
           (n.target = n.current = o.to + (o.v1 / $) * ae * Math.sin($ * G)),
-            (!o.v1 || ae < Kr.end) && ((n.target = n.current = o.to), (this.glide = null));
+            (!o.v1 || ae < GLIDE_LANDING.end) && ((n.target = n.current = o.to), (this.glide = null));
         }
         o.soft || (this.last = performance.now());
       }
       let l = !!o?.soft && o.t < o.T,
         c = n.target - n.current,
         h = Math.abs(c);
-      if (((n.tau = this.drag ? (this.drag.touch ? yf.tau : 0.08) : n.tau + (0.32 - n.tau) * st(3, e)), h > 0)) {
+      if (
+        ((n.tau = this.drag ? (this.drag.touch ? FLICK_BOOST.tau : 0.08) : n.tau + (0.32 - n.tau) * damp(3, e)), h > 0)
+      ) {
         let C = Math.max(h * (1 - Math.exp(-e / n.tau)), 0.25 * e);
         n.current += Math.sign(c) * Math.min(h, C);
       }
       let u = (n.current - s) / Math.max(e, 1e-4);
-      (this.inst = u), (n.vel += (u - n.vel) * st(1 / 0.12, e));
-      let f = oe ? 0 : Math.tanh(n.vel / this.along / (this.vert ? 6 : 9)) * (this.intro.t < 1 ? 0.6 : 1);
+      (this.inst = u), (n.vel += (u - n.vel) * damp(1 / 0.12, e));
+      let f = REDUCED ? 0 : Math.tanh(n.vel / this.along / (this.vert ? 6 : 9)) * (this.intro.t < 1 ? 0.6 : 1);
       l && f * n.sv < 0 && (f = 0),
-        (n.sv += (f - n.sv) * st(Math.abs(f) > Math.abs(n.sv) ? 4 : 2.2, e)),
+        (n.sv += (f - n.sv) * damp(Math.abs(f) > Math.abs(n.sv) ? 4 : 2.2, e)),
         this.forceSpeed !== null && (n.sv = this.forceSpeed),
         (n.speed = Math.abs(n.sv)),
-        (this.shared.uSv.value = oe ? 0 : n.sv),
-        this.stepBulge(oe ? 0 : e, oe ? 0 : n.speed);
+        (this.shared.uSv.value = REDUCED ? 0 : n.sv),
+        this.stepBulge(REDUCED ? 0 : e, REDUCED ? 0 : n.speed);
       let d = this.pointerMove,
         m = e > 0 ? Math.hypot(this.pointer.x - d.x, this.pointer.y - d.y) / Math.max(this.H, 1) / e : 0;
-      (d.x = this.pointer.x), (d.y = this.pointer.y), (d.v += (m - d.v) * st(10, e));
+      (d.x = this.pointer.x), (d.y = this.pointer.y), (d.v += (m - d.v) * damp(10, e));
       let g = this.hoverUv,
-        p = this.vert ? -(g.y - 0.5) * Bn : (g.x - 0.5) * vi,
+        p = this.vert ? -(g.y - 0.5) * CARD_HEIGHT : (g.x - 0.5) * CARD_WIDTH,
         v = (this.vert ? g.x : g.y) * 2 - 1;
-      oe ||
+      REDUCED ||
         (this.hovered >= 0 &&
           this.fly.card < 0 &&
-          this.flex.touch(this.hovered * zs + p * this.shared.uMatK.value, d.v, v),
+          this.flex.touch(this.hovered * CARD_PITCH + p * this.shared.uMatK.value, d.v, v),
         this.flex.step(e, n.sv));
       let _ = this.cw,
-        T = At.cursorWave;
-      if (this.hovered >= 0 && !oe) {
+        T = SITE_CONFIG.cursorWave;
+      if (this.hovered >= 0 && !REDUCED) {
         let G = this.cards[this.hovered].s + p;
-        _.s += (G - _.s) * st((6 * T.speed) / 50, e);
+        _.s += (G - _.s) * damp((6 * T.speed) / 50, e);
         let $ = this.toScreen(this.point(_.s, 0, 0, !0, this.pt)),
-          ae = this.vert ? (this.pointer.x - $.x) / (0.42 * this.W) : ($.y - this.pointer.y) / ((mt.SIZE * this.H) / 2);
-        _.ty = It(ae, -1, 1) * 0.012 * T.strength * (this.vert ? 0.35 : 1);
+          ae = this.vert
+            ? (this.pointer.x - $.x) / (0.42 * this.W)
+            : ($.y - this.pointer.y) / ((RIBBON.SIZE * this.H) / 2);
+        _.ty = clamp(ae, -1, 1) * 0.012 * T.strength * (this.vert ? 0.35 : 1);
       } else _.ty = 0;
-      (_.y += (_.ty - _.y) * st((3 * T.speed) / 50, e)),
+      (_.y += (_.ty - _.y) * damp((3 * T.speed) / 50, e)),
         this.shared.uCW.value.set(_.s, _.y, _.w),
-        this.glideFit(st(9, e));
+        this.glideFit(damp(9, e));
       let y = this.D * (1 - 0.3 * this.fly.dolly),
         b = this.cy + 0.06 * this.fly.dolly;
       this.camera.position.set(this.cx, b, y), this.camera.lookAt(this.cx, b, 0), this.camera.updateMatrixWorld();
@@ -2797,70 +2849,76 @@ void main() {
         x = M.card >= 0 ? this.sOf(M.card, n.current) : 0,
         E = this.spread,
         R = this.hovered,
-        I = R >= 0 && M.card < 0 && !oe ? 1 : 0;
+        I = R >= 0 && M.card < 0 && !REDUCED ? 1 : 0;
       if (R >= 0) {
         let C = this.sOf(R, n.current);
-        E.s = E.k < 0.02 ? C : E.s + (C - E.s) * st(12, e);
+        E.s = E.k < 0.02 ? C : E.s + (C - E.s) * damp(12, e);
       }
-      E.k += (I - E.k) * st(I ? 7 : 4.5, e);
+      E.k += (I - E.k) * damp(I ? 7 : 4.5, e);
       for (let C of this.cards) {
         let G = this.sOf(C.i, n.current);
         if (E.k > 0.001) {
           let ge = G - E.s,
             Ie = Math.abs(ge) / this.pitch;
-          G += Math.sign(ge) * H2 * E.k * Math.min(1, Ie * 1.5);
+          G += Math.sign(ge) * SPREAD_PUSH * E.k * Math.min(1, Ie * 1.5);
         }
         let $ = 0;
         M.card >= 0 &&
-          (($ = It((G - x) / this.pitch, -1, 1)), (G += $ * M.push - $ * ($ < 0 ? M.peekL : M.peekR) * z2)),
+          (($ = clamp((G - x) / this.pitch, -1, 1)), (G += $ * M.push - $ * ($ < 0 ? M.peekL : M.peekR) * PEEK_PULL)),
           (C.s = G),
-          Rn(C.u.uS, G);
+          setUniformIfChanged(C.u.uS, G);
         let ae = C.i === M.card,
           le = this.row.on > 5e-4,
           He = le ? this.row.pos : M.card,
-          Ye = Math.abs(((((C.i - He) % gi) + gi + gi / 2) % gi) - gi / 2),
+          Ye = Math.abs(((((C.i - He) % CARD_COUNT) + CARD_COUNT + CARD_COUNT / 2) % CARD_COUNT) - CARD_COUNT / 2),
           ot = M.card >= 0 && M.e >= 1 && !ae && Ye > (le ? 2.2 : 1.5);
         (C.mesh.visible = (Math.abs(G) < (this.vert ? 4.6 : 7.5) || ae) && !ot),
-          (C.mirror.visible = C.mesh.visible && (this.vert ? this.shared.uShadow.value > 0.004 : At.floor > 0)),
+          (C.mirror.visible =
+            C.mesh.visible && (this.vert ? this.shared.uShadow.value > 0.004 : SITE_CONFIG.floor > 0)),
           (C.mesh.renderOrder = ae && M.e > 0 ? 10 : -Math.abs(G)),
           (C.full.depthTest = C.paper.depthTest = !(this.vert && ae && M.e > 0)),
           (C.pick.visible = C.mesh.visible),
           Math.abs(G) < w && ((w = Math.abs(G)), (this.active = C.i)),
-          Rn(C.u.uFly, ae ? M.e : 0),
-          Rn(C.u.uAlpha, 1),
-          Rn(C.u.uWhite, ae ? M.white : this.measureWhite),
-          Rn(C.u.uSqueeze, ae ? M.squeeze : 0),
-          Rn(C.u.uStretch, 0),
-          Rn(C.u.uWob, ae ? M.wob : 0);
+          setUniformIfChanged(C.u.uFly, ae ? M.e : 0),
+          setUniformIfChanged(C.u.uAlpha, 1),
+          setUniformIfChanged(C.u.uWhite, ae ? M.white : this.measureWhite),
+          setUniformIfChanged(C.u.uSqueeze, ae ? M.squeeze : 0),
+          setUniformIfChanged(C.u.uStretch, 0),
+          setUniformIfChanged(C.u.uWob, ae ? M.wob : 0);
         let J = $ < 0 ? M.peekL : M.peekR;
-        Rn(C.u.uDim, ae ? 0 : M.dim * (1 - 0.4 * J * Math.abs($))), ae && C.u.uRect.value.fromArray(M.rect);
+        setUniformIfChanged(C.u.uDim, ae ? 0 : M.dim * (1 - 0.4 * J * Math.abs($))),
+          ae && C.u.uRect.value.fromArray(M.rect);
         let Q = this.row;
         if ((C.u.uArc.value.set(0, 0), Q.on > 5e-4 && M.card >= 0)) {
-          let ge = ((((C.i - Q.pos) % gi) + gi + gi / 2) % gi) - gi / 2;
+          let ge = ((((C.i - Q.pos) % CARD_COUNT) + CARD_COUNT + CARD_COUNT / 2) % CARD_COUNT) - CARD_COUNT / 2;
           if (Math.abs(ge) < 2.2) {
             let Ie = Math.min(1, Math.abs(ge)),
               Ce = 1 - Ie,
               lt = this.vert ? (this.shared.uClose.value > 0.5 ? Q.on : 1 - (1 - Q.on) ** 2) : Q.on,
               fn = lt + (M.e - lt) * Ce;
-            Rn(C.u.uFly, fn),
-              this.vert && C.u.uArc.value.set(Math.sign(ge) * Zx[0] * Ie, -Math.sign(ge) * Zx[1] * Ie),
-              Rn(C.u.uWhite, M.white),
-              Rn(C.u.uStretch, Q.stretch),
-              Rn(C.u.uSqueeze, M.squeeze),
-              Rn(C.u.uWob, M.wob),
-              Rn(C.u.uDim, 0);
+            setUniformIfChanged(C.u.uFly, fn),
+              this.vert &&
+                C.u.uArc.value.set(
+                  Math.sign(ge) * UPRIGHT_ARC_SWING[0] * Ie,
+                  -Math.sign(ge) * UPRIGHT_ARC_SWING[1] * Ie,
+                ),
+              setUniformIfChanged(C.u.uWhite, M.white),
+              setUniformIfChanged(C.u.uStretch, Q.stretch),
+              setUniformIfChanged(C.u.uSqueeze, M.squeeze),
+              setUniformIfChanged(C.u.uWob, M.wob),
+              setUniformIfChanged(C.u.uDim, 0);
             let ht = this.rowDx(ge);
             C.u.uRect.value.set(M.rect[0] + ht, M.rect[1], M.rect[2] + ht, M.rect[3]);
             let Tt = Q.radPx / Math.max(Q.box[0], 1),
               Xt = Q.radPx / Math.max(Q.box[1], 1);
             C.u.uRad.value.set(this.rad.x + (Tt - this.rad.x) * fn, this.rad.y + (Xt - this.rad.y) * fn),
               (C.mesh.visible = !0),
-              (C.mirror.visible = At.floor > 0 && !this.vert),
+              (C.mirror.visible = SITE_CONFIG.floor > 0 && !this.vert),
               (C.mesh.renderOrder = 10 - Math.abs(ge));
           } else ae || C.u.uRad.value.copy(this.rad);
         } else ae || C.u.uRad.value.copy(this.rad);
       }
-      let L = Ae && !!this.drag?.touch && !this.syncPick,
+      let L = COARSE && !!this.drag?.touch && !this.syncPick,
         D = this.still;
       D.x !== this.pointer.x || D.y !== this.pointer.y || Math.abs(D.s - n.current) > 1e-4 || this.appear < 1
         ? Object.assign(D, {
@@ -2870,45 +2928,49 @@ void main() {
             t: 0,
           })
         : (D.t += e),
-        this.input && (L || (!Ae && !this.drag)) && this.pointer.inside && Math.abs(n.vel) < (L ? 6 : 3)
+        this.input && (L || (!COARSE && !this.drag)) && this.pointer.inside && Math.abs(n.vel) < (L ? 6 : 3)
           ? L
             ? this.frameNo++ % 3 === 0 && (this.hovered = this.pickOutline(this.pointer.x, this.pointer.y))
-            : D.t < G2 && this.frameNo++ % 2 === 0 && this.pickAsync(this.pointer.x, this.pointer.y)
+            : D.t < PICK_POLL_SECONDS && this.frameNo++ % 2 === 0 && this.pickAsync(this.pointer.x, this.pointer.y)
           : ((this.hovered = -1), (D.t = 0));
       let F = this.hovered,
         N = this.input && M.card < 0 ? 0.5 * (1 - n.speed) : 0,
-        B = F >= 0 && !oe ? -(this.hoverUv.x - 0.5) * 2 : 0,
-        H = F >= 0 && !oe ? -(this.hoverUv.y - 0.5) * 2 : 0;
+        B = F >= 0 && !REDUCED ? -(this.hoverUv.x - 0.5) * 2 : 0,
+        H = F >= 0 && !REDUCED ? -(this.hoverUv.y - 0.5) * 2 : 0;
       for (let C of this.cards) {
-        let G = It(this.appear * 1.9 - Math.min(Math.abs(C.s) / this.pitch, 4) * 0.22, 0, 1);
-        Rn(C.u.uIn, this.appear >= 1 ? 1 : 1 - Math.pow(1 - G, 3));
+        let G = clamp(this.appear * 1.9 - Math.min(Math.abs(C.s) / this.pitch, 4) * 0.22, 0, 1);
+        setUniformIfChanged(C.u.uIn, this.appear >= 1 ? 1 : 1 - Math.pow(1 - G, 3));
       }
       let Z = 0;
       for (let C of this.cards) {
         let G = C.i === F ? 1 : C.i === this.active ? N : 0;
-        (C.lift += (G - C.lift) * st(7, e)),
+        (C.lift += (G - C.lift) * damp(7, e)),
           (Z = Math.max(Z, Math.abs(G - C.lift))),
-          Rn(C.u.uLift, C.lift),
-          Rn(C.u.uFrost, Math.min(1, Math.max(0, (Math.abs(C.s) / this.pitch - 0.35) / 0.6)) * (1 - 0.5 * C.lift));
-        let $ = It(1 - (Math.abs(C.s) / this.pitch - 0.15) / 0.4, 0, 1);
-        Rn(C.u.uAct, $ * $ * (3 - 2 * $));
-        let ae = At.linkIcon.show,
+          setUniformIfChanged(C.u.uLift, C.lift),
+          setUniformIfChanged(
+            C.u.uFrost,
+            Math.min(1, Math.max(0, (Math.abs(C.s) / this.pitch - 0.35) / 0.6)) * (1 - 0.5 * C.lift),
+          );
+        let $ = clamp(1 - (Math.abs(C.s) / this.pitch - 0.15) / 0.4, 0, 1);
+        setUniformIfChanged(C.u.uAct, $ * $ * (3 - 2 * $));
+        let ae = SITE_CONFIG.linkIcon.show,
           le =
             M.card < 0 &&
-            (ae === "always" || (ae === "auto" && (Ae ? C.i === this.active && n.speed < 0.05 : C.i === F)));
+            (ae === "always" || (ae === "auto" && (COARSE ? C.i === this.active && n.speed < 0.05 : C.i === F)));
         if (
-          ((C.icon += ((le ? 1 : 0) - C.icon) * st(le ? 9 : 12, e)),
+          ((C.icon += ((le ? 1 : 0) - C.icon) * damp(le ? 9 : 12, e)),
           (Z = Math.max(Z, Math.abs((le ? 1 : 0) - C.icon))),
-          Rn(C.u.uIcon, oe ? (le ? 1 : 0) : C.icon),
-          !oe)
+          setUniformIfChanged(C.u.uIcon, REDUCED ? (le ? 1 : 0) : C.icon),
+          !REDUCED)
         ) {
-          let ot = 1.085 - ((0.03 * At.hover.zoom) / 50) * C.lift + 0.012 * Math.sin(t * 0.33 + C.i * 1.7),
+          let ot = 1.085 - ((0.03 * SITE_CONFIG.hover.zoom) / 50) * C.lift + 0.012 * Math.sin(t * 0.33 + C.i * 1.7),
             J = ((1 - 1 / ot) / 2) * 0.9;
-          Rn(C.u.uZoom, ot), Rn(C.u.uPar, It(-It(C.s / (this.pitch * 2.5), -1, 1) * 0.028, -J, J));
+          setUniformIfChanged(C.u.uZoom, ot),
+            setUniformIfChanged(C.u.uPar, clamp(-clamp(C.s / (this.pitch * 2.5), -1, 1) * 0.028, -J, J));
         }
         let He = C.i === F;
-        (C.tilt.x += ((He ? B : 0) - C.tilt.x) * st(He ? 6 : 4, e)),
-          (C.tilt.y += ((He ? H : 0) - C.tilt.y) * st(He ? 6 : 4, e)),
+        (C.tilt.x += ((He ? B : 0) - C.tilt.x) * damp(He ? 6 : 4, e)),
+          (C.tilt.y += ((He ? H : 0) - C.tilt.y) * damp(He ? 6 : 4, e)),
           (Z = Math.max(Z, Math.abs((He ? B : 0) - C.tilt.x), Math.abs((He ? H : 0) - C.tilt.y))),
           C.u.uTilt.value.copy(C.tilt).multiplyScalar(1 - (C.i === M.card ? M.e : 0));
       }
@@ -2970,19 +3032,22 @@ void main() {
         this.renderer.render(this.scene, this.camera);
     }
   };
-var oy = "holm-music",
-  K2 = "music/forest.mp3",
-  Z2 = 0.14,
-  J2 = 1.1,
-  j2 = 0.28,
-  Q2 = 0.9,
-  eA = 2.4,
-  ly = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
-  Cm = 392,
-  tA = 0.085,
-  Pm = 480,
-  Lm = 0.045,
-  nA = [
+/**
+ * PART 2. Sound engine: constants for music/UI sounds and per-language voices, sample generators, SoundEngine class (music with dim/far space, tones, hiss, ticks, wind, lamp, tongue, portal, note, form sounds, offline bake). Then the portal (black-hole) pass: fullscreen vertex shader, horizon SDF helper, portal fragment shader (lensing, stars, neon ring, SHUT variant), tints, default state, and PortalPass class that sets its uniforms and renders.
+ */
+var SOUND_STORAGE_KEY = "holm-music",
+  MUSIC_URL = "music/forest.mp3",
+  MUSIC_VOLUME = 0.14,
+  MUSIC_FADE_IN_SECONDS = 1.1,
+  MUSIC_FIRST_FADE_IN_SECONDS = 0.28,
+  MUSIC_FADE_OUT_SECONDS = 0.9,
+  MUSIC_PAUSE_DELAY = 2.4,
+  NOTE_SCALE_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
+  NOTE_ROOT_HZ = 392,
+  MOUTH_GAIN = 0.085,
+  TICK_BASE_HZ = 480,
+  TICK_BASE_GAIN = 0.045,
+  PORTAL_SOUND_VARIANTS = [
     [3, !0, "full"],
     [1.4, !1, "full"],
     [1.2, !0, "cold"],
@@ -2990,7 +3055,7 @@ var oy = "holm-music",
     [1, !1, "cold"],
     [1, !1, "pink"],
   ],
-  Mf = {
+  TONGUE_VOICES = {
     en: {
       root: 392,
       notes: [0, 4, 7, 11, 14, 18],
@@ -3016,8 +3081,8 @@ var oy = "holm-music",
       ],
     },
   },
-  hy = 48e3;
-function cy(i = hy) {
+  SOUND_SAMPLE_RATE = 48e3;
+function makeSoundSamples(i = SOUND_SAMPLE_RATE) {
   let e = Math.round(i * 3.6),
     t = [new Float32Array(e), new Float32Array(e)];
   for (let a of t) {
@@ -3046,7 +3111,7 @@ function cy(i = hy) {
     rate: i,
   };
 }
-function iA(i, e) {
+function trimSilentTail(i, e) {
   let t = 0;
   for (let s = 0; s < e.numberOfChannels; s++) {
     let r = e.getChannelData(s),
@@ -3059,7 +3124,7 @@ function iA(i, e) {
   for (let s = 0; s < e.numberOfChannels; s++) n.copyToChannel(e.getChannelData(s).subarray(0, t), s);
   return n;
 }
-var Ef = class {
+var SoundEngine = class {
   constructor() {
     this.on = !1;
     this.samples = null;
@@ -3084,7 +3149,7 @@ var Ef = class {
     this.baked = new Map();
     this.bus = null;
     try {
-      this.on = localStorage.getItem(oy) !== "off";
+      this.on = localStorage.getItem(SOUND_STORAGE_KEY) !== "off";
     } catch {}
     this.session(),
       (this.wake = (e) => {
@@ -3116,7 +3181,7 @@ var Ef = class {
     return (
       this.baking ??
       (this.baking = (async () => {
-        this.samples ?? (this.samples = cy()),
+        this.samples ?? (this.samples = makeSoundSamples()),
           await new Promise((e) => requestAnimationFrame(e)),
           this.ensure(),
           await new Promise((e) => requestAnimationFrame(e)),
@@ -3170,7 +3235,7 @@ var Ef = class {
   set(e) {
     this.on = e;
     try {
-      localStorage.setItem(oy, e ? "on" : "off");
+      localStorage.setItem(SOUND_STORAGE_KEY, e ? "on" : "off");
     } catch {}
     this.session(), this.ensure(), this.resume(), this.tune();
   }
@@ -3186,15 +3251,20 @@ var Ef = class {
       a.cancelScheduledValues(n),
         a.setValueAtTime(a.value, n),
         s
-          ? r && a.setTargetAtTime(Math.sqrt(Z2), n, this.firstAt < 0 || n - this.firstAt < 1.5 ? j2 : J2)
-          : a.setTargetAtTime(0, n, Q2);
+          ? r &&
+            a.setTargetAtTime(
+              Math.sqrt(MUSIC_VOLUME),
+              n,
+              this.firstAt < 0 || n - this.firstAt < 1.5 ? MUSIC_FIRST_FADE_IN_SECONDS : MUSIC_FADE_IN_SECONDS,
+            )
+          : a.setTargetAtTime(0, n, MUSIC_FADE_OUT_SECONDS);
     if ((s && r && this.firstAt < 0 && (this.firstAt = n), s)) {
       t.el.paused && t.el.play().catch(() => {});
       return;
     }
     this.hush = window.setTimeout(() => {
       t.el.pause(), document.hidden && this.live?.suspend();
-    }, eA * 1e3);
+    }, MUSIC_PAUSE_DELAY * 1e3);
   }
   ensure() {
     if (this.c) return this.c;
@@ -3204,7 +3274,7 @@ var Ef = class {
     try {
       t = new e({
         latencyHint: "interactive",
-        sampleRate: hy,
+        sampleRate: SOUND_SAMPLE_RATE,
       });
     } catch {
       t = new e({
@@ -3222,7 +3292,7 @@ var Ef = class {
     (s.gain.value = 0.75), n.connect(s).connect(t.destination);
     let r = t.createGain();
     r.connect(n);
-    let a = this.samples?.rate === t.sampleRate ? this.samples : cy(t.sampleRate),
+    let a = this.samples?.rate === t.sampleRate ? this.samples : makeSoundSamples(t.sampleRate),
       o = t.createBuffer(2, a.room[0].length, a.rate);
     o.copyToChannel(a.room[0], 0), o.copyToChannel(a.room[1], 1);
     let l = t.createConvolver();
@@ -3244,7 +3314,7 @@ var Ef = class {
       (this.bus = t.createGain()),
       this.bus.connect(n);
     let u = new Audio();
-    (u.preload = "none"), (u.loop = !0), (u.src = K2), u.addEventListener("playing", () => this.tune());
+    (u.preload = "none"), (u.loop = !0), (u.src = MUSIC_URL), u.addEventListener("playing", () => this.tune());
     let f = [t.createGain(), t.createGain()];
     for (let _ of f) _.gain.value = 0;
     let d = t.createBiquadFilter();
@@ -3342,15 +3412,16 @@ var Ef = class {
       ["press", 2.5, (t, n) => this.pressAt(t, n)],
       ["shutter", 3.4, (t, n) => this.shutterAt(t, n)],
       ["close", 3, (t, n) => this.paper(t, n, 0.55, !1)],
-      ["note", 3.3, (t, n) => this.noteAt(t, n, Cm)],
+      ["note", 3.3, (t, n) => this.noteAt(t, n, NOTE_ROOT_HZ)],
     ];
-    for (let t of [-1, 0, 1]) e.push([`tick${t}`, 2.5, (n, s) => this.tickAt(n, s, Pm, Lm, t)]);
+    for (let t of [-1, 0, 1]) e.push([`tick${t}`, 2.5, (n, s) => this.tickAt(n, s, TICK_BASE_HZ, TICK_BASE_GAIN, t)]);
     for (let t of [-1, 1]) e.push([`wind${t}`, 3.2, (n, s) => this.windAt(n, s, t)]);
     for (let t of [!0, !1]) e.push([`lamp${+t}`, 4.2, (n, s) => this.lampAt(n, s, t)]);
-    for (let t in Mf) e.push([`tongue-${t}`, 4, (n, s) => this.tongueAt(n, s, Mf[t])]);
+    for (let t in TONGUE_VOICES) e.push([`tongue-${t}`, 4, (n, s) => this.tongueAt(n, s, TONGUE_VOICES[t])]);
     for (let t of [!0, !1]) e.push([`form${+t}`, 3.4, (n, s) => this.formAt(n, s, t)]);
     for (let t of ["cold", "pink"]) e.push([`swap-${t}`, 3.5, (n, s) => this.swapAt(n, s, t)]);
-    for (let [t, n, s] of nA) e.push([`portal-${t}-${+n}-${s}`, t * 1.2 + 3.5, (r, a) => this.portalAt(r, a, t, n, s)]);
+    for (let [t, n, s] of PORTAL_SOUND_VARIANTS)
+      e.push([`portal-${t}-${+n}-${s}`, t * 1.2 + 3.5, (r, a) => this.portalAt(r, a, t, n, s)]);
     return e;
   }
   async bake() {
@@ -3383,7 +3454,7 @@ var Ef = class {
             0,
           );
         try {
-          this.baked.set(n, iA(a, await a.startRendering()));
+          this.baked.set(n, trimSilentTail(a, await a.startRendering()));
         } catch {
           return;
         }
@@ -3419,16 +3490,16 @@ var Ef = class {
   }
   tick(e, t = 0) {
     let n = this.ready();
-    if (!n || oe) return;
+    if (!n || REDUCED) return;
     let s = n.ac.currentTime,
       r = s - this.lastTick;
     if (r < 0.06) return;
     this.lastTick = s;
     let a = Math.min(1, Math.max(0, e)),
-      o = Pm + 160 * a + Math.random() * 12,
-      l = (Lm - 0.015 * a) * Math.min(1, r / 0.18 + 0.4),
+      o = TICK_BASE_HZ + 160 * a + Math.random() * 12,
+      l = (TICK_BASE_GAIN - 0.015 * a) * Math.min(1, r / 0.18 + 0.4),
       c = Math.sign(t);
-    this.sound(`tick${c}`, (h, u) => this.tickAt(h, u, o, l, c), o / Pm, l / Lm);
+    this.sound(`tick${c}`, (h, u) => this.tickAt(h, u, o, l, c), o / TICK_BASE_HZ, l / TICK_BASE_GAIN);
   }
   tickAt(e, t, n, s, r) {
     let a = e.ac.createBiquadFilter();
@@ -3550,8 +3621,8 @@ var Ef = class {
       });
   }
   tongue(e) {
-    let t = e in Mf ? e : "en";
-    this.sound(`tongue-${t}`, (n, s) => this.tongueAt(n, s, Mf[t]));
+    let t = e in TONGUE_VOICES ? e : "en";
+    this.sound(`tongue-${t}`, (n, s) => this.tongueAt(n, s, TONGUE_VOICES[t]));
   }
   tongueAt(e, t, n) {
     this.click(e, t, 0.55, 0.05, 0.3, 0.45),
@@ -3591,7 +3662,7 @@ var Ef = class {
     (o.type = "sawtooth"), o.frequency.setValueAtTime(s, t), o.frequency.linearRampToValueAtTime(s * 1.02, t + n);
     let l = this.voice(e, 0.5);
     l.gain.setValueAtTime(0, t),
-      l.gain.linearRampToValueAtTime(tA, t + 0.09),
+      l.gain.linearRampToValueAtTime(MOUTH_GAIN, t + 0.09),
       l.gain.exponentialRampToValueAtTime(1e-4, t + n);
     for (let c = 0; c < 2; c++) {
       let h = e.ac.createBiquadFilter();
@@ -3604,8 +3675,8 @@ var Ef = class {
     o.start(t), o.stop(t + n + 0.05);
   }
   note(e) {
-    let t = Cm * Math.pow(2, ly[e % ly.length] / 12);
-    this.sound("note", (n, s) => this.noteAt(n, s, t), t / Cm);
+    let t = NOTE_ROOT_HZ * Math.pow(2, NOTE_SCALE_STEPS[e % NOTE_SCALE_STEPS.length] / 12);
+    this.sound("note", (n, s) => this.noteAt(n, s, t), t / NOTE_ROOT_HZ);
   }
   noteAt(e, t, n) {
     this.tone(e, n, t, 0.9, 0.028, "sine", 0.6, 0.006), this.tone(e, n * 3, t, 0.25, 0.006, "sine", 0.6, 0.003);
@@ -3619,11 +3690,11 @@ var Ef = class {
       : this.tone(e, 196, t, 0.35, 0.05, "triangle", 0.2, 0.01);
   }
 };
-var sA = `
+var fullscreenQuadVert = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `,
-  Im = `
+  horizonGlsl = `
 float wob(float a, float t) {
   return 0.42 * sin(3.0 * a + t * 1.3) + 0.3 * sin(5.0 * a - t * 1.7 + 1.0)
        + 0.18 * sin(2.0 * a + t * 0.9 + 2.0) + 0.1 * sin(7.0 * a + t * 2.3 + 4.0);
@@ -3636,7 +3707,7 @@ float horizonIn(vec2 p, vec4 h, float t, float soft) {
   return clamp((Rh - length(d)) / soft, 0.0, 1.0);
 }
 `,
-  rA = `
+  portalFrag = `
 precision highp float;
 uniform sampler2D tRibbon;
 uniform sampler2D tList;
@@ -3839,7 +3910,7 @@ vec3 page(int id, vec2 p) {
   return id == 1 ? texture2D(tList, uv).rgb : texture2D(tRibbon, uv).rgb;
 }
 
-${Im}
+${horizonGlsl}
 
 void main() {
   vec2 p = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
@@ -3932,11 +4003,11 @@ void main() {
 #endif
 }
 `,
-  Bo = {
+  PORTAL_TINTS = {
     cold: [0.86, 0.9, 1],
     pink: [1, 0.62, 0.74],
   },
-  hc = () => ({
+  makePortalState = () => ({
     on: 0,
     a: 0,
     b: 2,
@@ -3950,18 +4021,18 @@ void main() {
     ripple: 0,
     chroma: 0.06,
     glow: 0,
-    tint: Bo.cold,
+    tint: PORTAL_TINTS.cold,
     iris: 0.6,
     zoom: 1,
     shade: 0,
     voidFade: 1,
     warp: 0.03,
   }),
-  Tf = class {
+  PortalPass = class {
     constructor(e, t) {
       this.scene = new THREE.Scene();
       this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-      this.s = hc();
+      this.s = makePortalState();
       this.flight = 0;
       this.lastTime = 0;
       this.u = {
@@ -4052,8 +4123,8 @@ void main() {
       };
       let n = (s = {}) =>
         new THREE.ShaderMaterial({
-          vertexShader: sA,
-          fragmentShader: rA,
+          vertexShader: fullscreenQuadVert,
+          fragmentShader: portalFrag,
           uniforms: this.u,
           defines: s,
           depthTest: !1,
@@ -4106,19 +4177,22 @@ void main() {
         e.render(this.scene, this.camera);
     }
   };
-var Pa = 24,
-  uy = {
+/**
+ * PART 3. Part 3: FULL list page (names canvas, hover picture, sky stars shaders, FullListView class); GSAP SplitText text-reveal helpers (split, prepare, play, fade out, clear); open project page (SheetPage) with picture shaders, page box and scroll-in config; then the dent height-field sim shader, the 56KB page compositor shader and its PageCompositor class with dent feels, layers, film, bar, neon, reveal and variants.
+ */
+var MAX_NAME_ROWS = 24,
+  NAME_SWELL = {
     k: 0.34,
   },
-  aA = `
+  fullListVert = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `,
-  oA = `
+  fullListNamesFrag = `
 uniform sampler2D uTex;
 uniform vec2  uRes;
-uniform float uTop[${Pa}];
-uniform float uBot[${Pa}];
+uniform float uTop[${MAX_NAME_ROWS}];
+uniform float uBot[${MAX_NAME_ROWS}];
 uniform int   uN;
 uniform float uOpen;
 uniform float uSpan;  // the reveal's length, in its own steps (see paint)
@@ -4162,7 +4236,7 @@ void main() {
     // the line this pixel belongs to (its band, with room for the rise)
     // (the nearest line: its own glyphs only, never a neighbour's)
     float li = -1.0, lh = 1.0, lt = 0.0, lb = 0.0, best = 1e9;
-    for (int i = 0; i < ${Pa}; i++) {
+    for (int i = 0; i < ${MAX_NAME_ROWS}; i++) {
       if (i >= uN) break;
       float dc = abs(y - 0.5 * (uTop[i] + uBot[i]));
       if (dc < best && y >= uTop[i] - 12.0 && y < uBot[i] + 12.0) {
@@ -4191,7 +4265,7 @@ void main() {
   gl_FragColor = vec4(vec3(a), a);
 }
 `,
-  lA = `
+  hoverPictureVert = `
 uniform vec4 uRect;   // centre x, y, width, height (px, y down)
 uniform vec2 uVel;    // its speed (px/s, y down), springy
 uniform float uSpin;  // its turn (rad)
@@ -4203,7 +4277,7 @@ uniform vec2 uCropB;
 uniform vec4 uLiveAB;
 uniform vec4 uPageAB;
 uniform float uLive;
-${No}
+${liveFlowGlsl}
 varying vec2 vUv;
 varying vec2 vFlowA;
 varying vec2 vFlowB;
@@ -4233,7 +4307,7 @@ void main() {
   gl_Position = vec4(px.x / uView.x * 2.0 - 1.0, 1.0 - px.y / uView.y * 2.0, 0.0, 1.0);
 }
 `,
-  cA = `
+  hoverPictureFrag = `
 uniform sampler2D uA;
 uniform sampler2D uB;
 uniform float uMix;    // 0 picture A, 1 picture B
@@ -4249,7 +4323,7 @@ uniform float uLive;
 varying vec2 vUv;
 varying vec2 vFlowA;
 varying vec2 vFlowB;
-${Oo}
+${liveAtGlsl}
 // (as src/ribbon.ts reads a card's website)
 vec3 site(sampler2D tex, sampler2D mask, vec2 st, float seed, float asp, float f, float hm, vec2 flow) {
   vec2 ps = pageUV(st, f, seed);
@@ -4269,8 +4343,8 @@ void main() {
   gl_FragColor = vec4(c, uAlpha * clamp(0.5 - d, 0.0, 1.0));
 }
 `,
-  Af = 900,
-  hA = `
+  STAR_COUNT = 900,
+  neonPaletteGlsl = `
 vec3 neon(float i) {
   return i < 0.5 ? vec3(0.0, 1.0, 0.82) : i < 1.5 ? vec3(0.15, 0.8, 1.0) : i < 2.5 ? vec3(0.35, 0.55, 1.0) : vec3(0.4, 1.0, 0.55);
 }
@@ -4280,7 +4354,7 @@ vec3 neonL(float i) {
   return i < 0.5 ? vec3(0.0, 0.78, 1.0) : i < 1.5 ? vec3(0.0, 0.84, 0.72) : i < 2.5 ? vec3(0.62, 0.48, 1.0) : vec3(0.3, 0.9, 0.58);
 }
 `,
-  uA = `
+  starVert = `
 attribute vec4 aStar;  // x, y (0..1 of the screen), depth phase, seed
 uniform vec2  uView;   // px
 uniform float uTime;
@@ -4293,7 +4367,7 @@ uniform float uLight;
 varying float vA;
 varying vec3  vCol;
 varying float vGlint;
-${hA}
+${neonPaletteGlsl}
 void main() {
   float s = aStar.w;
   float kind = fract(s * 5.7);             // < 0.32 pollen, > 0.95 glint, else star
@@ -4338,7 +4412,7 @@ void main() {
   gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
 }
 `,
-  fA = `
+  starFrag = `
 uniform float uLight;
 varying float vA;
 varying vec3  vCol;
@@ -4363,11 +4437,11 @@ void main() {
   gl_FragColor = vec4(vCol * a, a * step(0.5, uLight));
 }
 `,
-  fy = (i) => {
+  makeInkTexture = (i) => {
     let e = new THREE.CanvasTexture(i);
     return (e.colorSpace = THREE.NoColorSpace), (e.minFilter = THREE.LinearFilter), (e.generateMipmaps = !1), e;
   },
-  Rf = class {
+  FullListView = class {
     constructor(e, t, n = () => {}) {
       this.renderer = e;
       this.onPoint = n;
@@ -4419,30 +4493,30 @@ void main() {
         A: -1,
         B: -1,
       };
-      this.seeds = tt.map((e) => Do(e.takes[0].src));
+      this.seeds = PROJECTS.map((e) => seedFromPath(e.takes[0].src));
       this.boxes = [];
       this.was = null;
       this.spare = document.createElement("canvas");
       this.el = document.getElementById("full");
       let s = this.el.querySelector(".full-names");
-      tt.forEach((c, h) => {
+      PROJECTS.forEach((c, h) => {
         let u = document.createElement("button");
         if (
           ((u.type = "button"),
           (u.className = "full-name"),
-          (u.textContent = ar(c).title),
+          (u.textContent = localizedProject(c).title),
           u.addEventListener("click", (f) => t(h, f.clientX || innerWidth / 2, f.clientY || innerHeight / 2)),
           u.addEventListener("focus", () => u.matches(":focus-visible") && this.hover(h)),
           u.addEventListener("blur", () => this.hover(-1)),
           s.appendChild(u),
           this.items.push(u),
-          h < tt.length - 1)
+          h < PROJECTS.length - 1)
         ) {
           let f = document.createElement("span");
           (f.className = "full-sep"), f.setAttribute("aria-hidden", "true"), (f.textContent = "\xB7"), s.appendChild(f);
         }
       }),
-        (this.tex = fy(this.canvas)),
+        (this.tex = makeInkTexture(this.canvas)),
         (this.u = {
           uTex: {
             value: this.tex,
@@ -4451,10 +4525,10 @@ void main() {
             value: new THREE.Vector2(1, 1),
           },
           uTop: {
-            value: new Array(Pa).fill(0),
+            value: new Array(MAX_NAME_ROWS).fill(0),
           },
           uBot: {
-            value: new Array(Pa).fill(0),
+            value: new Array(MAX_NAME_ROWS).fill(0),
           },
           uN: {
             value: 0,
@@ -4481,8 +4555,8 @@ void main() {
       let r = new THREE.Mesh(
         new THREE.PlaneGeometry(2, 2),
         new THREE.ShaderMaterial({
-          vertexShader: aA,
-          fragmentShader: oA,
+          vertexShader: fullListVert,
+          fragmentShader: fullListNamesFrag,
           uniforms: this.u,
           depthTest: !1,
           transparent: !0,
@@ -4532,9 +4606,9 @@ void main() {
             value: null,
           },
           uLive: {
-            value: Ra,
+            value: LIVE_AMOUNT,
           },
-          uLiveT: qr,
+          uLiveT: liveTimeUniform,
           uSpin: {
             value: 0,
           },
@@ -4545,8 +4619,8 @@ void main() {
       let a = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1, 20, 20),
         new THREE.ShaderMaterial({
-          vertexShader: lA,
-          fragmentShader: cA,
+          vertexShader: hoverPictureVert,
+          fragmentShader: hoverPictureFrag,
           uniforms: this.pic,
           depthTest: !1,
           transparent: !0,
@@ -4554,14 +4628,14 @@ void main() {
       );
       a.frustumCulled = !1;
       let o = new THREE.BufferGeometry(),
-        l = new Float32Array(Af * 4);
-      for (let c = 0; c < Af; c++)
+        l = new Float32Array(STAR_COUNT * 4);
+      for (let c = 0; c < STAR_COUNT; c++)
         (l[c * 4] = Math.random()),
           (l[c * 4 + 1] = Math.random()),
           (l[c * 4 + 2] = Math.pow(Math.random(), 2.2)),
           (l[c * 4 + 3] = Math.random());
       o.setAttribute("aStar", new THREE.BufferAttribute(l, 4)),
-        o.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Af * 3), 3)),
+        o.setAttribute("position", new THREE.BufferAttribute(new Float32Array(STAR_COUNT * 3), 3)),
         (this.sky = {
           uView: {
             value: new THREE.Vector2(1, 1),
@@ -4589,8 +4663,8 @@ void main() {
           },
         }),
         (this.starMat = new THREE.ShaderMaterial({
-          vertexShader: uA,
-          fragmentShader: fA,
+          vertexShader: starVert,
+          fragmentShader: starFrag,
           uniforms: this.sky,
           depthTest: !1,
           depthWrite: !1,
@@ -4616,7 +4690,7 @@ void main() {
         });
     }
     get materials() {
-      return Xr(this.scene);
+      return sceneMaterials(this.scene);
     }
     setTheme(e, t) {
       this.bg.setRGB(e[0], e[1], e[2]), (this.sky.uLight.value = t);
@@ -4644,9 +4718,9 @@ void main() {
         (t.cur = e);
     }
     setPic(e, t) {
-      let n = tt[t].takes[0],
-        s = lr(n.src);
-      Promise.all([Ei(n.src), s ? Ei(s) : null]).then(([r, a]) => {
+      let n = PROJECTS[t].takes[0],
+        s = maskPathFor(n.src);
+      Promise.all([loadPicture(n.src), s ? loadPicture(s) : null]).then(([r, a]) => {
         (this.aspects[t] = n.page ? n.w / n.h : r.aspect),
           (this.pages[t] = n.page ? n.h / n.page : 1),
           (this.masks[t] = a ? a.tex : null),
@@ -4665,30 +4739,30 @@ void main() {
         Math.abs(e.vx) + Math.abs(e.vy) > 2 ||
         Math.abs(e.sv) > 0.01 ||
         (e.mix > 0.01 && e.mix < 0.99) ||
-        (t > 0 && t < uy.k)
+        (t > 0 && t < NAME_SWELL.k)
       );
     }
     update(e) {
       let t = this.fl;
       this.time += e;
       let n = this.sky;
-      (n.uTime.value = oe ? 0 : this.time),
+      (n.uTime.value = REDUCED ? 0 : this.time),
         (n.uOpen.value = this.open),
         this.ptr.seen &&
-          !oe &&
+          !REDUCED &&
           (n.uMouse.value.set(this.ptr.x, this.ptr.y),
-          (this.par.x += ((this.ptr.x / this.W) * 2 - 1 - this.par.x) * st(3, e)),
-          (this.par.y += ((this.ptr.y / this.H) * 2 - 1 - this.par.y) * st(3, e)),
+          (this.par.x += ((this.ptr.x / this.W) * 2 - 1 - this.par.x) * damp(3, e)),
+          (this.par.y += ((this.ptr.y / this.H) * 2 - 1 - this.par.y) * damp(3, e)),
           n.uPar.value.copy(this.par));
       let s = this.lens,
-        r = this.pointed >= 0 && this.open > 0.5 && !oe ? uy.k : 0;
-      (s.k = Math.abs(r - s.k) < 0.001 ? r : s.k + (r - s.k) * st(r ? 9 : 7, e)),
-        (s.x += (this.ptr.x - s.x) * (s.k > 0.001 ? st(18, e) : 1)),
-        (s.y += (this.ptr.y - s.y) * (s.k > 0.001 ? st(18, e) : 1)),
+        r = this.pointed >= 0 && this.open > 0.5 && !REDUCED ? NAME_SWELL.k : 0;
+      (s.k = Math.abs(r - s.k) < 0.001 ? r : s.k + (r - s.k) * damp(r ? 9 : 7, e)),
+        (s.x += (this.ptr.x - s.x) * (s.k > 0.001 ? damp(18, e) : 1)),
+        (s.y += (this.ptr.y - s.y) * (s.k > 0.001 ? damp(18, e) : 1)),
         this.u.uLens.value.set(s.x, s.y, Math.min(126, Math.max(72, this.H * 0.096)), s.k);
       let a = this.loaded.A === t.cur || this.loaded.B === t.cur,
         o = this.pointed >= 0 && this.open > 0.5 && (a || t.show > 0.05);
-      (t.show += ((o ? 1 : 0) - t.show) * st(o ? 7 : 10, e)),
+      (t.show += ((o ? 1 : 0) - t.show) * damp(o ? 7 : 10, e)),
         this.pic.uLiveAB.value.set(
           this.seeds[t.a] ?? 0,
           this.aspects[t.a] ?? 1.5,
@@ -4703,11 +4777,11 @@ void main() {
         );
       let l =
         t.cur === t.b && this.loaded.B === t.b ? 1 : t.cur === t.a && this.loaded.A === t.a ? 0 : t.mix > 0.5 ? 1 : 0;
-      t.mix += (l - t.mix) * st(9, e);
+      t.mix += (l - t.mix) * damp(9, e);
       let c = Math.max(1, Math.ceil(e / (1 / 120))),
         h = Math.min(e, 0.1) / c;
       for (let g = 0; g < c; g++) {
-        oe
+        REDUCED
           ? ((t.x = this.ptr.x), (t.y = this.ptr.y), (t.vx = t.vy = 0))
           : ((t.vx += (110 * (this.ptr.x - t.x) - 10 * t.vx) * h),
             (t.vy += (110 * (this.ptr.y - t.y) - 10 * t.vy) * h),
@@ -4723,8 +4797,8 @@ void main() {
         d = f / u;
       this.pic.uRect.value.set(t.x, t.y, f, d), this.pic.uView.value.set(this.W, this.H);
       let m = (g) => Math.max(-3e3, Math.min(3e3, g));
-      this.pic.uVel.value.set(oe ? 0 : m(t.vx), oe ? 0 : m(t.vy)),
-        (this.pic.uSpin.value = oe ? 0 : t.spin),
+      this.pic.uVel.value.set(REDUCED ? 0 : m(t.vx), REDUCED ? 0 : m(t.vy)),
+        (this.pic.uSpin.value = REDUCED ? 0 : t.spin),
         (this.pic.uAlpha.value = t.show),
         (this.pic.uMix.value = t.mix),
         this.cover(this.pic.uCropA.value, t.a, u),
@@ -4752,7 +4826,7 @@ void main() {
         this.u.uRes.value.set(e, t),
         this.sky.uView.value.set(e, t),
         (this.sky.uDpr.value = n),
-        this.stars.geometry.setDrawRange(0, Math.min(Af, Math.round((e * t) / 1500))),
+        this.stars.geometry.setDrawRange(0, Math.min(STAR_COUNT, Math.round((e * t) / 1500))),
         this.paint();
     }
     rename(e = !1) {
@@ -4763,9 +4837,9 @@ void main() {
           tex: this.tex,
         }),
         (this.canvas = this.spare),
-        (this.tex = fy(this.canvas)),
+        (this.tex = makeInkTexture(this.canvas)),
         (this.u.uTex.value = this.tex)),
-        tt.forEach((t, n) => (this.items[n].textContent = ar(t).title)),
+        PROJECTS.forEach((t, n) => (this.items[n].textContent = localizedProject(t).title)),
         this.paint();
     }
     showOld(e) {
@@ -4826,19 +4900,19 @@ void main() {
       }
       o.globalCompositeOperation = "source-over";
       let m = h.map((g, p) => [g, u[p]]).sort((g, p) => g[0] - p[0]);
-      m.slice(0, Pa).forEach(([g, p], v) => {
+      m.slice(0, MAX_NAME_ROWS).forEach(([g, p], v) => {
         (this.u.uTop.value[v] = g), (this.u.uBot.value[v] = p);
       }),
-        (this.u.uN.value = Math.min(Pa, m.length)),
+        (this.u.uN.value = Math.min(MAX_NAME_ROWS, m.length)),
         (this.u.uSpan.value = (this.u.uN.value - 1) * 0.1 + Math.max(0, ...f) * 0.012 + 0.12),
         d[0] < d[2] && this.sky.uAvoid.value.set(d[0], d[1], d[2], d[3]),
         this.marks(),
         (this.tex.needsUpdate = !0);
     }
     render() {
-      this.u.uOpen.value = oe ? (this.open > 0 ? 1 : 0) : this.open;
+      this.u.uOpen.value = REDUCED ? (this.open > 0 ? 1 : 0) : this.open;
       let e = Math.min(1, Math.max(0, (this.open - 0.82) / 0.18));
-      (this.u.uDots.value = oe ? (this.open > 0 ? 1 : 0) : e * e * (3 - 2 * e)),
+      (this.u.uDots.value = REDUCED ? (this.open > 0 ? 1 : 0) : e * e * (3 - 2 * e)),
         this.renderer.setRenderTarget(this.rt),
         this.renderer.setClearColor(this.bg, 1),
         this.renderer.clear(),
@@ -4850,10 +4924,10 @@ void main() {
         this.el.setAttribute("aria-hidden", e ? "false" : "true");
       for (let t of this.items) t.tabIndex = e ? 0 : -1;
       if (e)
-        for (let t of tt) {
-          Ei(t.takes[0].src);
-          let n = lr(t.takes[0].src);
-          n && Ei(n);
+        for (let t of PROJECTS) {
+          loadPicture(t.takes[0].src);
+          let n = maskPathFor(t.takes[0].src);
+          n && loadPicture(n);
         }
       e || this.point(-1);
     }
@@ -4865,9 +4939,9 @@ gsap.defaults({
   ease: "hc.out",
   duration: 0.6,
 });
-var C0 = new Map();
-function pC(i) {
-  P0(i);
+var splitByElement = new Map();
+function splitIntoLines(i) {
+  revertSplit(i);
   let e = SplitText.create(i, {
     type: "lines,words,chars",
     linesClass: "ln",
@@ -4875,38 +4949,38 @@ function pC(i) {
     charsClass: "ch",
     aria: "auto",
   });
-  return C0.set(i, e), e.lines;
+  return splitByElement.set(i, e), e.lines;
 }
-var O_ = (i) => [...(i.matches("[data-split]") ? [i] : []), ...i.querySelectorAll("[data-split]")],
-  Zf = new Map();
-function k_(i, e = 75, t = 0, n = 1) {
-  oe ||
-    (Zf.get(i)?.tl.kill(),
-    Zf.set(i, {
+var splitTargetsIn = (i) => [...(i.matches("[data-split]") ? [i] : []), ...i.querySelectorAll("[data-split]")],
+  preparedReveals = new Map();
+function prepareTextReveal(i, e = 75, t = 0, n = 1) {
+  REDUCED ||
+    (preparedReveals.get(i)?.tl.kill(),
+    preparedReveals.set(i, {
       w: i.clientWidth,
-      tl: U_(i, e, t, 0, !0, n),
+      tl: buildTextRevealTimeline(i, e, t, 0, !0, n),
     }));
 }
-function Jo(i, e = 0, t = 75, n = 0, s = 1) {
+function playTextReveal(i, e = 0, t = 75, n = 0, s = 1) {
   gsap.killTweensOf(i),
     gsap.set(i, {
       opacity: 1,
       y: 0,
     });
-  let r = Zf.get(i);
+  let r = preparedReveals.get(i);
   return (
-    Zf.delete(i),
+    preparedReveals.delete(i),
     r && r.w === i.clientWidth
       ? (e > 0 ? gsap.delayedCall(e / 1e3, () => void r.tl.play()) : r.tl.play(), r.tl)
-      : (r?.tl.kill(), U_(i, t, n, e, !1, s))
+      : (r?.tl.kill(), buildTextRevealTimeline(i, t, n, e, !1, s))
   );
 }
-function U_(i, e, t, n = 0, s = !1, r = 1) {
+function buildTextRevealTimeline(i, e, t, n = 0, s = !1, r = 1) {
   let a = gsap.timeline({
     delay: n / 1e3,
     paused: s,
   });
-  if (oe)
+  if (REDUCED)
     return (
       a.from(i, {
         opacity: 0,
@@ -4916,9 +4990,9 @@ function U_(i, e, t, n = 0, s = !1, r = 1) {
       a
     );
   let o = 0,
-    l = O_(i);
+    l = splitTargetsIn(i);
   for (let h of l) {
-    let u = pC(h),
+    let u = splitIntoLines(h),
       f = 0.18 * (parseFloat(getComputedStyle(h).fontSize) || 16);
     u.forEach((d) => {
       let m = (o * e + (o > 0 ? t : 0)) / 1e3,
@@ -4992,13 +5066,13 @@ function U_(i, e, t, n = 0, s = !1, r = 1) {
   }
   return (
     a.eventCallback("onComplete", () => {
-      for (let h of l) P0(h);
+      for (let h of l) revertSplit(h);
     }),
     a
   );
 }
-function Lc(i, e = 260) {
-  let t = (oe ? 120 : e) / 1e3;
+function fadeOutText(i, e = 260) {
+  let t = (REDUCED ? 120 : e) / 1e3;
   return gsap.timeline().to(
     i,
     {
@@ -5010,7 +5084,7 @@ function Lc(i, e = 260) {
     0,
   );
 }
-function za(i) {
+function clearTextReveal(i) {
   let e = [i, ...i.querySelectorAll(".ln, .wd, .ch, [data-fade]")];
   gsap.killTweensOf(e);
   let t = e.filter((n) => n.style.opacity || n.style.transform);
@@ -5019,21 +5093,21 @@ function za(i) {
       clearProps: "opacity,transform",
     });
 }
-function jo(i) {
-  for (let e of O_(i)) P0(e);
+function revertSplitsIn(i) {
+  for (let e of splitTargetsIn(i)) revertSplit(e);
 }
-function P0(i) {
-  C0.get(i)?.revert(), C0.delete(i);
+function revertSplit(i) {
+  splitByElement.get(i)?.revert(), splitByElement.delete(i);
 }
-var B_ = 40,
-  Xs = (i, e) => void (i.value !== e && (i.value = e)),
-  Qo = {
+var SHEET_FOV = 40,
+  setUniformIfChanged2 = (i, e) => void (i.value !== e && (i.value = e)),
+  SCROLL_IN = {
     FROM: 0.9,
     T: 1,
     FADE: 0.3,
     CASCADE: 0.28,
   },
-  mC = `
+  sheetPictureVert = `
 uniform vec2  uView;
 uniform vec2  uPos;     // centre (px, y down)
 uniform vec2  uBox;     // size (px)
@@ -5053,7 +5127,7 @@ uniform float uAspect;
 uniform float uSeed;
 uniform float uAmt;
 uniform float uPageF;
-${No}
+${liveFlowGlsl}
 varying vec2 vFlow;
 void main() {
   vUv = uv;
@@ -5081,7 +5155,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }
 `,
-  gC = `
+  sheetPictureFrag = `
 uniform sampler2D uTex;
 uniform vec2 uCrop;
 uniform float uAlpha;
@@ -5109,7 +5183,7 @@ varying vec2 vUv;
 varying float vBend;
 varying float vY;
 varying vec2 vFlow;
-${Oo}
+${liveAtGlsl}
 void main() {
   vec2 t = (vUv - 0.5) * uCrop + 0.5;
   // alive (a website only where its picture is)
@@ -5138,7 +5212,7 @@ void main() {
   gl_FragColor = vec4(c, uAlpha * m);
 }
 `;
-function $s(i, e) {
+function pageBox(i, e) {
   let t = i < 760,
     n = t ? 10 : Math.max(16, i * 0.033),
     s = t ? 10 : Math.max(14, e * 0.024);
@@ -5149,11 +5223,11 @@ function $s(i, e) {
     h: e - 2 * s,
   };
 }
-var el = class {
+var SheetPage = class {
   constructor(e, t = "sheet") {
     this.renderer = e;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(B_, 1, 10, 2e4);
+    this.camera = new THREE.PerspectiveCamera(SHEET_FOV, 1, 10, 2e4);
     this.project = null;
     this.takes = [];
     this.film0 = null;
@@ -5233,26 +5307,26 @@ var el = class {
   scrollIn() {
     let e = this.sc,
       t = this.rect,
-      n = e.target - Qo.FROM * Math.max(1, t.y + t.h - this.col.top);
+      n = e.target - SCROLL_IN.FROM * Math.max(1, t.y + t.h - this.col.top);
     if (
       ((e.current = n),
       (e.finger = !0),
-      (this.glide = oe
+      (this.glide = REDUCED
         ? null
         : {
             from: n,
             to: e.target,
-            T: Qo.T,
+            T: SCROLL_IN.T,
             t: 0,
             auto: !0,
           }),
-      oe && (e.current = e.target),
+      REDUCED && (e.current = e.target),
       (this.inT = 0),
-      oe)
+      REDUCED)
     )
       return;
-    let s = (3 * (e.target - n)) / Qo.T;
-    (e.vel = s), (this.pull = It(s / 1400, -1, 1)), (this.move = Math.min(1, Math.abs(s) / 500));
+    let s = (3 * (e.target - n)) / SCROLL_IN.T;
+    (e.vel = s), (this.pull = clamp(s / 1400, -1, 1)), (this.move = Math.min(1, Math.abs(s) / 500));
   }
   get stacked() {
     return this.narrow;
@@ -5268,25 +5342,25 @@ var el = class {
     for (let t of this.pics) this.scene.remove(t.mesh), this.spare.push(t);
     (this.pics = []),
       (this.takes = e.takes.map((t) => {
-        let n = Fo(t.src),
-          s = lr(t.src),
+        let n = pictureNow(t.src),
+          s = maskPathFor(t.src),
           r = t.page ? t.h / t.page : 1,
           a = {
             tex: n?.tex ?? null,
             aspect: t.page ? t.w / t.h : (n?.aspect ?? t.w / t.h),
             shown: n ? 1 : 0,
-            seed: Do(t.src),
+            seed: seedFromPath(t.src),
             mask: null,
-            amt: s ? 0 : Ra,
+            amt: s ? 0 : LIVE_AMOUNT,
             pageF: r,
           };
         return (
           s &&
-            Ei(s).then((o) => {
-              (a.mask = o.tex), (a.amt = Ra);
+            loadPicture(s).then((o) => {
+              (a.mask = o.tex), (a.amt = LIVE_AMOUNT);
             }),
           n ||
-            Ei(t.src).then((o) => {
+            loadPicture(t.src).then((o) => {
               (a.tex = o.tex), t.page || (a.aspect = o.aspect), this.layout();
             }),
           a
@@ -5309,7 +5383,7 @@ var el = class {
     return this.keep;
   }
   get materials() {
-    return Xr(this.kept());
+    return sceneMaterials(this.kept());
   }
   warm(e) {
     let t = this.kept();
@@ -5393,13 +5467,13 @@ var el = class {
         uClipK: {
           value: this.clipK,
         },
-        uLiveT: qr,
+        uLiveT: liveTimeUniform,
       },
       r = new THREE.Mesh(
         this.geo,
         new THREE.ShaderMaterial({
-          vertexShader: mC,
-          fragmentShader: gC,
+          vertexShader: sheetPictureVert,
+          fragmentShader: sheetPictureFrag,
           uniforms: s,
           transparent: !0,
           depthTest: !1,
@@ -5417,28 +5491,28 @@ var el = class {
     return this.pics.push(a), a;
   }
   fill(e) {
-    jo(this.el);
+    revertSplitsIn(this.el);
     let t = (r) => this.el.querySelector(r),
-      n = ar(e);
+      n = localizedProject(e);
     (t(".sh-title").textContent = n.title), (t(".sh-text").textContent = n.text), (t(".sh-meta").innerHTML = "");
     let s = [n.place.toUpperCase(), ...e.meta, String(e.year)];
     for (let r of s) {
       let a = document.createElement("span");
       (a.className = "chip"), (a.dataset.fade = ""), (a.textContent = r), t(".sh-meta").appendChild(a);
     }
-    t(".sh-count").textContent = Px(e.takes.length);
+    t(".sh-count").textContent = takesLabel(e.takes.length);
   }
   resize(e, t) {
     (this.W = e),
       (this.H = t),
       (this.camera.aspect = e / t),
-      this.camera.position.set(0, 0, t / 2 / Math.tan((B_ * Math.PI) / 360)),
+      this.camera.position.set(0, 0, t / 2 / Math.tan((SHEET_FOV * Math.PI) / 360)),
       this.camera.updateProjectionMatrix(),
       this.layout();
   }
   layout() {
     let { W: e, H: t } = this,
-      n = (this.rect = $s(e, t));
+      n = (this.rect = pageBox(e, t));
     if (
       ((this.narrow = e < 760),
       Object.assign(this.el.style, {
@@ -5536,7 +5610,7 @@ var el = class {
     s >= 0 && (this.heroIndex = s);
     let r = Math.abs(t - e.current);
     if (((e.touchVel = 0), r < 1)) return (e.target = e.current = t), (this.glide = null), 0;
-    let a = It(0.42 + r / 2600, 0.42, 0.85);
+    let a = clamp(0.42 + r / 2600, 0.42, 0.85);
     return (
       (e.finger = !0),
       (e.target = e.current),
@@ -5613,21 +5687,21 @@ var el = class {
       n.current += Math.sign(a) * Math.min(Math.abs(a), _);
     } else n.current = n.target;
     let o = (n.current - r) / Math.max(e, 1e-4);
-    n.vel += (o - n.vel) * st(1 / 0.12, e);
-    let l = oe ? 0 : It(n.vel / 1400, -1, 1);
-    this.pull += (l - this.pull) * st(l * l > this.pull * this.pull ? 9 : 5.5, e);
-    let c = oe ? 0 : Math.min(1, Math.abs(n.vel) / 500);
+    n.vel += (o - n.vel) * damp(1 / 0.12, e);
+    let l = REDUCED ? 0 : clamp(n.vel / 1400, -1, 1);
+    this.pull += (l - this.pull) * damp(l * l > this.pull * this.pull ? 9 : 5.5, e);
+    let c = REDUCED ? 0 : Math.min(1, Math.abs(n.vel) / 500);
     this.move += (c - this.move) * (1 - Math.exp(-e * 5));
-    let h = oe || this.glide?.auto ? 0 : n.vel > 0 ? -1.3 * Math.min(1, n.vel / 1800) : Math.min(1, -n.vel / 1800);
-    (this.squeeze += (h - this.squeeze) * st(Math.abs(h) > Math.abs(this.squeeze) ? 7 : 3.5, e)),
+    let h = REDUCED || this.glide?.auto ? 0 : n.vel > 0 ? -1.3 * Math.min(1, n.vel / 1800) : Math.min(1, -n.vel / 1800);
+    (this.squeeze += (h - this.squeeze) * damp(Math.abs(h) > Math.abs(this.squeeze) ? 7 : 3.5, e)),
       this.autoTo !== null && ((this.ringOff = n.current - this.autoTo), this.glide?.auto || (this.autoTo = null));
     let u = Math.round((n.current - this.ringOff) * 1e3) / 1e3,
       f = Math.round((100 - ((((u % n.period) + n.period) % n.period) / n.period) * 100) * 2) / 2;
     (this.progress = (100 - f) / 100), this.ringEl && f !== this.dash && this.printRing(this.ringEl, (this.dash = f));
     let d = this.rect;
     (this.showing = !1), this.inT >= 0 && (this.inT += e);
-    let m = this.inT < 0 || oe ? 0 : (1 - Math.min(1, this.inT / Qo.T)) ** 3,
-      g = this.inT < 0 ? 0 : oe ? 1 : Math.min(1, this.inT / Qo.FADE),
+    let m = this.inT < 0 || REDUCED ? 0 : (1 - Math.min(1, this.inT / SCROLL_IN.T)) ** 3,
+      g = this.inT < 0 ? 0 : REDUCED ? 1 : Math.min(1, this.inT / SCROLL_IN.FADE),
       p = g * g * (3 - 2 * g),
       v = this.all;
     v.uView.value.set(this.W, this.H),
@@ -5643,7 +5717,7 @@ var el = class {
       y.tex && y.shown < 1 && (y.shown = Math.min(1, y.shown + e * 1.6));
       let b = this.col.x,
         w = this.placed(T);
-      m > 0 && (w += Qo.CASCADE * d.h * m * It((w - this.col.top) / d.h, 0, 1.6));
+      m > 0 && (w += SCROLL_IN.CASCADE * d.h * m * clamp((w - this.col.top) / d.h, 0, 1.6));
       let M = T.w,
         x = T.h,
         E = _ === this.heroIndex,
@@ -5662,18 +5736,18 @@ var el = class {
         D = T.take === 0 && this.film0 && this.film0.slug === this.project?.slug ? this.film0.tex : null;
       (L.uTex.value = D ?? y.tex),
         (L.uMask.value = y.mask),
-        Xs(L.uAspect, y.aspect),
-        Xs(L.uSeed, y.seed),
-        Xs(L.uAmt, D ? 0 : y.amt),
-        Xs(L.uHasMask, y.mask ? 1 : 0),
-        Xs(L.uPageF, y.pageF),
-        Xs(L.uHas, y.tex ? y.shown * y.shown * (3 - 2 * y.shown) : 0),
+        setUniformIfChanged2(L.uAspect, y.aspect),
+        setUniformIfChanged2(L.uSeed, y.seed),
+        setUniformIfChanged2(L.uAmt, D ? 0 : y.amt),
+        setUniformIfChanged2(L.uHasMask, y.mask ? 1 : 0),
+        setUniformIfChanged2(L.uPageF, y.pageF),
+        setUniformIfChanged2(L.uHas, y.tex ? y.shown * y.shown * (3 - 2 * y.shown) : 0),
         L.uPos.value.set(b + M / 2, w + x / 2),
         L.uBox.value.set(M, x),
-        Xs(L.uPull, E && this.hero ? 0 : this.pull),
-        Xs(L.uMove, E && this.hero ? 0 : this.move),
-        Xs(L.uWob, E ? this.wob : this.wob * 0.4),
-        Xs(L.uAlpha, R);
+        setUniformIfChanged2(L.uPull, E && this.hero ? 0 : this.pull),
+        setUniformIfChanged2(L.uMove, E && this.hero ? 0 : this.move),
+        setUniformIfChanged2(L.uWob, E ? this.wob : this.wob * 0.4),
+        setUniformIfChanged2(L.uAlpha, R);
       let F = M / Math.max(x, 1),
         N = y.aspect;
       N > F ? L.uCrop.value.set(F / N, 1) : L.uCrop.value.set(1, N / F);
@@ -5694,8 +5768,8 @@ var el = class {
       (e.scissorTest = !1);
   }
 };
-var vC = 22,
-  H_ = () => ({
+var LAYER_CORNER_RADIUS = 22,
+  makeFilmLayerUniforms = () => ({
     box: new THREE.Vector4(0, 0, 0, 0),
     K: new THREE.Vector4(0, 0, 0, 0),
     F: new THREE.Vector4(0, 0, 1, 0.07),
@@ -5711,11 +5785,11 @@ var vC = 22,
     twist: new THREE.Vector2(0, 1),
     curl: new THREE.Vector2(),
   }),
-  z_ = `
+  fullscreenVert = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `,
-  xC = `
+  dentFieldFrag = `
 uniform sampler2D tPrev;
 uniform vec2  uTexel;   // one texel of the map
 uniform vec2  uRes;     // CSS px
@@ -5749,7 +5823,7 @@ void main() {
   gl_FragColor = vec4(h, v, pv);
 }
 `,
-  V_ = `
+  pageCompositorFrag = `
 uniform sampler2D tScene;
 uniform sampler2D tInk;
 uniform sampler2D tMap;
@@ -5959,7 +6033,7 @@ varying vec2 vUv;
 
 bool inBox(vec2 p, vec4 r) { return all(greaterThanEqual(p, r.xy)) && all(lessThanEqual(p, r.zw)); }
 #ifdef HAS_HOLE
-${Im}
+${horizonGlsl}
 // how much of a ring's pane shows at p (px, y down): what lies in its hole,
 // fading over the last 10 px before its horizon (src: uHole)
 float paneHole(vec2 p) {
@@ -6952,10 +7026,10 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }
 `,
-  $i = 320,
-  Ic = 120,
-  G_ = 0.85,
-  W_ = {
+  DENT_MAP_SIZE = 320,
+  DENT_SIM_HZ = 120,
+  DENT_PRESS_MIN = 0.85,
+  DENT_FEELS = {
     soft: {
       depth: 0.4,
       light: 0.75,
@@ -6972,10 +7046,10 @@ void main() {
       size: 0.095,
     },
   },
-  yC = 0.7,
-  _C = 52,
-  bC = [3, 6, 7, 8, 9],
-  Jf = class {
+  DEEPEN_STILL_GAIN = 0.7,
+  FILM_RECT_PAD = 52,
+  FILM_SCISSOR_VARIANTS = [3, 6, 7, 8, 9],
+  PageCompositor = class {
     constructor(e, t = !1) {
       this.renderer = e;
       this.layers = t;
@@ -7006,7 +7080,7 @@ void main() {
       this.quiet = 0;
       this.lifted = 0;
       this.asleep = !1;
-      this.feel = W_.medium;
+      this.feel = DENT_FEELS.medium;
       this.W = 1;
       this.H = 1;
       this.deep0 = 0;
@@ -7043,14 +7117,14 @@ void main() {
         magFilter: THREE.LinearFilter,
         depthBuffer: !1,
       };
-      (this.a = new THREE.WebGLRenderTarget($i, $i, n)),
-        (this.b = new THREE.WebGLRenderTarget($i, $i, n)),
+      (this.a = new THREE.WebGLRenderTarget(DENT_MAP_SIZE, DENT_MAP_SIZE, n)),
+        (this.b = new THREE.WebGLRenderTarget(DENT_MAP_SIZE, DENT_MAP_SIZE, n)),
         (this.su = {
           tPrev: {
             value: null,
           },
           uTexel: {
-            value: new THREE.Vector2(1 / $i, 1 / $i),
+            value: new THREE.Vector2(1 / DENT_MAP_SIZE, 1 / DENT_MAP_SIZE),
           },
           uRes: {
             value: new THREE.Vector2(1, 1),
@@ -7068,7 +7142,7 @@ void main() {
             value: 0,
           },
           uDt: {
-            value: 1 / Ic,
+            value: 1 / DENT_SIM_HZ,
           },
           uC2: {
             value: 600,
@@ -7103,7 +7177,7 @@ void main() {
             value: new THREE.Vector2(1, 1),
           },
           uTexel: {
-            value: new THREE.Vector2(1 / $i, 1 / $i),
+            value: new THREE.Vector2(1 / DENT_MAP_SIZE, 1 / DENT_MAP_SIZE),
           },
           uDeep: {
             value: 20,
@@ -7112,19 +7186,19 @@ void main() {
             value: 11,
           },
           uLight: {
-            value: oe ? 0 : 0.75,
+            value: REDUCED ? 0 : 0.75,
           },
           uGloss: {
-            value: oe ? 0 : 0.55,
+            value: REDUCED ? 0 : 0.55,
           },
           uGain: {
-            value: oe ? 0 : 9,
+            value: REDUCED ? 0 : 9,
           },
           uMax: {
             value: 26,
           },
           uSplit: {
-            value: oe ? 0 : 0.22,
+            value: REDUCED ? 0 : 0.22,
           },
           uFlat: {
             value: 0,
@@ -7244,10 +7318,10 @@ void main() {
             value: null,
           },
           uFilm0: {
-            value: H_(),
+            value: makeFilmLayerUniforms(),
           },
           uFilm1: {
-            value: H_(),
+            value: makeFilmLayerUniforms(),
           },
           uScrub: {
             value: new THREE.Vector4(),
@@ -7356,7 +7430,7 @@ void main() {
         let f = new THREE.Mesh(
           new THREE.PlaneGeometry(2, 2),
           new THREE.ShaderMaterial({
-            vertexShader: z_,
+            vertexShader: fullscreenVert,
             fragmentShader: c,
             uniforms: h,
             defines: u,
@@ -7366,14 +7440,14 @@ void main() {
         );
         return (f.frustumCulled = !1), f;
       };
-      this.simScene.add(s(xC, this.su));
+      this.simScene.add(s(dentFieldFrag, this.su));
       let r = {
         FX_MORPH: "",
         FX_STRIP: "",
         FX_RUBBER: "",
       };
       (this.post = s(
-        V_,
+        pageCompositorFrag,
         this.pu,
         t
           ? {
@@ -7390,8 +7464,8 @@ void main() {
         this.postScene.add(this.post);
       let a = (c) =>
         new THREE.ShaderMaterial({
-          vertexShader: z_,
-          fragmentShader: V_,
+          vertexShader: fullscreenVert,
+          fragmentShader: pageCompositorFrag,
           uniforms: this.pu,
           defines: t
             ? {
@@ -7488,7 +7562,7 @@ void main() {
       let o = (c) => "FX_MORPH" in c && "FX_STRIP" in c && "FX_RUBBER" in c;
       this.calms = this.looks.map((c) => {
         let h = c.defines;
-        return dh && o(h)
+        return CHROMIUM_DESK && o(h)
           ? c
           : a({
               ...h,
@@ -7513,7 +7587,7 @@ void main() {
         window.addEventListener("blur", l);
     }
     get materials() {
-      return [...Xr(this.simScene, this.postScene), ...this.looks, ...this.calms];
+      return [...sceneMaterials(this.simScene, this.postScene), ...this.looks, ...this.calms];
     }
     pass(e) {
       return this.parting() ? this.looks[e] : this.calms[e];
@@ -7545,22 +7619,22 @@ void main() {
       e !== this.pu.uStill.value && ((this.pu.uStill.value = e), this.deepen());
     }
     deepen() {
-      if (oe) return;
-      let e = this.deep0 * (1 + yC * this.pu.uStill.value);
+      if (REDUCED) return;
+      let e = this.deep0 * (1 + DEEPEN_STILL_GAIN * this.pu.uStill.value);
       (this.pu.uDeep.value = e), (this.pu.uBend.value = e * 0.55);
     }
     setFeel(e) {
-      (this.feel = W_[e]), this.size();
+      (this.feel = DENT_FEELS[e]), this.size();
     }
     resize(e, t) {
       (this.W = e), (this.H = t);
-      let n = Math.max(16, Math.round(($i * t) / e));
-      this.a.setSize($i, n),
-        this.b.setSize($i, n),
+      let n = Math.max(16, Math.round((DENT_MAP_SIZE * t) / e));
+      this.a.setSize(DENT_MAP_SIZE, n),
+        this.b.setSize(DENT_MAP_SIZE, n),
         this.su.uRes.value.set(e, t),
-        this.su.uTexel.value.set(1 / $i, 1 / n),
+        this.su.uTexel.value.set(1 / DENT_MAP_SIZE, 1 / n),
         this.pu.uRes.value.set(e, t),
-        this.pu.uTexel.value.set(1 / $i, 1 / n),
+        this.pu.uTexel.value.set(1 / DENT_MAP_SIZE, 1 / n),
         (this.pu.uDpr.value = this.renderer.getPixelRatio()),
         this.size();
     }
@@ -7603,7 +7677,7 @@ void main() {
         r.set(1, t.un.laid ? t.un.t : 1e3, t.un.fade, t.un.lift);
       let a = t.clip ?? n;
       (e ? s.uClip1 : s.uClip0).value.set(a ? a.x : -1e5, a ? a.y : -1e5, a ? a.w : 2e5, a ? a.h : 2e5),
-        (e ? s.uOff1 : s.uOff0).value.set(t.off[0], t.off[1], t.clip ? t.rad : a ? vC : 0),
+        (e ? s.uOff1 : s.uOff0).value.set(t.off[0], t.off[1], t.clip ? t.rad : a ? LAYER_CORNER_RADIUS : 0),
         s.uBow.value.setComponent(e, a?.bow ?? 0),
         s.uPace.value.setComponent(e ? 2 : 1, t.un.pace),
         (e ? s.uSub1 : s.uSub0).value.fromArray(t.sub);
@@ -7641,7 +7715,7 @@ void main() {
         t = e.uFilm0.value;
       if (e.uFilm1.value.K.w > 0 || t.K.w <= 0 || t.full.x > 0 || t.full.y !== 0 || t.twist.x !== 0 || t.clipK.x !== 0)
         return -1;
-      let s = _C,
+      let s = FILM_RECT_PAD,
         r = this.rects,
         a = 0,
         o = (p, v, _, T) => {
@@ -7808,12 +7882,14 @@ void main() {
     }
     size() {
       let e = Math.min(this.W, this.H),
-        t = Ae ? It(e * 0.2 * (this.feel.size / 0.09), 64, 120) : Math.max(52, Math.min(96, e * this.feel.size * 1.15)),
-        n = this.feel.depth * (Ae ? 1.3 : 1);
+        t = COARSE
+          ? clamp(e * 0.2 * (this.feel.size / 0.09), 64, 120)
+          : Math.max(52, Math.min(96, e * this.feel.size * 1.15)),
+        n = this.feel.depth * (COARSE ? 1.3 : 1);
       (this.su.uRadius.value = t),
         (this.deep0 = t * n),
         this.deepen(),
-        oe || ((this.pu.uLight.value = this.feel.light), (this.pu.uMax.value = Ae ? 34 : 26));
+        REDUCED || ((this.pu.uLight.value = this.feel.light), (this.pu.uMax.value = COARSE ? 34 : 26));
     }
     update(e) {
       let t = this.pointer,
@@ -7824,13 +7900,17 @@ void main() {
       let r = Math.max(e * 1e3, 1),
         a = Math.hypot(t.x - t.px, t.y - t.py) / r;
       this.lifted = n ? 0 : this.lifted + e;
-      let o = n ? G_ + (1 - G_) * Math.min(1, a / 0.8) : Ae && this.lifted < 0.18 && !this.calm ? this.depth : 0,
-        l = o > this.depth ? 0.12 : Ae && this.depth > 0.1 ? 0.025 : 0.05;
+      let o = n
+          ? DENT_PRESS_MIN + (1 - DENT_PRESS_MIN) * Math.min(1, a / 0.8)
+          : COARSE && this.lifted < 0.18 && !this.calm
+            ? this.depth
+            : 0,
+        l = o > this.depth ? 0.12 : COARSE && this.depth > 0.1 ? 0.025 : 0.05;
       (this.depth += (o - this.depth) * (1 - Math.pow(1 - l, e * 60))),
         (this.kick *= Math.exp(-e * 6)),
         this.kick < 0.01 && (this.kick = 0);
       let c = 1 + 0.07 * Math.sin(this.clock * 1.3) + 0.03 * Math.sin(this.clock * 2.9 + 1),
-        h = oe ? 0 : Math.min(1.15, this.depth * c + this.kick * 0.3),
+        h = REDUCED ? 0 : Math.min(1.15, this.depth * c + this.kick * 0.3),
         u = this.su;
       if (((this.quiet = h < 0.001 ? this.quiet + e : 0), this.quiet > 2)) {
         this.asleep || ((this.asleep = !0), this.flatten()), (t.px = t.x), (t.py = t.y);
@@ -7841,9 +7921,9 @@ void main() {
         n ? u.uVel.value.set((t.x - t.px) / r, -(t.y - t.py) / r) : u.uVel.value.set(0, 0);
       let f = Math.sin(this.clock * 0.7) * 3.5 + Math.sin(this.clock * 1.9 + 2) * 1.2,
         d = Math.cos(this.clock * 0.9) * 2.8 + Math.sin(this.clock * 1.5) * 0.9;
-      for (this.carry = Math.min(this.carry + e, 4 / Ic); this.carry >= 1 / Ic; ) {
-        this.carry -= 1 / Ic;
-        let m = 1 / Ic,
+      for (this.carry = Math.min(this.carry + e, 4 / DENT_SIM_HZ); this.carry >= 1 / DENT_SIM_HZ; ) {
+        this.carry -= 1 / DENT_SIM_HZ;
+        let m = 1 / DENT_SIM_HZ,
           g = 260,
           p = 2 * 0.6 * Math.sqrt(g);
         (s.vx += (g * (t.x + f - s.x) - p * s.vx) * m),
@@ -8006,7 +8086,7 @@ void main() {
                     : 0;
       } else b = v ? (!_ || g ? 2 : m ? 3 : 4) : T ? 1 : y ? 5 : 0;
       (this.post.material = this.pass(b)), this.renderer.setRenderTarget(n);
-      let w = this.layers && bC.includes(b) ? this.filmRects() : -1;
+      let w = this.layers && FILM_SCISSOR_VARIANTS.includes(b) ? this.filmRects() : -1;
       if (w < 0) this.renderer.render(this.postScene, this.cam);
       else {
         let M = this.renderer.getScissorTest(),
@@ -8044,8 +8124,11 @@ void main() {
           a.uSub1.value.fromArray(h.s1));
     }
   };
-var jf = !0;
-function wC(i, e, t, n) {
+/**
+ * PART 5. Part 5: the ink printer class (InkPrinter: walks DOM roots and prints text, boxes, borders and svg into a canvas for ink textures) with its helpers; then the loader ring band physics (LoaderBand, harmonics, ripples, press, gulps) and its constants and GLSL pieces; then the Grade post-process (bloom shaders, final grade shader with grain, vignette, theme/tongue wave wipes and veil, and the Grade class).
+ */
+var INK_REUSE_ON = !0;
+function traceBowedRoundRect(i, e, t, n) {
   let r = (l) => n * Math.sin(Math.PI * Math.min(1, Math.max(0, (l - e.y) / e.h))),
     a = e.y + t,
     o = e.y + e.h - t;
@@ -8063,30 +8146,30 @@ function wC(i, e, t, n) {
   }
   i.quadraticCurveTo(e.x, e.y, e.x + t, e.y), i.closePath();
 }
-var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
-  yt = (i) => Math.round(i * 100) / 100,
-  X_ = {
+var TRANSPARENT_COLOR_RE = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
+  round2 = (i) => Math.round(i * 100) / 100,
+  EVERYWHERE_RECT = {
     x: -1e5,
     y: -1e5,
     w: 2e5,
     h: 2e5,
   },
-  $_ = JSON.stringify({
+  END_OP_KEY = JSON.stringify({
     k: "end",
   }),
-  la = (i, e) => ({
-    x: yt(i.x - e),
-    y: yt(i.y - e),
-    w: yt(i.w + 2 * e),
-    h: yt(i.h + 2 * e),
+  growRect = (i, e) => ({
+    x: round2(i.x - e),
+    y: round2(i.y - e),
+    w: round2(i.w + 2 * e),
+    h: round2(i.h + 2 * e),
   }),
-  Y_ = (i) => ({
-    x: yt(i.left),
-    y: yt(i.top),
-    w: yt(i.width),
-    h: yt(i.height),
+  rectOfDomRect = (i) => ({
+    x: round2(i.left),
+    y: round2(i.top),
+    w: round2(i.width),
+    h: round2(i.height),
   }),
-  SC = (i, e) =>
+  applyTextTransform = (i, e) =>
     e === "uppercase"
       ? i.toUpperCase()
       : e === "lowercase"
@@ -8094,19 +8177,19 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         : e === "capitalize"
           ? i.replace(/\b\w/g, (t) => t.toUpperCase())
           : i,
-  K_ = (i) => ({
+  textLookOf = (i) => ({
     font: `${i.fontStyle} ${i.fontWeight} ${i.fontSize} ${i.fontFamily}`,
     ls: i.letterSpacing === "normal" ? "0px" : i.letterSpacing,
     tt: i.textTransform,
     c: i.color,
   }),
-  Z_ = (i) => {
+  isSplitPiece = (i) => {
     let e = i.classList;
     return e.contains("ch") || e.contains("wd") || e.contains("ln");
   },
-  J_ = ["#4dff9a", "#4dc6ff", "#8b5cff", "#ff4d9e", "#ffb84d", "#4dff9a"],
-  MC = /^(inert|tabindex|role|title|aria-(?!pressed$|disabled$).*)$/,
-  Va = class {
+  NEON_RING_COLORS = ["#4dff9a", "#4dc6ff", "#8b5cff", "#ff4d9e", "#ffb84d", "#4dff9a"],
+  QUIET_ATTR_RE = /^(inert|tabindex|role|title|aria-(?!pressed$|disabled$).*)$/,
+  InkPrinter = class {
     constructor(e) {
       this.roots = e;
       this.canvas = document.createElement("canvas");
@@ -8154,11 +8237,12 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         ((this.nests = e.filter((t) => e.some((n) => n !== t && n.contains(t)))),
         (this.nested = new Set(this.nests)),
         (this.outer = new Set(e.filter((t) => !this.nested.has(t)))),
-        jf)
+        INK_REUSE_ON)
       ) {
         let t = () => this.kept.clear(),
           n = (this.seen = new MutationObserver((a) => {
-            for (let o of a) (o.type !== "attributes" || !MC.test(o.attributeName ?? "")) && this.touched(o.target);
+            for (let o of a)
+              (o.type !== "attributes" || !QUIET_ATTR_RE.test(o.attributeName ?? "")) && this.touched(o.target);
           }));
         for (let a of e) {
           n.observe(a, {
@@ -8211,13 +8295,13 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         a = t
           ? {
               b: {
-                x: yt(t.x),
-                y: yt(t.y),
-                w: yt(t.w),
-                h: yt(t.h),
+                x: round2(t.x),
+                y: round2(t.y),
+                w: round2(t.w),
+                h: round2(t.h),
               },
               r: n,
-              bow: yt(s),
+              bow: round2(s),
             }
           : void 0;
       (r &&
@@ -8312,12 +8396,12 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
     }
     read(e) {
       if (((this.time = e), this.seen)) for (let u of this.seen.takeRecords()) this.touched(u.target);
-      if (jf && !this.stale && this.roots.every(this.standing)) return;
+      if (INK_REUSE_ON && !this.stale && this.roots.every(this.standing)) return;
       this.ops = [];
       let t = [],
         n = !1;
       for (let u of this.roots) {
-        let f = jf && !this.stale ? this.kept.get(u) : void 0,
+        let f = INK_REUSE_ON && !this.stale ? this.kept.get(u) : void 0,
           d = !!f && !f.live && !this.dirty.has(u) && !this.moving.get(u);
         if (f && (this.waits.has(u) || (d && !this.reclipped.has(u)))) {
           for (let w = 0; w < f.ops.length; w++) this.ops.push(f.ops[w]), t.push(f.keys[w]);
@@ -8348,7 +8432,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
           m && this.close(g, u, !0);
           let x = this.ops.slice(g),
             E = x.length > w.length,
-            R = E ? [JSON.stringify(x[0]), ...M, $_] : M;
+            R = E ? [JSON.stringify(x[0]), ...M, END_OP_KEY] : M;
           t.push(...R),
             this.kept.set(u, {
               ops: x,
@@ -8383,7 +8467,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         m && this.close(g, u, !0);
         let y = this.ops.slice(g),
           b = y.map((w) => JSON.stringify(w));
-        if ((t.push(...b), jf)) {
+        if ((t.push(...b), INK_REUSE_ON)) {
           let w = document.activeElement,
             M =
               w instanceof HTMLInputElement &&
@@ -8422,11 +8506,14 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         t.forEach((p, v) => {
           let _ = u.get(p) || 0,
             T = this.ops[v];
-          _ > 0 ? u.set(p, _ - 1) : T.k !== "end" && !g(T, 1) && f(T.at ?? X_), d.set(p, (d.get(p) || 0) + 1);
+          _ > 0 ? u.set(p, _ - 1) : T.k !== "end" && !g(T, 1) && f(T.at ?? EVERYWHERE_RECT),
+            d.set(p, (d.get(p) || 0) + 1);
         }),
           this.lastKeys.forEach((p, v) => {
             let _ = d.get(p) || 0;
-            _ > 0 ? d.set(p, _ - 1) : p !== $_ && !g(this.lastOps[v], 0) && f(this.lastAt[v] ?? X_);
+            _ > 0
+              ? d.set(p, _ - 1)
+              : p !== END_OP_KEY && !g(this.lastOps[v], 0) && f(this.lastAt[v] ?? EVERYWHERE_RECT);
           });
         for (let p of m) for (let [v, _] of p.values()) for (let T of this.cut(v, _)) a.push(T);
       }
@@ -8515,8 +8602,8 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         s = e.y + e.h / 2 - t.cy,
         [r, a] = t.q > 0 ? [t.cx + s, t.cy - n] : [t.cx - s, t.cy + n];
       return {
-        x: yt(r - e.h / 2),
-        y: yt(a - e.w / 2),
+        x: round2(r - e.h / 2),
+        y: round2(a - e.w / 2),
         w: e.h,
         h: e.w,
       };
@@ -8528,15 +8615,15 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         s = e.y + e.h / 2 - t.cy,
         [r, a] = t.q > 0 ? [t.cx - s, t.cy + n] : [t.cx + s, t.cy - n];
       return {
-        x: yt(r - e.h / 2),
-        y: yt(a - e.w / 2),
+        x: round2(r - e.h / 2),
+        y: round2(a - e.w / 2),
         w: e.h,
         h: e.w,
       };
     }
     walk(e, t, n = null, s = null) {
       if (e !== this.root && this.nested.has(e)) return;
-      if (n && Z_(e)) {
+      if (n && isSplitPiece(e)) {
         let y = t * parseFloat(e.style.opacity || "1");
         if (y < 0.004 || (!s && ((s = e.getBoundingClientRect()), s.bottom < -40 || s.top > this.H + 40))) return;
         let b = e.childNodes;
@@ -8556,48 +8643,48 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
       if (e instanceof SVGSVGElement) return this.svg(e, r, a);
       let l = e,
         c = e.getBoundingClientRect(),
-        h = Y_(c),
+        h = rectOfDomRect(c),
         u = !this.turned && l.classList.contains("turned") ? (parseFloat(r.transform.split(",")[1]) < 0 ? -1 : 1) : 0;
       u &&
         ((this.turned = {
-          cx: yt(h.x + h.w / 2),
-          cy: yt(h.y + h.h / 2),
+          cx: round2(h.x + h.w / 2),
+          cy: round2(h.y + h.h / 2),
           q: u,
         }),
         o.push({
           k: "turn",
           ...this.turned,
-          at: la(h, 4),
+          at: growRect(h, 4),
         }));
       let f = this.local(h),
         d = Math.min(parseFloat(r.borderTopLeftRadius) || 0, f.w / 2, f.h / 2),
-        m = la(h, 2);
+        m = growRect(h, 2);
       if (l.classList.contains("nl-field")) {
         let y = parseFloat(r.getPropertyValue("--ring-glow")) || 1;
         this.neon &&
           o.push({
             k: "conic",
             b: f,
-            angle: yt(((this.time % 5) / 5) * Math.PI * 2),
-            head: yt(((this.time % 2.4) / 2.4) * Math.PI * 2),
-            a,
+            angle: round2(((this.time % 5) / 5) * Math.PI * 2),
+            head: round2(((this.time % 2.4) / 2.4) * Math.PI * 2),
+            a: a,
             lw: parseFloat(r.paddingTop) || 1.5,
             glow: y,
-            at: la(f, 20 * y),
+            at: growRect(f, 20 * y),
           });
       } else
-        q_.test(r.backgroundColor) ||
+        TRANSPARENT_COLOR_RE.test(r.backgroundColor) ||
           o.push({
             k: "rect",
             b: f,
             r: d,
             c: r.backgroundColor,
-            a,
+            a: a,
             at: m,
           });
       let g = parseFloat(r.borderBottomWidth) || 0;
       g > 0 &&
-        !q_.test(r.borderBottomColor) &&
+        !TRANSPARENT_COLOR_RE.test(r.borderBottomColor) &&
         r.borderBottomStyle !== "none" &&
         ((parseFloat(r.borderTopWidth) || 0) > 0
           ? o.push({
@@ -8605,7 +8692,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
               b: f,
               r: d,
               c: r.borderBottomColor,
-              a,
+              a: a,
               lw: g,
               at: m,
             })
@@ -8613,12 +8700,12 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
               k: "line",
               b: {
                 x: f.x,
-                y: yt(f.y + f.h - g),
+                y: round2(f.y + f.h - g),
                 w: f.w,
                 h: g,
               },
               c: r.borderBottomColor,
-              a,
+              a: a,
               at: m,
             })),
         l instanceof HTMLInputElement && this.input(l, r, f, a),
@@ -8634,9 +8721,9 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
             },
             r: d ? d + 4 : 0,
             c: r.color,
-            a,
+            a: a,
             lw: 1,
-            at: la(h, 7),
+            at: growRect(h, 7),
           });
       let p = r.overflowX !== "visible" || r.overflowY !== "visible",
         v = o.length;
@@ -8651,8 +8738,8 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
       for (let y = 0; y < T.length; y++) {
         let b = T[y];
         b.nodeType === Node.TEXT_NODE
-          ? this.text(b, _ ?? (_ = K_(r)), a)
-          : b.nodeType === Node.ELEMENT_NODE && this.walk(b, a, Z_(b) ? (_ ?? (_ = K_(r))) : null);
+          ? this.text(b, _ ?? (_ = textLookOf(r)), a)
+          : b.nodeType === Node.ELEMENT_NODE && this.walk(b, a, isSplitPiece(b) ? (_ ?? (_ = textLookOf(r))) : null);
       }
       p && this.close(v, e),
         u &&
@@ -8686,10 +8773,10 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
       !a &&
         r &&
         ((s[e].at = {
-          x: yt(r[0]),
-          y: yt(r[1]),
-          w: yt(r[2] - r[0]),
-          h: yt(r[3] - r[1]),
+          x: round2(r[0]),
+          y: round2(r[1]),
+          w: round2(r[2] - r[0]),
+          h: round2(r[3] - r[1]),
         }),
         this.clipOf.set(s[e], {
           el: t,
@@ -8746,7 +8833,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
           p = Math.abs(g - 1) > 0.02 && g < 1,
           v = f + h.h / 2 - (d + m) / 2 + d;
         if (p && g < 0.02) continue;
-        let _ = la(
+        let _ = growRect(
           this.screen({
             x: u,
             y: Math.min(f, v - d),
@@ -8757,9 +8844,9 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         );
         this.ops.push({
           k: "text",
-          s: SC(c.s, t.tt),
-          x: yt(u),
-          y: yt(v),
+          s: applyTextTransform(c.s, t.tt),
+          x: round2(u),
+          y: round2(v),
           font: r,
           ls: a,
           c: t.c,
@@ -8767,7 +8854,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
           align: "left",
           ...(p
             ? {
-                sy: yt(g),
+                sy: round2(g),
               }
             : {}),
           at: _,
@@ -8824,13 +8911,13 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         l = e.value ? t.color : getComputedStyle(e, "::placeholder").color,
         c = n.y + n.h / 2,
         [h, u] = this.metric(a),
-        f = yt(c + (h - u) / 2),
-        d = la(n, 2),
+        f = round2(c + (h - u) / 2),
+        d = growRect(n, 2),
         m = Math.max(parseFloat(t.paddingLeft) || 0, n.h * 0.45),
         g = {
-          x: yt(n.x + m),
+          x: round2(n.x + m),
           y: n.y,
-          w: yt(Math.max(0, n.w - 2 * m)),
+          w: round2(Math.max(0, n.w - 2 * m)),
           h: n.h,
         };
       (this.ctx.font = a), (this.ctx.letterSpacing = "0px");
@@ -8848,7 +8935,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         this.ops.push({
           k: "text",
           s: o,
-          x: yt(T),
+          x: round2(T),
           y: f,
           font: a,
           ls: "0px",
@@ -8860,14 +8947,14 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
         v && Math.floor(this.time * 1.9) % 2 === 0)
       ) {
         let y = this.ctx.measureText(e.value.slice(0, e.selectionStart ?? e.value.length)).width,
-          b = yt(e.value ? T + y : n.x + n.w / 2);
+          b = round2(e.value ? T + y : n.x + n.w / 2);
         this.ops.push({
           k: "line",
           b: {
             x: b,
-            y: yt(c - h * 0.62),
+            y: round2(c - h * 0.62),
             w: 1,
-            h: yt(h * 1.1),
+            h: round2(h * 1.1),
           },
           c: t.color,
           a: s,
@@ -8879,7 +8966,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
       });
     }
     svg(e, t, n) {
-      let s = Y_(e.getBoundingClientRect()),
+      let s = rectOfDomRect(e.getBoundingClientRect()),
         r = this.local(s);
       if (e.classList.contains("sh-ring")) {
         let [c, h] = Array.from(e.querySelectorAll("circle")),
@@ -8889,7 +8976,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
           m = r.y + r.h / 2,
           g = this.dashes.get(h) ?? (parseFloat(getComputedStyle(h).strokeDashoffset) || 0),
           p = -Math.PI / 2,
-          v = la(
+          v = growRect(
             {
               x: d - f,
               y: m - f,
@@ -8918,7 +9005,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
             cy: m,
             r: f,
             from: p,
-            to: yt(p + _ * Math.PI * 2),
+            to: round2(p + _ * Math.PI * 2),
             c: getComputedStyle(h).stroke,
             a: n,
             lw: u,
@@ -8943,7 +9030,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
               f: l.fill,
             }
           : {}),
-        at: la(s, 4 + (parseFloat(l.strokeWidth) || 2) * Math.max(r.w / a.width, r.h / a.height)),
+        at: growRect(s, 4 + (parseFloat(l.strokeWidth) || 2) * Math.max(r.w / a.width, r.h / a.height)),
       });
     }
     paint(e = null, t = null) {
@@ -8966,7 +9053,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
             case "clip":
               n.save(),
                 n.beginPath(),
-                a.bow ? wC(n, a.b, a.r, a.bow) : n.roundRect(a.b.x, a.b.y, a.b.w, a.b.h, a.r),
+                a.bow ? traceBowedRoundRect(n, a.b, a.r, a.bow) : n.roundRect(a.b.x, a.b.y, a.b.w, a.b.h, a.r),
                 n.clip();
               break;
             case "end":
@@ -9042,7 +9129,7 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
               let o = a.b.x + a.b.w / 2,
                 l = a.b.y + a.b.h / 2,
                 c = n.createConicGradient(a.angle - Math.PI / 2, o, l);
-              J_.forEach((d, m) => c.addColorStop(m / (J_.length - 1), d));
+              NEON_RING_COLORS.forEach((d, m) => c.addColorStop(m / (NEON_RING_COLORS.length - 1), d));
               let h = n.createConicGradient(a.head - Math.PI / 2, o, l);
               h.addColorStop(0, "rgba(77, 198, 255, 0)"),
                 h.addColorStop(0.62, "rgba(77, 198, 255, 0)"),
@@ -9080,82 +9167,82 @@ var q_ = /rgba\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/,
       (n.globalAlpha = 1), e && n.restore();
     }
   };
-var D0 = 0.45,
-  Nc = 0.35,
-  Yi = 8,
-  tl = 0.4,
-  nl = 0.16,
-  il = 0.6,
-  ed = 0.3,
-  sl = 1.5,
-  Pn = (i) => i.toFixed(4),
-  EC = 1.5,
-  TC = 2.5,
-  AC = 0.6,
-  RC = 0.4,
-  j_ = 15,
-  Q_ = 6,
-  L0 = 2.4,
-  CC = 2.2,
-  PC = 7.5,
-  LC = 0.45,
-  I0 = [0.3, 0.8],
-  F0 = 0.16,
-  Dc = 4,
-  Ga = {
+var BAND_BURST_SECONDS = 0.45,
+  VEIL_RIDE_SECONDS = 0.35,
+  BAND_HARMONICS = 8,
+  VEIL_RING_REST_RADIUS = 0.4,
+  BAND_HEIGHT = 0.16,
+  BAND_BLOW_GAIN = 0.6,
+  DENT_FLOOR_DEPTH = 0.3,
+  DENT_BROADEN = 1.5,
+  glslFloat = (i) => i.toFixed(4),
+  BAND_HEAD_SPEED = 1.5,
+  BAND_HEAD_BURST_SPEED = 2.5,
+  BAND_SPAN_BASE = 0.6,
+  BAND_SPAN_PROGRESS = 0.4,
+  BAND_HEAD_FORCE = 15,
+  BAND_STIFFNESS_BASE = 6,
+  BAND_STIFFNESS_GROWTH = 2.4,
+  BAND_DAMPING = 2.2,
+  GULP_STRENGTH = 7.5,
+  GULP_WIDTH = 0.45,
+  GULP_INTERVAL = [0.3, 0.8],
+  GULP_SECONDS = 0.16,
+  RIPPLE_COUNT = 4,
+  RIPPLE_SHAPE = {
     C: 1,
     W: 0.24,
     LIFE: 0.9,
     AMP: 0.06,
   },
-  IC = 18,
-  FC = 26,
-  DC = 0.45,
-  NC = 0.11,
-  OC = 40,
-  kC = 6,
-  eb = 0.05,
-  UC = (i) =>
+  PROGRESS_KICK = 18,
+  PRESS_FORCE = 26,
+  PRESS_WIDTH = 0.45,
+  LINE_FOLLOW = 0.11,
+  LINE_STIFFNESS = 40,
+  LINE_DAMPING = 6,
+  LINE_WOBBLE_AMP = 0.05,
+  bandHarmonicGlsl = (i) =>
     `o += vec4(dot(uBH[${i}], en), ${i}.0 * (uBH[${i}].y * en.x - uBH[${i}].x * en.y), dot(uBL[${i}], en), ${i}.0 * (uBL[${i}].y * en.x - uBL[${i}].x * en.y));`,
-  td = `
-uniform vec2 uBH[${Yi + 1}];
-uniform vec2 uBL[${Yi + 1}];
+  bandAtGlsl = `
+uniform vec2 uBH[${BAND_HARMONICS + 1}];
+uniform vec2 uBL[${BAND_HARMONICS + 1}];
 vec4 bandAt(float a) {
   vec2 e1 = vec2(cos(a), sin(a));
   vec2 en = e1;
   vec4 o = vec4(0.0);
   ${Array.from(
     {
-      length: Yi,
+      length: BAND_HARMONICS,
     },
-    (i, e) => UC(e + 1),
+    (i, e) => bandHarmonicGlsl(e + 1),
   ).join(`
   en = vec2(en.x * e1.x - en.y * e1.y, en.x * e1.y + en.y * e1.x);
   `)}
   return o;
 }
 `,
-  tb = `
-uniform vec4 uImp[${Dc}];
+  ripplesGlsl = `
+uniform vec4 uImp[${RIPPLE_COUNT}];
 vec3 ripples(vec2 p, float rad) {
   vec3 S = vec3(0.0);
-  for (int i = 0; i < ${Dc}; i++) {
+  for (int i = 0; i < ${RIPPLE_COUNT}; i++) {
     vec4 I = uImp[i];
-    float life = exp(-I.y / ${Pn(Ga.LIFE)});
+    float life = exp(-I.y / ${glslFloat(RIPPLE_SHAPE.LIFE)});
     if (life < 0.02) continue;
     vec2 o = vec2(cos(I.x), sin(I.x));
     vec2 dv = p - rad * o;
     float d = max(length(dv), 1e-3);
     vec2 n = dv / d;
     float f = max(dot(n, o), 0.0);
-    float x = d - ${Pn(Ga.C)} * I.y;
-    float a = ${Pn(Ga.AMP)} * I.z * life * exp(-x * x / ${Pn(Ga.W * Ga.W)});
-    S += vec3(a * f * f, n * (a * f * f * -2.0 * x / ${Pn(Ga.W * Ga.W)}) + (o - n * f) * (a * 2.0 * f / d));
+    float x = d - ${glslFloat(RIPPLE_SHAPE.C)} * I.y;
+    float a = ${glslFloat(RIPPLE_SHAPE.AMP)} * I.z * life * exp(-x * x / ${glslFloat(RIPPLE_SHAPE.W * RIPPLE_SHAPE.W)});
+    S += vec3(a * f * f, n * (a * f * f * -2.0 * x / ${glslFloat(RIPPLE_SHAPE.W * RIPPLE_SHAPE.W)}) + (o - n * f) * (a * 2.0 * f / d));
   }
   return S;
 }
 `,
-  nd = `
+  softReliefFinishGlsl = `
 // (round 104, the owner's word: round 103's matte dyed paper not at all,
 // round 102's much better; more expressive as soft relief is, neumorphism)
 // (round 105, the owner's word: the colours do not sit right on it, too
@@ -9214,7 +9301,7 @@ vec3 sheetFinish(vec3 bg, vec3 n, float light) {
   return bg * (1.0 - 0.65 * sd) + face * (0.34 * (1.0 - exp(-2.2 * lf)) + 0.07 * gl);
 }
 `;
-function BC(i) {
+function seededRandom(i) {
   let e = i >>> 0;
   return () => {
     e = (e + 1831565813) >>> 0;
@@ -9226,35 +9313,41 @@ function BC(i) {
     );
   };
 }
-var Qf = class {
+var LoaderBand = class {
   constructor(e = !1) {
     this.still = e;
-    this.blown = new Float32Array(2 * (Yi + 1));
-    this.line = new Float32Array(2 * (Yi + 1));
-    this.blownV = new Float32Array(2 * (Yi + 1));
-    this.lineV = new Float32Array(2 * (Yi + 1));
-    this.force = new Float32Array(2 * (Yi + 1));
+    this.blown = new Float32Array(2 * (BAND_HARMONICS + 1));
+    this.line = new Float32Array(2 * (BAND_HARMONICS + 1));
+    this.blownV = new Float32Array(2 * (BAND_HARMONICS + 1));
+    this.lineV = new Float32Array(2 * (BAND_HARMONICS + 1));
+    this.force = new Float32Array(2 * (BAND_HARMONICS + 1));
     this.head = 0;
     this.t = 0;
     this.progress = 0;
     this.was = 0;
     this.out = -1;
-    this.rand = BC(9);
+    this.rand = seededRandom(9);
     this.gulp = 0.6;
     this.gulpA = 0;
     this.gulpS = 0;
     this.gulpLeft = 0;
-    this.imp = new Float32Array(4 * Dc).fill(0).map((e, t) => (t % 4 === 1 ? 1e3 : 0));
+    this.imp = new Float32Array(4 * RIPPLE_COUNT).fill(0).map((e, t) => (t % 4 === 1 ? 1e3 : 0));
     this.impAt = 0;
     this.pressA = 0;
     this.pressF = 0;
-    e && Fc(this.blown, this.head, this.span, j_ / (Q_ + L0 * L0));
+    e &&
+      addBump(
+        this.blown,
+        this.head,
+        this.span,
+        BAND_HEAD_FORCE / (BAND_STIFFNESS_BASE + BAND_STIFFNESS_GROWTH * BAND_STIFFNESS_GROWTH),
+      );
   }
   get quick() {
-    return this.out >= 0 ? Oe(Ut(this.out / D0)) : 0;
+    return this.out >= 0 ? smooth(clamp01(this.out / BAND_BURST_SECONDS)) : 0;
   }
   get span() {
-    return AC + RC * this.progress;
+    return BAND_SPAN_BASE + BAND_SPAN_PROGRESS * this.progress;
   }
   burst() {
     this.out = 0;
@@ -9263,7 +9356,7 @@ var Qf = class {
     t > 0.3 && this.pressF <= 0.3 && !this.still && this.pulse(e, -0.8 * t), (this.pressA = e), (this.pressF = t);
   }
   pulse(e, t) {
-    let n = 4 * (this.impAt++ % Dc);
+    let n = 4 * (this.impAt++ % RIPPLE_COUNT);
     (this.imp[n] = e), (this.imp[n + 1] = 0), (this.imp[n + 2] = t);
   }
   step(e) {
@@ -9277,7 +9370,7 @@ var Qf = class {
   sub(e) {
     (this.t += e), this.out >= 0 && (this.out += e);
     let t = this.quick;
-    this.head += e * (EC + 0.4 * Math.sin(this.t * 1.3) * (1 - t) + TC * t);
+    this.head += e * (BAND_HEAD_SPEED + 0.4 * Math.sin(this.t * 1.3) * (1 - t) + BAND_HEAD_BURST_SPEED * t);
     let n = this.blown,
       s = this.blownV,
       r = this.line,
@@ -9285,49 +9378,54 @@ var Qf = class {
       o = this.force;
     if (
       (o.fill(0),
-      Fc(o, this.head, this.span, j_),
-      this.pressF > 0 && Fc(o, this.pressA, DC, -FC * this.pressF),
+      addBump(o, this.head, this.span, BAND_HEAD_FORCE),
+      this.pressF > 0 && addBump(o, this.pressA, PRESS_WIDTH, -PRESS_FORCE * this.pressF),
       (this.gulp -= e),
       this.gulp <= 0 &&
-        ((this.gulp = I0[0] + (I0[1] - I0[0]) * this.rand()),
+        ((this.gulp = GULP_INTERVAL[0] + (GULP_INTERVAL[1] - GULP_INTERVAL[0]) * this.rand()),
         (this.gulpA = this.rand() * 2 * Math.PI),
         (this.gulpS = this.rand() < 0.6 ? 1 : -1),
-        (this.gulpLeft = F0),
+        (this.gulpLeft = GULP_SECONDS),
         this.pulse(this.gulpA, this.gulpS)),
       this.gulpLeft > 0)
     ) {
       let h = Math.min(e, this.gulpLeft);
       this.gulpLeft -= h;
-      let u = 1 - this.gulpLeft / F0;
-      Fc(o, this.gulpA, LC, ((PC * this.gulpS) / F0) * 2 * Math.sin(Math.PI * u) ** 2 * (h / e));
+      let u = 1 - this.gulpLeft / GULP_SECONDS;
+      addBump(
+        o,
+        this.gulpA,
+        GULP_WIDTH,
+        ((GULP_STRENGTH * this.gulpS) / GULP_SECONDS) * 2 * Math.sin(Math.PI * u) ** 2 * (h / e),
+      );
     }
-    for (let h = 1; h < 4 * Dc; h += 4) this.imp[h] += e;
-    this.progress > this.was && Fc(s, this.head, this.span, IC * (this.progress - this.was)),
+    for (let h = 1; h < 4 * RIPPLE_COUNT; h += 4) this.imp[h] += e;
+    this.progress > this.was && addBump(s, this.head, this.span, PROGRESS_KICK * (this.progress - this.was)),
       (this.was = this.progress);
-    let l = eb * Math.sin(0.9 * this.t),
-      c = eb * Math.cos(0.9 * this.t);
-    for (let h = 0; h <= Yi; h++) {
-      let u = Q_ + (L0 * h) ** 2;
+    let l = LINE_WOBBLE_AMP * Math.sin(0.9 * this.t),
+      c = LINE_WOBBLE_AMP * Math.cos(0.9 * this.t);
+    for (let h = 0; h <= BAND_HARMONICS; h++) {
+      let u = BAND_STIFFNESS_BASE + (BAND_STIFFNESS_GROWTH * h) ** 2;
       for (let f = 2 * h; f < 2 * h + 2; f++) {
-        if (((s[f] += (o[f] - u * n[f] - CC * s[f]) * e), (n[f] += s[f] * e), h < 2)) continue;
-        let d = NC * n[f] + (h === 3 ? (f & 1 ? c : l) : 0);
-        (a[f] += (OC * (d - r[f]) - kC * a[f]) * e), (r[f] += a[f] * e);
+        if (((s[f] += (o[f] - u * n[f] - BAND_DAMPING * s[f]) * e), (n[f] += s[f] * e), h < 2)) continue;
+        let d = LINE_FOLLOW * n[f] + (h === 3 ? (f & 1 ? c : l) : 0);
+        (a[f] += (LINE_STIFFNESS * (d - r[f]) - LINE_DAMPING * a[f]) * e), (r[f] += a[f] * e);
       }
     }
   }
 };
-function Fc(i, e, t, n) {
+function addBump(i, e, t, n) {
   let s = (n * t) / Math.sqrt(Math.PI);
-  for (let r = 1; r <= Yi; r++) {
+  for (let r = 1; r <= BAND_HARMONICS; r++) {
     let a = s * Math.exp(-(((r * t) / 2) ** 2));
     (i[2 * r] += a * Math.cos(r * e)), (i[2 * r + 1] += a * Math.sin(r * e));
   }
 }
-var HC = `
+var fullscreenVert2 = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `,
-  zC = `
+  brightPassFrag = `
 uniform sampler2D tSrc;
 uniform float uThreshold;
 uniform float uKnee;
@@ -9341,7 +9439,7 @@ void main() {
   gl_FragColor = vec4(c * w, 1.0);
 }
 `,
-  VC = `
+  bloomDownFrag = `
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 varying vec2 vUv;
@@ -9355,7 +9453,7 @@ void main() {
   gl_FragColor = vec4(c / 8.0, 1.0);
 }
 `,
-  GC = `
+  bloomUpFrag = `
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 varying vec2 vUv;
@@ -9372,7 +9470,7 @@ void main() {
   gl_FragColor = vec4(c / 12.0, 1.0);
 }
 `,
-  id = `
+  gradeFinalFrag = `
 uniform sampler2D tSrc;
 uniform sampler2D tBloom;
 uniform vec2  uRes;
@@ -9449,8 +9547,8 @@ const float CALM = 0.0;
 varying vec2 vUv;
 // (round 95) the preloader's band, its swing (src/band.ts), going on; its
 // sheet's finish
-${td}
-${nd}
+${bandAtGlsl}
+${softReliefFinishGlsl}
 // (round 70) the edge is never round, as the portal's horizon
 // (src/portal.ts wob): lobes running round it at their own speeds, and
 // finer ripples over them, so it opens out as a living blot, not a circle
@@ -9680,20 +9778,20 @@ void main() {
       float a11 = 11.0 * ab - uWipeT.x * 3.1 + 1.3;
       I += gr * vec2(0.35 * sin(a6) + 0.2 * sin(a11), 2.1 * cos(a6) + 2.2 * cos(a11));
       float sc = uLip * (1.0 + 2.5 * gr);
-      float rs = min(R / uLip + ${Pn(tl)}, 1.0);
+      float rs = min(R / uLip + ${glslFloat(VEIL_RING_REST_RADIUS)}, 1.0);
       // (round 114: its dents on the dark page as the preloader's, src/orb.ts,
       // eased and broadened)
       float bv = 0.4 + I.x;
       float bs = dot(uVeilBg, vec3(0.299, 0.587, 0.114)) < 0.5 ? min(bv, 0.0) : 0.0;
-      float bea = 1.0 - bs / ${Pn(ed)};
-      float bA = ${Pn(nl * (1 + il))} * bv / bea * sc;
-      float bdA = ${Pn(nl * (1 + il))} * I.y / (bea * bea) * sc;
+      float bea = 1.0 - bs / ${glslFloat(DENT_FLOOR_DEPTH)};
+      float bA = ${glslFloat(BAND_HEIGHT * (1 + BAND_BLOW_GAIN))} * bv / bea * sc;
+      float bdA = ${glslFloat(BAND_HEIGHT * (1 + BAND_BLOW_GAIN))} * I.y / (bea * bea) * sc;
       float bo = sc * rs * B.z;
       float dbo = sc * rs * B.w;
-      float bw0 = ${Pn(0.19 * (0.6 + 0.4 * (1 + il)))} * (0.4 + 0.6 * rs) * sc;
-      float bw = bw0 * (1.0 + 0.35 * I.x - ${Pn(sl)} * bs);
-      float dbw = bw0 * (0.35 - (bs < 0.0 ? ${Pn(sl)} : 0.0)) * I.y;
-      float bx = (x - ${Pn(tl)} * sc - bo) / bw;
+      float bw0 = ${glslFloat(0.19 * (0.6 + 0.4 * (1 + BAND_BLOW_GAIN)))} * (0.4 + 0.6 * rs) * sc;
+      float bw = bw0 * (1.0 + 0.35 * I.x - ${glslFloat(DENT_BROADEN)} * bs);
+      float dbw = bw0 * (0.35 - (bs < 0.0 ? ${glslFloat(DENT_BROADEN)} : 0.0)) * I.y;
+      float bx = (x - ${glslFloat(VEIL_RING_REST_RADIUS)} * sc - bo) / bw;
       float be = exp(-bx * bx);
       float sk = bx > 0.0 ? 2.6 : 1.0;
       float bx2 = bx / sk;
@@ -9703,7 +9801,7 @@ void main() {
       float rr = L / uLip;
       float cm = rr * rr / (rr * rr + 0.05);
       float dcm = 0.1 * rr / ((rr * rr + 0.05) * (rr * rr + 0.05)) / uLip;
-      float benv = (1.0 - smoothstep(0.6, 0.95, uWipe)) * smoothstep(0.0, ${Pn(Nc)}, uWipeT.x);
+      float benv = (1.0 - smoothstep(0.6, 0.95, uWipe)) * smoothstep(0.0, ${glslFloat(VEIL_RIDE_SECONDS)}, uWipeT.x);
       float hb = bA * (be + be2);
       band = vec3(cm * hb, rd * (cm * bA * bde / bw + dcm * hb) + tg * cm * (bdA * (be + be2) - bA * bde * (dbo + bx * dbw) / bw) / max(L, 1e-4)) * benv;
       rel = 1.0;
@@ -9925,17 +10023,17 @@ void main() {
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 `,
-  WC = `
+  copyFrag = `
 uniform sampler2D tSrc;
 varying vec2 vUv;
 void main() { gl_FragColor = texture2D(tSrc, vUv); }
 `,
-  N0 = 4,
-  O0 = {
-    type: Ae ? THREE.UnsignedByteType : THREE.HalfFloatType,
+  BLOOM_LEVELS = 4,
+  GRADE_TARGET_OPTIONS = {
+    type: COARSE ? THREE.UnsignedByteType : THREE.HalfFloatType,
     depthBuffer: !1,
   },
-  sd = {
+  TONGUE_DEFINES = {
     emboss: {
       HAS_WIPE: "",
       TONGUE_EMBOSS: "",
@@ -9966,10 +10064,10 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
       TONGUE_BAND: "",
     },
   },
-  rd = class {
+  Grade = class {
     constructor(e) {
       this.renderer = e;
-      this.target = new THREE.WebGLRenderTarget(4, 4, O0);
+      this.target = new THREE.WebGLRenderTarget(4, 4, GRADE_TARGET_OPTIONS);
       this.energy = 0;
       this.glow = 1;
       this.unseen = !1;
@@ -9981,21 +10079,21 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
       this.clock = 0;
       this.tongueKind = "emboss";
       this.tongueOn = !1;
-      this.old = new THREE.WebGLRenderTarget(4, 4, O0);
+      this.old = new THREE.WebGLRenderTarget(4, 4, GRADE_TARGET_OPTIONS);
       this.wipe = 1;
       this.glowOff = !1;
       this.lensOff = !1;
       this.lite = !1;
       let t = (n, s, r = {}) =>
         new THREE.ShaderMaterial({
-          vertexShader: HC,
+          vertexShader: fullscreenVert2,
           fragmentShader: n,
           uniforms: s,
           defines: r,
           depthTest: !1,
           depthWrite: !1,
         });
-      (this.mats.bright = t(zC, {
+      (this.mats.bright = t(brightPassFrag, {
         tSrc: {
           value: null,
         },
@@ -10006,7 +10104,7 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
           value: 0.08,
         },
       })),
-        (this.mats.down = t(VC, {
+        (this.mats.down = t(bloomDownFrag, {
           tSrc: {
             value: null,
           },
@@ -10014,7 +10112,7 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
             value: new THREE.Vector2(),
           },
         })),
-        (this.mats.up = t(GC, {
+        (this.mats.up = t(bloomUpFrag, {
           tSrc: {
             value: null,
           },
@@ -10022,7 +10120,7 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
             value: new THREE.Vector2(),
           },
         })),
-        (this.mats.final = t(id, {
+        (this.mats.final = t(gradeFinalFrag, {
           tSrc: {
             value: null,
           },
@@ -10075,18 +10173,18 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
             value: 1,
           },
           uBH: {
-            value: new Float32Array(2 * (Yi + 1)),
+            value: new Float32Array(2 * (BAND_HARMONICS + 1)),
           },
           uBL: {
-            value: new Float32Array(2 * (Yi + 1)),
+            value: new Float32Array(2 * (BAND_HARMONICS + 1)),
           },
         })),
-        (this.mats.wiping = t(id, this.mats.final.uniforms, {
+        (this.mats.wiping = t(gradeFinalFrag, this.mats.final.uniforms, {
           HAS_WIPE: "",
         })),
         (this.mk = t),
-        (this.mats.tongue = t(id, this.mats.final.uniforms, sd[this.tongueKind])),
-        (this.mats.copy = t(WC, {
+        (this.mats.tongue = t(gradeFinalFrag, this.mats.final.uniforms, TONGUE_DEFINES[this.tongueKind])),
+        (this.mats.copy = t(copyFrag, {
           tSrc: {
             value: null,
           },
@@ -10094,7 +10192,7 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
         (this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.final)),
         (this.quad.frustumCulled = !1),
         this.scene.add(this.quad);
-      for (let n = 0; n <= N0; n++) this.chain.push(new THREE.WebGLRenderTarget(4, 4, O0));
+      for (let n = 0; n <= BLOOM_LEVELS; n++) this.chain.push(new THREE.WebGLRenderTarget(4, 4, GRADE_TARGET_OPTIONS));
     }
     setLight(e) {
       this.glow = 1 + (0.18 - 1) * e;
@@ -10102,7 +10200,7 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
       this.mats.bright.uniforms.uThreshold.value = t;
       let n = this.mats.bright.uniforms.uKnee.value,
         s = Math.min(Math.max(1 - t + n, 0), 2 * n);
-      (this.unseen = Ae && Math.max((s * s) / (4 * n + 1e-4), 1 - t) * (0.38 + 0.3) * this.glow < 0.5 / 255),
+      (this.unseen = COARSE && Math.max((s * s) / (4 * n + 1e-4), 1 - t) * (0.38 + 0.3) * this.glow < 0.5 / 255),
         (this.mats.final.uniforms.uVignette.value = 0.22 + (0.1 - 0.22) * e);
     }
     get materials() {
@@ -10118,12 +10216,12 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
     tongue(e) {
       this.mats.final.uniforms.uNeon.value = e === "matte" ? 0 : 1;
       let t = this.mats.tongue,
-        n = JSON.stringify(sd[e]) === JSON.stringify(sd[this.tongueKind]);
+        n = JSON.stringify(TONGUE_DEFINES[e]) === JSON.stringify(TONGUE_DEFINES[this.tongueKind]);
       return (
         (this.tongueKind = e),
         n
           ? null
-          : ((this.mats.tongue = this.mk(id, this.mats.final.uniforms, sd[e])),
+          : ((this.mats.tongue = this.mk(gradeFinalFrag, this.mats.final.uniforms, TONGUE_DEFINES[e])),
             this.quad.material !== t ? t.dispose() : (this.quad.material = this.mats.tongue),
             this.mats.tongue)
       );
@@ -10194,10 +10292,10 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
         n = !this.glowOff && !this.lite && !this.unseen;
       if (n) {
         this.pass(this.mats.bright, this.target.texture, t[0]);
-        for (let l = 1; l <= N0; l++) this.pass(this.mats.down, t[l - 1].texture, t[l], t[l - 1]);
-        for (let l = N0 - 1; l >= 0; l--) this.pass(this.mats.up, t[l + 1].texture, t[l], t[l + 1]);
+        for (let l = 1; l <= BLOOM_LEVELS; l++) this.pass(this.mats.down, t[l - 1].texture, t[l], t[l - 1]);
+        for (let l = BLOOM_LEVELS - 1; l >= 0; l--) this.pass(this.mats.up, t[l + 1].texture, t[l], t[l + 1]);
       }
-      let s = oe ? 0 : this.energy,
+      let s = REDUCED ? 0 : this.energy,
         r = this.mats.final.uniforms;
       (r.tSrc.value = this.target.texture),
         (r.tBloom.value = t[0].texture),
@@ -10208,15 +10306,18 @@ void main() { gl_FragColor = texture2D(tSrc, vUv); }
         (this.clock += e),
         this.clock > 1 / 24 && ((this.clock = 0), (this.frame = (this.frame + 1) % 997)),
         (r.uFrame.value = this.frame),
-        (r.uWipe.value = oe ? 1 : this.wipe),
+        (r.uWipe.value = REDUCED ? 1 : this.wipe),
         (this.quad.material =
           r.uWipe.value < 1 ? (this.tongueOn ? this.mats.tongue : this.mats.wiping) : this.mats.final),
         this.renderer.setRenderTarget(null),
         this.renderer.render(this.scene, this.cam);
     }
   };
-var nb = new WeakMap();
-function rl(i, e) {
+/**
+ * PART 6. Veil orb (loader band/ring) class and its shader; theme storage helpers; ink reveal map (text rising from below); renderer creation, pixel-ratio budget, GL-loss and film-sparing recovery with reload; render targets, warm-up of all programs, sheet/ink slots and pre-printed page cache; sheet buttons reveal; theme state, theme wipe, theme icon and switch; language switch; sound button bars.
+ */
+var flipTimelines = new WeakMap();
+function setFlipLabel(i, e) {
   i.setAttribute("aria-label", e);
   let t = i.querySelector(".flip");
   if (!t) {
@@ -10230,7 +10331,7 @@ function rl(i, e) {
     return;
   }
   if (i.dataset.word === e) return;
-  if (((i.dataset.word = e), nb.get(i)?.kill(), oe)) {
+  if (((i.dataset.word = e), flipTimelines.get(i)?.kill(), REDUCED)) {
     (t.textContent = e),
       gsap.set(t, {
         scaleY: 1,
@@ -10238,7 +10339,7 @@ function rl(i, e) {
     return;
   }
   let n = t;
-  nb.set(
+  flipTimelines.set(
     i,
     gsap
       .timeline()
@@ -10255,18 +10356,18 @@ function rl(i, e) {
       }),
   );
 }
-var qC = 0.9,
-  XC = 0.12,
-  ib = 44,
-  $C = 72,
-  YC = 5,
-  KC = `
+var ORB_RISE_TIME = 0.9,
+  ORB_RADIUS_PER_MIN_SIDE = 0.12,
+  ORB_RADIUS_MIN = 44,
+  ORB_RADIUS_MAX = 72,
+  ORB_CANVAS_PER_RADIUS = 5,
+  orbQuadVert = `
 attribute vec2 aQ;
 void main() {
   gl_Position = vec4(aQ, 0.0, 1.0);
 }
 `,
-  ZC =
+  orbBandSheetFrag =
     `
 precision highp float;
 uniform vec2 uC;       // its middle (the canvas's px, y up)
@@ -10280,9 +10381,9 @@ uniform float uAmp;    // how high it all stands (0: a flat sheet)
 uniform float uFade;   // all of it (going)
 uniform vec2 uHole;    // the opening in its middle (px; 0: none), and what is left inside it
 ` +
-    td +
-    nd +
-    tb +
+    bandAtGlsl +
+    softReliefFinishGlsl +
+    ripplesGlsl +
     `
 // the sheet at p (the band's radius at rest 1): x its height, yz its slope
 // (worked out with it, not read again a pixel to each side: four times the
@@ -10303,17 +10404,17 @@ vec3 sheet(vec2 p) {
   // its sides as soft as a swell's
   float v = 0.4 + B.x;
   float sink = uLight < 0.5 ? min(v, 0.0) : 0.0;
-  float ease = 1.0 - sink / ${Pn(ed)};
-  float A = ${Pn(nl)} * v / ease * uBlow;
-  float dA = ${Pn(nl)} * B.y / (ease * ease) * uBlow;
+  float ease = 1.0 - sink / ${glslFloat(DENT_FLOOR_DEPTH)};
+  float A = ${glslFloat(BAND_HEIGHT)} * v / ease * uBlow;
+  float dA = ${glslFloat(BAND_HEIGHT)} * B.y / (ease * ease) * uBlow;
   float rs = min(uRad, 1.0);
   float r0 = uRad + rs * B.z;
   float dr0 = rs * B.w;
   float w0 = 0.19 * (0.6 + 0.4 * uBlow) * (0.4 + 0.6 * rs);
   // (broader from where it goes below the sheet: no kink in the sheet for it,
   // its height nought there)
-  float w = w0 * (1.0 + 0.35 * B.x - ${Pn(sl)} * sink);
-  float dw = w0 * (0.35 - (sink < 0.0 ? ${Pn(sl)} : 0.0)) * B.y;
+  float w = w0 * (1.0 + 0.35 * B.x - ${glslFloat(DENT_BROADEN)} * sink);
+  float dw = w0 * (0.35 - (sink < 0.0 ? ${glslFloat(DENT_BROADEN)} : 0.0)) * B.y;
   float x = (r - r0) / w;
   float e = exp(-x * x);
   // (and the sheet about it drawn with it, broadly, outwards only: up about
@@ -10364,7 +10465,7 @@ void main() {
   gl_FragColor = vec4(T - uBg * (1.0 - al), al) * m;
 }
 `,
-  ad = class {
+  VeilOrb = class {
     constructor(e, t, n) {
       this.band = n;
       this.bg = [0, 0, 0];
@@ -10372,7 +10473,7 @@ void main() {
       this.u = {};
       this.W = 1;
       this.H = 1;
-      this.R = ib;
+      this.R = ORB_RADIUS_MIN;
       this.k = 1;
       this.t = 0;
       this.rode = -1;
@@ -10396,8 +10497,8 @@ void main() {
       this.bg = r.slice(0, 3).map((l) => parseFloat(l) / 255);
       let a = s.createProgram();
       for (let [l, c] of [
-        [s.VERTEX_SHADER, KC],
-        [s.FRAGMENT_SHADER, ZC],
+        [s.VERTEX_SHADER, orbQuadVert],
+        [s.FRAGMENT_SHADER, orbBandSheetFrag],
       ]) {
         let h = s.createShader(l);
         s.shaderSource(h, c), s.compileShader(h), s.attachShader(a, h);
@@ -10428,9 +10529,11 @@ void main() {
       if (!this.gl || this.done) return;
       (this.W = e),
         (this.H = t),
-        (this.R = Math.round(Math.min(Math.max(Math.min(e, t) * XC, ib), $C))),
+        (this.R = Math.round(
+          Math.min(Math.max(Math.min(e, t) * ORB_RADIUS_PER_MIN_SIDE, ORB_RADIUS_MIN), ORB_RADIUS_MAX),
+        )),
         (this.k = Math.min(window.devicePixelRatio || 1, 2));
-      let n = Math.round(this.R * YC),
+      let n = Math.round(this.R * ORB_CANVAS_PER_RADIUS),
         s = this.el.style;
       (s.width = s.height = `${n}px`),
         (s.left = `${Math.round((e - n) / 2)}px`),
@@ -10446,22 +10549,22 @@ void main() {
     update(e, t) {
       let n = this.gl;
       if (this.done || !n || !this.prog) return;
-      if (this.rode >= 0 && ((this.rode += e), this.rode > Nc)) {
+      if (this.rode >= 0 && ((this.rode += e), this.rode > VEIL_RIDE_SECONDS)) {
         this.done = !0;
         return;
       }
-      oe || (this.t += e);
+      REDUCED || (this.t += e);
       let s = this.band.quick,
-        r = oe ? 1 : Oe(Ut(this.t / qC)),
-        a = 1 + (tl - 1) * s,
+        r = REDUCED ? 1 : smooth(clamp01(this.t / ORB_RISE_TIME)),
+        a = 1 + (VEIL_RING_REST_RADIUS - 1) * s,
         o = 1,
         l = 0,
         c = 1;
       this.rode >= 0 &&
         ((l = t * (Math.hypot(this.W, this.H) / 2 + 0.25 * this.H)),
-        (a = l / this.R + tl),
-        (c = 1 - Oe(Ut(this.rode / 0.25))),
-        (o = 1 - Oe(Ut(this.rode / Nc))));
+        (a = l / this.R + VEIL_RING_REST_RADIUS),
+        (c = 1 - smooth(clamp01(this.rode / 0.25))),
+        (o = 1 - smooth(clamp01(this.rode / VEIL_RIDE_SECONDS))));
       let h = this.el.width,
         u = this.k,
         f = this.u;
@@ -10476,7 +10579,7 @@ void main() {
         n.uniform2fv(f.uBL, this.band.line),
         n.uniform4fv(f.uImp, this.band.imp),
         n.uniform1f(f.uRad, a),
-        n.uniform1f(f.uBlow, 1 + il * s),
+        n.uniform1f(f.uBlow, 1 + BAND_BLOW_GAIN * s),
         n.uniform1f(f.uAmp, r),
         n.uniform1f(f.uFade, o),
         n.uniform2f(f.uHole, l * u, c),
@@ -10486,27 +10589,27 @@ void main() {
       this.el.remove(), (this.gl = null);
     }
   };
-var rb = "theme",
-  ab = "(prefers-color-scheme: light)",
-  sb = (i) => (i ? "light" : "dark"),
-  JC = () => window.matchMedia(ab).matches;
-function ob(i) {
+var THEME_STORAGE_KEY = "theme",
+  LIGHT_SCHEME_QUERY = "(prefers-color-scheme: light)",
+  themeWord = (i) => (i ? "light" : "dark"),
+  systemPrefersLight = () => window.matchMedia(LIGHT_SCHEME_QUERY).matches;
+function rememberThemeChoice(i) {
   try {
-    localStorage.setItem(rb, `${sb(i)}/${sb(JC())}`);
+    localStorage.setItem(THEME_STORAGE_KEY, `${themeWord(i)}/${themeWord(systemPrefersLight())}`);
   } catch {}
 }
-function lb(i) {
-  window.matchMedia(ab).addEventListener("change", (e) => {
+function onSystemThemeChange(i) {
+  window.matchMedia(LIGHT_SCHEME_QUERY).addEventListener("change", (e) => {
     try {
-      localStorage.removeItem(rb);
+      localStorage.removeItem(THEME_STORAGE_KEY);
     } catch {}
     i(e.matches);
   });
 }
-var Wa = 2,
-  jC = 100,
-  cb = (i) => Math.max(0, Math.min(255, Math.round(i * jC))),
-  Oc = class {
+var REVEAL_CELL_PX = 2,
+  REVEAL_TIME_SCALE = 100,
+  revealTimeToByte = (i) => Math.max(0, Math.min(255, Math.round(i * REVEAL_TIME_SCALE))),
+  InkRevealMap = class {
     constructor() {
       this.data = new Uint8Array(4);
       this.w = 1;
@@ -10531,8 +10634,8 @@ var Wa = 2,
       );
     }
     resize(e, t) {
-      let n = Math.max(1, Math.ceil(e / Wa)),
-        s = Math.max(1, Math.ceil(t / Wa));
+      let n = Math.max(1, Math.ceil(e / REVEAL_CELL_PX)),
+        s = Math.max(1, Math.ceil(t / REVEAL_CELL_PX));
       (n === this.w && s === this.h) ||
         ((this.w = n),
         (this.h = s),
@@ -10551,15 +10654,15 @@ var Wa = 2,
     }
     put(e, t, n, s, r, a, o, l, c) {
       let { w: h, h: u, data: f } = this,
-        d = Math.max(0, Math.floor(e / Wa)),
-        m = Math.min(h, Math.ceil(n / Wa)),
-        g = Math.max(0, Math.floor(t / Wa)),
-        p = Math.min(u, Math.ceil(s / Wa)),
-        v = cb(o),
+        d = Math.max(0, Math.floor(e / REVEAL_CELL_PX)),
+        m = Math.min(h, Math.ceil(n / REVEAL_CELL_PX)),
+        g = Math.max(0, Math.floor(t / REVEAL_CELL_PX)),
+        p = Math.min(u, Math.ceil(s / REVEAL_CELL_PX)),
+        v = revealTimeToByte(o),
         _ = Math.max(0, Math.min(255, Math.round(l * 10))),
         T = Math.max(1, n - e);
       for (let y = d; y < m; y++) {
-        let b = cb(r + (a * Math.max(0, (y + 0.5) * Wa - e)) / T);
+        let b = revealTimeToByte(r + (a * Math.max(0, (y + 0.5) * REVEAL_CELL_PX - e)) / T);
         for (let w = g; w < p; w++) {
           let M = (w * h + y) * 4;
           (f[M] = b), (f[M + 1] = v), (f[M + 2] = _), (f[M + 3] = c);
@@ -10652,7 +10755,7 @@ var Wa = 2,
       return (this.tex.needsUpdate = !0), (this.end = l);
     }
     play(e = 0) {
-      if ((gsap.killTweensOf(this), oe)) {
+      if ((gsap.killTweensOf(this), REDUCED)) {
         (this.t = 1e3),
           gsap.fromTo(
             this,
@@ -10681,17 +10784,17 @@ var Wa = 2,
         gsap.to(this, {
           fade: 0,
           lift: -4,
-          duration: (oe ? 120 : e) / 1e3,
+          duration: (REDUCED ? 120 : e) / 1e3,
           ease: "power2.in",
         });
     }
   };
-var Ve = (i) => document.querySelector(i);
-vm(ss);
-xm();
-var Zs = !1,
-  rn = null,
-  pt = (() => {
+var queryOne = (i) => document.querySelector(i);
+setLanguage(language);
+translateDom();
+var DEBUG_GL = !1,
+  report = null,
+  renderer = (() => {
     try {
       return new THREE.WebGLRenderer({
         antialias: !1,
@@ -10700,249 +10803,272 @@ var Zs = !1,
         powerPreference: "high-performance",
       });
     } catch (i) {
-      if (rn) {
+      if (report) {
         let e = "no reason given",
           t = document.createElement("canvas");
         t.addEventListener("webglcontextcreationerror", (s) => (e = s.statusMessage || e));
         let n = t.getContext("webgl2") ? "webgl2 ok" : t.getContext("webgl") ? "webgl1 only" : "no webgl";
-        rn.note("no 3D", 0, `${String(i?.message ?? i)} \xB7 ${n} \xB7 ${e}`), rn.start();
+        report.note("no 3D", 0, `${String(i?.message ?? i)} \xB7 ${n} \xB7 ${e}`), report.start();
       }
       throw i;
     }
   })();
-pt.autoClear = !1;
-pt.debug.checkShaderErrors = Zs;
-pt.capabilities.getMaxAnisotropy();
-var Hb = Math.max(1, window.innerWidth * window.innerHeight || screen.width * screen.height),
-  QC = (i) => Math.max(1, Math.floor(Math.sqrt(i / Hb) * 4) / 4),
-  Ms = Math.min(window.devicePixelRatio || 1, 2, Ae ? Math.max(1.5, Math.sqrt(32e5 / Hb)) : 2),
-  pl = Math.min(window.devicePixelRatio || 1, 2),
-  Za = Ae ? 1 : Math.max(1, pl * 0.75),
-  an = Ae ? Math.min(pl, 1.75, QC(24e5)) : pl,
-  zb = "holm-dpr-105",
-  Vb = 0;
-if (Ae && !Zs)
+renderer.autoClear = !1;
+renderer.debug.checkShaderErrors = DEBUG_GL;
+renderer.capabilities.getMaxAnisotropy();
+var screenPixels = Math.max(1, window.innerWidth * window.innerHeight || screen.width * screen.height),
+  dprForPixelBudget = (i) => Math.max(1, Math.floor(Math.sqrt(i / screenPixels) * 4) / 4),
+  dprInitial = Math.min(window.devicePixelRatio || 1, 2, COARSE ? Math.max(1.5, Math.sqrt(32e5 / screenPixels)) : 2),
+  dprDevice = Math.min(window.devicePixelRatio || 1, 2),
+  dprMin = COARSE ? 1 : Math.max(1, dprDevice * 0.75),
+  dprMax = COARSE ? Math.min(dprDevice, 1.75, dprForPixelBudget(24e5)) : dprDevice,
+  DPR_STORAGE_KEY = "holm-dpr-105",
+  dprRemembered = 0;
+if (COARSE && !DEBUG_GL)
   try {
-    let i = parseFloat(localStorage.getItem(zb) || "");
-    i >= Za && i <= an && ((Vb = i), (an = Math.min(an, i + 0.25))),
+    let i = parseFloat(localStorage.getItem(DPR_STORAGE_KEY) || "");
+    i >= dprMin && i <= dprMax && ((dprRemembered = i), (dprMax = Math.min(dprMax, i + 0.25))),
       localStorage.removeItem("holm-dpr-78"),
       localStorage.removeItem("holm-dpr-83");
   } catch {}
-var hg = () => {
-  if (Ae)
+var rememberDprMax = () => {
+  if (COARSE)
     try {
-      localStorage.setItem(zb, String(an));
+      localStorage.setItem(DPR_STORAGE_KEY, String(dprMax));
     } catch {}
 };
-pt.setPixelRatio(Ms);
-pt.domElement.setAttribute("aria-hidden", "true");
-Ve("#gl").appendChild(pt.domElement);
-Fx(pt);
-var Ka = {
+renderer.setPixelRatio(dprInitial);
+renderer.domElement.setAttribute("aria-hidden", "true");
+queryOne("#gl").appendChild(renderer.domElement);
+setUploadRenderer(renderer);
+var GL_LOST = {
     key: "holm-gl-lost",
     wait: 1.5,
     most: 1,
     within: 6e5,
     settled: 8,
   },
-  vd = !1,
-  Gc = {
+  glLostNow = !1,
+  SPARE = {
     key: "holm-films-spare-3",
     for: 864e5,
     most: 2,
   },
-  br = (() => {
+  spared = (() => {
     try {
       // (round 118) for this visit only (the reloads it makes keep it): a new visit starts with every film
-      let i = JSON.parse(sessionStorage.getItem(Gc.key) || "null");
-      return i && Date.now() - i.at < Gc.for ? Math.min(Gc.most, i.n) : 0;
+      let i = JSON.parse(sessionStorage.getItem(SPARE.key) || "null");
+      return i && Date.now() - i.at < SPARE.for ? Math.min(SPARE.most, i.n) : 0;
     } catch {
       return 0;
     }
   })(),
-  cl = !1;
-function e3() {
-  if (br >= Gc.most || cl) return cl;
+  sparing = !1;
+function spareFilms() {
+  if (spared >= SPARE.most || sparing) return sparing;
   try {
     sessionStorage.setItem(
-      Gc.key,
+      SPARE.key,
       JSON.stringify({
-        n: br + 1,
+        n: spared + 1,
         at: Date.now(),
       }),
     ),
-      (cl = !0);
+      (sparing = !0);
   } catch {}
-  return cl;
+  return sparing;
 }
-if (rn) {
-  let i = pt.getContext(),
+if (report) {
+  let i = renderer.getContext(),
     e = i.getExtension("WEBGL_debug_renderer_info");
-  (rn.gpu = String(i.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : i.RENDERER))), br && rn.note("films spared", br);
+  (report.gpu = String(i.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : i.RENDERER))),
+    spared && report.note("films spared", spared);
 }
-var hl = rn ? $g(pt.getContext(), `r114-46-g536571f-dirty chromium-desk ${dh} spare ${br}`) : null,
-  W0 = 0;
-function hb() {
-  if (!rn) return location.reload();
-  rn.note("reload", 0, cl ? `films spared ${br + 1}` : ""),
-    Promise.race([rn.start().then(() => rn.flushNow()), new Promise((i) => setTimeout(i, 4e3))]).finally(() =>
+var glBox = report
+    ? blackBox(renderer.getContext(), `r114-46-g536571f-dirty chromium-desk ${CHROMIUM_DESK} spare ${spared}`)
+    : null,
+  glSettledSince = 0;
+function reload() {
+  if (!report) return location.reload();
+  report.note("reload", 0, sparing ? `films spared ${spared + 1}` : ""),
+    Promise.race([report.start().then(() => report.flushNow()), new Promise((i) => setTimeout(i, 4e3))]).finally(() =>
       location.reload(),
     );
 }
-var k0 = !1;
-function ug() {
-  if (k0) return;
-  if (cl) return (k0 = !0), void hb();
-  if (!W0 || performance.now() - W0 < Ka.settled * 1e3) return;
+var reloadStarted = !1;
+function afterGlLost() {
+  if (reloadStarted) return;
+  if (sparing) return (reloadStarted = !0), void reload();
+  if (!glSettledSince || performance.now() - glSettledSince < GL_LOST.settled * 1e3) return;
   let i = [];
   try {
     if (
-      ((i = JSON.parse(sessionStorage.getItem(Ka.key) || "[]").filter((e) => Date.now() - e < Ka.within)),
-      i.length >= Ka.most)
+      ((i = JSON.parse(sessionStorage.getItem(GL_LOST.key) || "[]").filter((e) => Date.now() - e < GL_LOST.within)),
+      i.length >= GL_LOST.most)
     )
       return;
-    sessionStorage.setItem(Ka.key, JSON.stringify([...i, Date.now()]));
+    sessionStorage.setItem(GL_LOST.key, JSON.stringify([...i, Date.now()]));
   } catch {}
-  (k0 = !0), hb();
+  (reloadStarted = !0), reload();
 }
-pt.domElement.addEventListener("webglcontextlost", (i) => {
+renderer.domElement.addEventListener("webglcontextlost", (i) => {
   i.preventDefault(),
-    (vd = !0),
-    rn?.note("gl lost", 0),
-    hl && rn?.note("gl box", 0, hl.dump()),
-    rn?.start(),
-    !document.hidden && Ss.some((e) => e && !e.video.paused) && e3() && rn?.note("films spared", br + 1),
-    document.hidden || setTimeout(() => vd && ug(), Ka.wait * 1e3);
+    (glLostNow = !0),
+    report?.note("gl lost", 0),
+    glBox && report?.note("gl box", 0, glBox.dump()),
+    report?.start(),
+    !document.hidden &&
+      cardFilms.some((e) => e && !e.video.paused) &&
+      spareFilms() &&
+      report?.note("films spared", spared + 1),
+    document.hidden || setTimeout(() => glLostNow && afterGlLost(), GL_LOST.wait * 1e3);
 });
-pt.domElement.addEventListener("webglcontextrestored", () => ug());
+renderer.domElement.addEventListener("webglcontextrestored", () => afterGlLost());
 document.addEventListener("visibilitychange", () => {
-  !document.hidden && vd && setTimeout(() => vd && ug(), Ka.wait * 1e3);
+  !document.hidden && glLostNow && setTimeout(() => glLostNow && afterGlLost(), GL_LOST.wait * 1e3);
 });
-var fe = window.innerWidth,
-  me = window.innerHeight,
-  ml = new Qf(oe),
-  Es = new ad(Ve(".v-orb"), document.documentElement.dataset.look === "light", ml);
-Ve(".v-orb").addEventListener("webglcontextlost", () => {
-  rn?.note("orb lost", 0), rn?.start();
+var W = window.innerWidth,
+  H4 = window.innerHeight,
+  orbBand = new LoaderBand(REDUCED),
+  veilOrb = new VeilOrb(queryOne(".v-orb"), document.documentElement.dataset.look === "light", orbBand);
+queryOne(".v-orb").addEventListener("webglcontextlost", () => {
+  report?.note("orb lost", 0), report?.start();
 });
-rn && setTimeout(() => !tn && void rn.start(), 8e3);
-var Ji = new THREE.WebGLRenderTarget(4, 4, {
-    samples: Ae ? 0 : pl >= 1.75 ? 2 : 4,
+report && setTimeout(() => !unveiled && void report.start(), 8e3);
+var sceneTarget = new THREE.WebGLRenderTarget(4, 4, {
+    samples: COARSE ? 0 : dprDevice >= 1.75 ? 2 : 4,
   }),
-  hs = new THREE.WebGLRenderTarget(4, 4, {
-    samples: Ae ? 0 : 2,
+  compositeTarget = new THREE.WebGLRenderTarget(4, 4, {
+    samples: COARSE ? 0 : 2,
     depthBuffer: !1,
   }),
-  mr = Ae
+  compositeTargetPlain = COARSE
     ? new THREE.WebGLRenderTarget(4, 4, {
         samples: 0,
         depthBuffer: !1,
       })
-    : hs,
-  ub = () => (Di ? mr : hs),
-  xd = !1,
-  Gb = 0,
-  $c = !Ae || Zs,
-  Wb = () => !1,
-  t3 = 0,
-  Y = new Sf(
-    pt,
+    : compositeTarget,
+  currentCompositeTarget = () => (listOpen ? compositeTargetPlain : compositeTarget),
+  warmedUp = !1,
+  veilFrames = 0,
+  picturesSettled = !COARSE || DEBUG_GL,
+  picturesAllReady = () => !1,
+  pictureWaitSeconds = 0,
+  ribbon = new RibbonScene(
+    renderer,
     () =>
-      void n3().then(() => {
-        (xd = !0), $c || rg(), Zs && ag();
+      void warmUpAll().then(() => {
+        (warmedUp = !0), picturesSettled || loadPictures(), DEBUG_GL && unveil();
       }),
   ),
-  fb = () => new Promise((i) => requestAnimationFrame(() => i()));
-async function n3() {
-  await Bx();
-  let i = Ct.materials;
-  await Xx(
-    pt,
-    hs,
+  nextFrame = () => new Promise((i) => requestAnimationFrame(() => i()));
+async function warmUpAll() {
+  await whenUploadsDrained();
+  let i = themeWipe.materials;
+  await compileShaderVariants(
+    renderer,
+    compositeTarget,
     [
-      ...Y.materials,
-      ...kt.materials,
-      ...pr.materials,
-      ...Ze.materials,
-      ...Me.materials,
-      ...ji.materials,
-      Vx(),
+      ...ribbon.materials,
+      ...list.materials,
+      ...compositor.materials,
+      ...press.materials,
+      ...sheet.materials,
+      ...sheet2.materials,
+      uploadMaterial(),
       ...i.toTarget,
     ],
     i.toScreen,
   ),
-    hl?.mark("compiled");
+    glBox?.mark("compiled");
   let e = 0;
   for (let t of [
-    () => kt.render(),
-    () => Ae && Y.warm(Ji),
-    () => Y.warmPick(),
-    () => pr.render(pt, fe, me, 0, hs, !0),
-    () => pr.render(pt, fe, me, 0, hs, !1),
-    () => mr !== hs && pr.render(pt, fe, me, 0, mr, !0),
-    () => mr !== hs && pr.render(pt, fe, me, 0, mr, !1),
-    () => Me.warm(hs),
-    () => Ae && Me.warm(Ji),
-    () => Ze.warm(Ji.texture, Mn.tex, Ct.target, hl ? (n) => hl.mark(`press ${n}`) : void 0),
-    () => Ct.copy(Mn.tex, Ct.old),
-    () => $a(),
-    () => $a(),
-    () => $a(),
-    () => $a(),
-    () => $a(),
-    () => $a(),
+    () => list.render(),
+    () => COARSE && ribbon.warm(sceneTarget),
+    () => ribbon.warmPick(),
+    () => compositor.render(renderer, W, H4, 0, compositeTarget, !0),
+    () => compositor.render(renderer, W, H4, 0, compositeTarget, !1),
+    () => compositeTargetPlain !== compositeTarget && compositor.render(renderer, W, H4, 0, compositeTargetPlain, !0),
+    () => compositeTargetPlain !== compositeTarget && compositor.render(renderer, W, H4, 0, compositeTargetPlain, !1),
+    () => sheet.warm(compositeTarget),
+    () => COARSE && sheet.warm(sceneTarget),
+    () =>
+      press.warm(sceneTarget.texture, uiInk.tex, themeWipe.target, glBox ? (n) => glBox.mark(`press ${n}`) : void 0),
+    () => themeWipe.copy(uiInk.tex, themeWipe.old),
+    () => allocateTargetStep(),
+    () => allocateTargetStep(),
+    () => allocateTargetStep(),
+    () => allocateTargetStep(),
+    () => allocateTargetStep(),
+    () => allocateTargetStep(),
     () => {
-      for (let n of wr) {
+      for (let n of sheetSlots) {
         n.ink.update(0);
-        for (let s of [n.ink.tex, n.un.tex]) pt.initTexture(s), ac(s);
+        for (let s of [n.ink.tex, n.un.tex]) renderer.initTexture(s), drawTextureOnce(s);
       }
-      Lt && (pt.initTexture(us.tex), ac(us.tex));
+      inkSheets && (renderer.initTexture(uiReveal.tex), drawTextureOnce(uiReveal.tex));
     },
-    () => void Et.prepare(),
+    () => void soundtrack.prepare(),
   ])
-    await fb(), t(), hl?.mark(`warm ${e++}`);
-  if ((await Promise.race([Et.prepare(), new Promise((t) => setTimeout(t, 4e3))]), Lt)) {
+    await nextFrame(), t(), glBox?.mark(`warm ${e++}`);
+  if ((await Promise.race([soundtrack.prepare(), new Promise((t) => setTimeout(t, 4e3))]), inkSheets)) {
     await document.fonts?.ready;
     let t = Math.max(
         0,
-        tt.findIndex((r) => r.slug === vg),
+        PROJECTS.findIndex((r) => r.slug === initialHash),
       ),
-      n = tt.length,
+      n = PROJECTS.length,
       s = (r) => Math.min((((r - t) % n) + n) % n, (((t - r) % n) + n) % n);
-    for (let r of [...tt].sort((a, o) => s(tt.indexOf(a)) - s(tt.indexOf(o)))) await fb(), fg(r);
+    for (let r of [...PROJECTS].sort((a, o) => s(PROJECTS.indexOf(a)) - s(PROJECTS.indexOf(o))))
+      await nextFrame(), preprintProject(r);
   }
 }
-var kt = new Rf(
-    pt,
-    (i, e, t) => ci(() => sh(i, e, t))(),
-    (i) => Et.note(i),
+var list = new FullListView(
+    renderer,
+    (i, e, t) => afterDrive(() => closeFullList(i, e, t))(),
+    (i) => soundtrack.note(i),
   ),
-  Me = new el(pt),
-  ji = new el(pt, "sheet2"),
-  fs = !1,
-  pr = new Tf(Ji.texture, kt.rt.texture),
-  Ze = new Jf(pt, Ae),
-  qb = !oe && (!Zs || /[?&]intro\b/.test(location.search)),
-  Xb = qb && Ae;
-Xb && (Ze.inkIn = 0);
-var Ct = new rd(pt),
-  i3 = [...document.querySelectorAll(".sheet .sh-ring")],
-  Lt = Ae,
-  Mn = new Va(
-    Lt
-      ? [Ve("#ring"), Ve(".nl-field"), Ve("#ui"), Ve("#ui-look"), Ve("#ui-sound"), Ve("#film-ui")]
-      : [Ve("#ring"), Ve("#sheet"), Ve("#sheet2"), Ve("#ui"), Ve("#ui-sound"), ...i3, Ve("#film-ui")],
+  sheet = new SheetPage(renderer),
+  sheet2 = new SheetPage(renderer, "sheet2"),
+  pageTurning = !1,
+  compositor = new PortalPass(sceneTarget.texture, list.rt.texture),
+  press = new PageCompositor(renderer, COARSE),
+  introEnabled = !REDUCED && (!DEBUG_GL || /[?&]intro\b/.test(location.search)),
+  introInkHidden = introEnabled && COARSE;
+introInkHidden && (press.inkIn = 0);
+var themeWipe = new Grade(renderer),
+  sheetRingEls = [...document.querySelectorAll(".sheet .sh-ring")],
+  inkSheets = COARSE,
+  uiInk = new InkPrinter(
+    inkSheets
+      ? [
+          queryOne("#ring"),
+          queryOne(".nl-field"),
+          queryOne("#ui"),
+          queryOne("#ui-look"),
+          queryOne("#ui-sound"),
+          queryOne("#film-ui"),
+        ]
+      : [
+          queryOne("#ring"),
+          queryOne("#sheet"),
+          queryOne("#sheet2"),
+          queryOne("#ui"),
+          queryOne("#ui-sound"),
+          ...sheetRingEls,
+          queryOne("#film-ui"),
+        ],
   ),
-  wr = Lt
-    ? [Ve("#sheet"), Ve("#sheet2")].map((i) => {
-        let e = new Va([i, i.querySelector(".sh-ring")]);
+  sheetSlots = inkSheets
+    ? [queryOne("#sheet"), queryOne("#sheet2")].map((i) => {
+        let e = new InkPrinter([i, i.querySelector(".sh-ring")]);
         return (
           (e.budget = 3e5),
           {
             el: i,
             ink: e,
             tex: e.tex,
-            un: new Oc(),
+            un: new InkRevealMap(),
             clip: null,
             rad: 0,
             off: [0, 0],
@@ -10954,29 +11080,29 @@ var Ct = new rd(pt),
         );
       })
     : [],
-  pa = (i) => wr.find((e) => e.el === i),
-  us = new Oc(),
-  Fd = [Mn, ...wr.map((i) => i.ink)];
-Lt && (Mn.budget = 4e4);
-Mn.neon = !Lt;
-var $b = Ve(".nl-field"),
-  yd = {
+  slotOfSheet = (i) => sheetSlots.find((e) => e.el === i),
+  uiReveal = new InkRevealMap(),
+  allInks = [uiInk, ...sheetSlots.map((i) => i.ink)];
+inkSheets && (uiInk.budget = 4e4);
+uiInk.neon = !inkSheets;
+var newsletterField = queryOne(".nl-field"),
+  dashStyle = {
     lw: 1.5,
     glow: 1,
   };
-if (!Lt) for (let i of [Me, ji]) i.printRing = (e, t) => Mn.dash(e, t);
-for (let i of Fd) i.renderer = pt;
-function _r(i, e, t = 0, n = [0, 0]) {
-  let s = pa(i);
-  if (!s) return Mn.clipTo(i, e, t, e?.bow ?? 0);
+if (!inkSheets) for (let i of [sheet, sheet2]) i.printRing = (e, t) => uiInk.dash(e, t);
+for (let i of allInks) i.renderer = renderer;
+function clipInkTo(i, e, t = 0, n = [0, 0]) {
+  let s = slotOfSheet(i);
+  if (!s) return uiInk.clipTo(i, e, t, e?.bow ?? 0);
   (s.clip = e), (s.rad = t), (s.off = n);
 }
-var Yn = {
+var BUTTONS = {
   in: 0.95,
   step: 0.1,
   out: 0.42,
 };
-function Yb(i, e, t = !0) {
+function showSheetButtons(i, e, t = !0) {
   gsap.fromTo(
     i.querySelector(".sh-close"),
     {
@@ -10988,7 +11114,7 @@ function Yb(i, e, t = !0) {
       scale: 1,
       rotate: 0,
       opacity: 1,
-      duration: Yn.in,
+      duration: BUTTONS.in,
       delay: e[0],
       ease: "power3.out",
     },
@@ -11002,7 +11128,7 @@ function Yb(i, e, t = !0) {
       {
         opacity: 1,
         scale: 1,
-        duration: Yn.in,
+        duration: BUTTONS.in,
         delay: e[1],
         ease: "power3.out",
       },
@@ -11016,97 +11142,97 @@ function Yb(i, e, t = !0) {
       {
         opacity: 1,
         y: 0,
-        duration: Yn.in,
+        duration: BUTTONS.in,
         delay: e[2],
-        stagger: Yn.step,
+        stagger: BUTTONS.step,
         ease: "power3.out",
       },
     );
 }
-function Kb(i) {
+function hideSheetButtons(i) {
   for (let e of gsap.getTweensOf(i.querySelectorAll(".sh-close, .sh-ring, .sh-nav button, .sh-play"))) e.kill();
-  for (let e of [".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) Lc(i.querySelector(e), Yn.out * 1e3);
+  for (let e of [".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) fadeOutText(i.querySelector(e), BUTTONS.out * 1e3);
 }
-function Zb(i, e, t = [0.32, 0.44, 0.5]) {
-  let n = pa(i);
-  if (!n) return k_(e, _i.step, _i.lead, _i.pace);
+function layoutSheetReveal(i, e, t = [0.32, 0.44, 0.5]) {
+  let n = slotOfSheet(i);
+  if (!n) return prepareTextReveal(e, REVEAL.step, REVEAL.lead, REVEAL.pace);
   let s = [
     {
       el: i.querySelector(".sh-close"),
       at: t[0],
-      dur: Yn.in,
+      dur: BUTTONS.in,
       rise: 8,
     },
     {
       el: i.querySelector(".sh-ring"),
       at: t[1],
-      dur: Yn.in,
+      dur: BUTTONS.in,
       rise: 4,
     },
     ...[...i.querySelectorAll(".sh-nav button, .sh-play")].map((r, a) => ({
       el: r,
-      at: t[2] + Yn.step * a,
-      dur: Yn.in,
+      at: t[2] + BUTTONS.step * a,
+      dur: BUTTONS.in,
       rise: 10,
     })),
   ];
-  n.un.lay(e, _i.step, _i.lead, _i.pace, !1, s);
+  n.un.lay(e, REVEAL.step, REVEAL.lead, REVEAL.pace, !1, s);
 }
-function Jb(i, e) {
-  let t = pa(i);
-  t ? t.un.play() : Jo(e, 0, _i.step, _i.lead, _i.pace);
+function playSheetReveal(i, e) {
+  let t = slotOfSheet(i);
+  t ? t.un.play() : playTextReveal(e, 0, REVEAL.step, REVEAL.lead, REVEAL.pace);
 }
-var _d = new Map(),
-  q0 = [],
-  db = 0,
-  pb = 0,
-  Yc = () => `${fe}x${me} ${En} ${ss}`,
-  Fi = Lt ? Ve("#sheet").cloneNode(!0) : null;
-Fi &&
-  ((Fi.id = "sheet3"),
-  Fi.setAttribute("aria-hidden", "true"),
-  (Fi.inert = !0),
-  (Fi.style.pointerEvents = "none"),
-  document.body.appendChild(Fi));
-var X0 = Fi ? new el(pt, "sheet3") : null,
-  Kc = Fi ? new Va([Fi, Fi.querySelector(".sh-ring")]) : null,
-  ca = null;
-function fg(i) {
-  ca = null;
-  let e = jb(i);
-  e && Qb(i, e, Yc());
+var pagePrints = new Map(),
+  stalePrintTextures = [],
+  lastIdleCheckAt = 0,
+  markedAt = 0,
+  printKey = () => `${W}x${H4} ${isLight} ${language}`,
+  printSheetEl = inkSheets ? queryOne("#sheet").cloneNode(!0) : null;
+printSheetEl &&
+  ((printSheetEl.id = "sheet3"),
+  printSheetEl.setAttribute("aria-hidden", "true"),
+  (printSheetEl.inert = !0),
+  (printSheetEl.style.pointerEvents = "none"),
+  document.body.appendChild(printSheetEl));
+var printSheet = printSheetEl ? new SheetPage(renderer, "sheet3") : null,
+  printSheetInk = printSheetEl ? new InkPrinter([printSheetEl, printSheetEl.querySelector(".sh-ring")]) : null,
+  pendingPrint = null;
+function preprintProject(i) {
+  pendingPrint = null;
+  let e = capturePrint(i);
+  e && storePrint(i, e, printKey());
 }
-function jb(i) {
-  if (!Fi || !X0 || !Kc) return null;
-  (Fi.hidden = !1), Fi.classList.add("in"), X0.typeset(i);
-  let [e, t, n, s] = Kc.capture(Rt);
-  return (Fi.hidden = !0), n < 1 || s < 1 ? null : [e, t, n, s];
+function capturePrint(i) {
+  if (!printSheetEl || !printSheet || !printSheetInk) return null;
+  (printSheetEl.hidden = !1), printSheetEl.classList.add("in"), printSheet.typeset(i);
+  let [e, t, n, s] = printSheetInk.capture(now);
+  return (printSheetEl.hidden = !0), n < 1 || s < 1 ? null : [e, t, n, s];
 }
-function Qb(i, [e, t, n, s], r) {
-  if (!Kc) return;
-  let a = Kc.canvas,
+function storePrint(i, [e, t, n, s], r) {
+  if (!printSheetInk) return;
+  let a = printSheetInk.canvas,
     o = document.createElement("canvas");
   (o.width = n), (o.height = s), o.getContext("2d").drawImage(a, e, t, n, s, 0, 0, n, s);
   let l = new THREE.CanvasTexture(o);
   (l.minFilter = l.magFilter = THREE.LinearFilter),
     (l.generateMipmaps = !1),
     (l.colorSpace = THREE.NoColorSpace),
-    pt.initTexture(l),
-    ac(l),
+    renderer.initTexture(l),
+    drawTextureOnce(l),
     (o.width = o.height = 1);
-  let c = _d.get(i.slug)?.tex;
-  c && q0.push(c),
-    _d.set(i.slug, {
+  let c = pagePrints.get(i.slug)?.tex;
+  c && stalePrintTextures.push(c),
+    pagePrints.set(i.slug, {
       tex: l,
       sub: [e / a.width, t / a.height, n / a.width, s / a.height],
       key: r,
     });
 }
-function Dd(i, e) {
-  let t = pa(i);
+function usePrintOrLive(i, e) {
+  let t = slotOfSheet(i);
   if (!t) return;
-  let n = _d.get(e.slug);
-  n && n.key === Yc()
+  let n = pagePrints.get(e.slug);
+  n && n.key === printKey()
     ? Object.assign(t, {
         tex: n.tex,
         sub: n.sub,
@@ -11118,12 +11244,12 @@ function Dd(i, e) {
         live: !0,
       });
 }
-var al = {
+var ringColours = {
     key: "",
     fg: [0, 0, 0],
     bg: [0.86, 0.86, 0.84],
   },
-  mb = (i) => {
+  parseRgbCss = (i) => {
     let e = /rgba?\(([^)]+)\)/.exec(i);
     return e
       ? e[1]
@@ -11132,53 +11258,58 @@ var al = {
           .map((t) => parseFloat(t) / 255)
       : [0, 0, 0];
   };
-function s3(i) {
+function ringGeometry(i) {
   let e = i.querySelector(".sh-ring"),
     t = e.getBoundingClientRect();
   return t.width < 1
     ? null
-    : (al.key !== `${En}` &&
-        ((al.key = `${En}`),
-        (al.fg = mb(getComputedStyle(e.querySelector("circle:not(.bg)")).stroke)),
-        (al.bg = mb(getComputedStyle(e.querySelector("circle.bg")).stroke)),
-        Ze.ringColours(al.fg, al.bg)),
+    : (ringColours.key !== `${isLight}` &&
+        ((ringColours.key = `${isLight}`),
+        (ringColours.fg = parseRgbCss(getComputedStyle(e.querySelector("circle:not(.bg)")).stroke)),
+        (ringColours.bg = parseRgbCss(getComputedStyle(e.querySelector("circle.bg")).stroke)),
+        press.ringColours(ringColours.fg, ringColours.bg)),
       [t.left + t.width / 2, t.top + t.height / 2, (t.width * 15) / 36, (t.width * 2) / 36]);
 }
-function r3() {
-  let i = Ni && Me.project ? tt.indexOf(Me.project) : Y.active,
-    e = tt.length,
+function nextProjectToPrint() {
+  let i = pageOpen && sheet.project ? PROJECTS.indexOf(sheet.project) : ribbon.active,
+    e = PROJECTS.length,
     t = null,
     n = 1 / 0;
   return (
-    tt.forEach((s, r) => {
-      if (_d.get(s.slug)?.key === Yc()) return;
+    PROJECTS.forEach((s, r) => {
+      if (pagePrints.get(s.slug)?.key === printKey()) return;
       let a = Math.min((((r - i) % e) + e) % e, (((i - r) % e) + e) % e);
       a < n && ([n, t] = [a, s]);
     }),
     t
   );
 }
-var Xe = pr.s,
-  Et = new Ef(),
-  gb = 0;
-function Js(i) {
-  gsap.ticker.lagSmoothing(40, 1e3 / 60), (ue.skip = 4), $1?.mark(i), rn?.note("stop", 0, i);
-  let e = ++gb,
+var compositorState = compositor.s,
+  soundtrack = new SoundEngine(),
+  stopSerial = 0;
+function markStop(i) {
+  gsap.ticker.lagSmoothing(40, 1e3 / 60), (cadence.skip = 4), frameProbe?.mark(i), report?.note("stop", 0, i);
+  let e = ++stopSerial,
     t = 0,
-    n = () => (++t < 4 ? requestAnimationFrame(n) : e === gb && gsap.ticker.lagSmoothing(500, 33));
+    n = () => (++t < 4 ? requestAnimationFrame(n) : e === stopSerial && gsap.ticker.lagSmoothing(500, 33));
   requestAnimationFrame(n);
 }
-Et.onStart = () => Js("music");
-var gl = {
-    dark: $r.light ? [0.02, 0.02, 0.02] : $r.rgb,
+soundtrack.onStart = () => markStop("music");
+var THEME_COLOURS = {
+    dark: BACKGROUND.light ? [0.02, 0.02, 0.02] : BACKGROUND.rgb,
     light: [1, 1, 1],
   },
-  En = document.documentElement.dataset.look === "light";
-function $0(i) {
-  let e = i ? gl.light : gl.dark;
-  Y.setBackground(e, i), kt.setTheme(e, i), pr.setTheme(e, i), Ct.setLight(i), Me.setPaper(i), ji.setPaper(i);
+  isLight = document.documentElement.dataset.look === "light";
+function applyThemeColours(i) {
+  let e = i ? THEME_COLOURS.light : THEME_COLOURS.dark;
+  ribbon.setBackground(e, i),
+    list.setTheme(e, i),
+    compositor.setTheme(e, i),
+    themeWipe.setLight(i),
+    sheet.setPaper(i),
+    sheet2.setPaper(i);
 }
-var qe = {
+var wipeCapture = {
     from: 0,
     ink: null,
     lay: [],
@@ -11191,30 +11322,30 @@ var qe = {
     turn: !1,
     tongue: !1,
   },
-  a3 = (i) => pt.properties.get(i).__webglFramebuffer !== void 0;
-function $a() {
+  hasFramebuffer = (i) => renderer.properties.get(i).__webglFramebuffer !== void 0;
+function allocateTargetStep() {
   var t;
-  if (Ct.readyOld()) return !0;
+  if (themeWipe.readyOld()) return !0;
   let i = (n, s = n.width, r = n.height) => {
-    if (n.width === s && n.height === r && a3(n)) return !1;
-    let a = pt.getRenderTarget();
-    return n.setSize(s, r), pt.setRenderTarget(n), pt.clear(), pt.setRenderTarget(a), !0;
+    if (n.width === s && n.height === r && hasFramebuffer(n)) return !1;
+    let a = renderer.getRenderTarget();
+    return n.setSize(s, r), renderer.setRenderTarget(n), renderer.clear(), renderer.setRenderTarget(a), !0;
   };
-  if (i(hs) || (mr !== hs && i(mr))) return !0;
-  let e = Mn.canvas;
+  if (i(compositeTarget) || (compositeTargetPlain !== compositeTarget && i(compositeTargetPlain))) return !0;
+  let e = uiInk.canvas;
   if (
-    (qe.ink ??
-      (qe.ink = new THREE.WebGLRenderTarget(4, 4, {
+    (wipeCapture.ink ??
+      (wipeCapture.ink = new THREE.WebGLRenderTarget(4, 4, {
         depthBuffer: !1,
       })),
-    i(qe.ink, e.width, e.height))
+    i(wipeCapture.ink, e.width, e.height))
   )
     return !0;
-  if (Lt) {
-    for (let n = 0; n < wr.length; n++)
+  if (inkSheets) {
+    for (let n = 0; n < sheetSlots.length; n++)
       if (
         i(
-          (t = qe.lay)[n] ??
+          (t = wipeCapture.lay)[n] ??
             (t[n] = new THREE.WebGLRenderTarget(4, 4, {
               depthBuffer: !1,
             })),
@@ -11224,37 +11355,38 @@ function $a() {
       )
         return !0;
   }
-  return Ae &&
+  return COARSE &&
     i(
-      qe.scene ??
-        (qe.scene = new THREE.WebGLRenderTarget(4, 4, {
+      wipeCapture.scene ??
+        (wipeCapture.scene = new THREE.WebGLRenderTarget(4, 4, {
           depthBuffer: !1,
         })),
-      Ji.width,
-      Ji.height,
+      sceneTarget.width,
+      sceneTarget.height,
     )
     ? !0
-    : Ae
+    : COARSE
       ? i(
-          qe.now ??
-            (qe.now = new THREE.WebGLRenderTarget(4, 4, {
+          wipeCapture.now ??
+            (wipeCapture.now = new THREE.WebGLRenderTarget(4, 4, {
               depthBuffer: !1,
             })),
-          Ji.width,
-          Ji.height,
+          sceneTarget.width,
+          sceneTarget.height,
         )
       : !1;
 }
-function e1(i, e, t = !1) {
-  Js("theme"), (un.was = [...un.c]), (qe.kept = qe.nowKept = !1);
-  let n = Mn.canvas;
-  qe.ink ??
-    (qe.ink = new THREE.WebGLRenderTarget(4, 4, {
+function startThemeWipe(i, e, t = !1) {
+  markStop("theme"), (soundIconBox.was = [...soundIconBox.c]), (wipeCapture.kept = wipeCapture.nowKept = !1);
+  let n = uiInk.canvas;
+  wipeCapture.ink ??
+    (wipeCapture.ink = new THREE.WebGLRenderTarget(4, 4, {
       depthBuffer: !1,
     })),
-    (qe.ink.width !== n.width || qe.ink.height !== n.height) && qe.ink.setSize(n.width, n.height),
-    Ct.copy(Mn.tex, qe.ink),
-    (qe.old = wr.map((s, r) => {
+    (wipeCapture.ink.width !== n.width || wipeCapture.ink.height !== n.height) &&
+      wipeCapture.ink.setSize(n.width, n.height),
+    themeWipe.copy(uiInk.tex, wipeCapture.ink),
+    (wipeCapture.old = sheetSlots.map((s, r) => {
       var o;
       if (s.el.hidden) return null;
       if (!s.live)
@@ -11263,68 +11395,68 @@ function e1(i, e, t = !1) {
           sub: s.sub,
         };
       let a =
-        (o = qe.lay)[r] ??
+        (o = wipeCapture.lay)[r] ??
         (o[r] = new THREE.WebGLRenderTarget(4, 4, {
           depthBuffer: !1,
         }));
       return (
         (a.width !== n.width || a.height !== n.height) && a.setSize(n.width, n.height),
-        Ct.copy(s.ink.tex, a),
+        themeWipe.copy(s.ink.tex, a),
         {
           tex: a.texture,
           sub: [0, 0, 1, 1],
         }
       );
     })),
-    (qe.from = En ? 1 : 0),
-    (qe.tongue = t),
-    Ct.startWipe(i.x / fe, 1 - i.y / me, fe / me, e, t),
-    gsap.killTweensOf(Ct),
-    gsap.to(Ct, {
+    (wipeCapture.from = isLight ? 1 : 0),
+    (wipeCapture.tongue = t),
+    themeWipe.startWipe(i.x / W, 1 - i.y / H4, W / H4, e, t),
+    gsap.killTweensOf(themeWipe),
+    gsap.to(themeWipe, {
       wipe: 1,
       duration: 1.4,
       ease: "power1.inOut",
-      onComplete: () => kt.letGo(),
+      onComplete: () => list.letGo(),
     });
 }
-function dg(i, e) {
-  e && tn && !oe && i !== En && e1(e, i ? gl.light : gl.dark),
-    (En = i),
+function setTheme(i, e) {
+  e && unveiled && !REDUCED && i !== isLight && startThemeWipe(e, i ? THEME_COLOURS.light : THEME_COLOURS.dark),
+    (isLight = i),
     (document.documentElement.dataset.look = i ? "light" : "dark"),
-    $0(i ? 1 : 0);
-  for (let t of wr)
+    applyThemeColours(i ? 1 : 0);
+  for (let t of sheetSlots)
     if (!t.el.hidden && !t.live) {
-      let n = t.el === Me.el ? Me : ji;
-      n.project && (fg(n.project), Dd(t.el, n.project));
+      let n = t.el === sheet.el ? sheet : sheet2;
+      n.project && (preprintProject(n.project), usePrintOrLive(t.el, n.project));
     }
-  Ve("#ui-dark").classList.toggle("on", !i),
-    Ve("#ui-light").classList.toggle("on", i),
-    Ve("#ui-dark").setAttribute("aria-pressed", String(!i)),
-    Ve("#ui-light").setAttribute("aria-pressed", String(i)),
-    c3(i, !!e);
+  queryOne("#ui-dark").classList.toggle("on", !i),
+    queryOne("#ui-light").classList.toggle("on", i),
+    queryOne("#ui-dark").setAttribute("aria-pressed", String(!i)),
+    queryOne("#ui-light").setAttribute("aria-pressed", String(i)),
+    animateThemeIcon(i, !!e);
 }
-var Zc = Ve("#ui-look"),
-  o3 = Zc.querySelector("svg"),
-  t1 = Array.from(
+var themeButton = queryOne("#ui-look"),
+  themeIconSvg = themeButton.querySelector("svg"),
+  themeIconPaths = Array.from(
     {
       length: 9,
     },
     () => document.createElementNS("http://www.w3.org/2000/svg", "path"),
   );
-o3.replaceChildren(...t1);
-var Hc = {
-    t: En ? 1 : 0,
+themeIconSvg.replaceChildren(...themeIconPaths);
+var themeIconAnim = {
+    t: isLight ? 1 : 0,
     n: 0,
   },
-  zn = (i) => i.toFixed(2);
-function l3(i) {
-  let e = Oe(Ut(i / 0.6)),
-    t = ct(8, 4.2, e),
+  fmt2 = (i) => i.toFixed(2);
+function moonSunPath(i) {
+  let e = smooth(clamp01(i / 0.6)),
+    t = mix(8, 4.2, e),
     n = 6.6,
-    s = ct(4.4, t + n + 1, e),
+    s = mix(4.4, t + n + 1, e),
     r = Math.SQRT1_2,
     a = -Math.SQRT1_2,
-    o = `M${zn(12 - t)} 12a${zn(t)} ${zn(t)} 0 1 0 ${zn(2 * t)} 0a${zn(t)} ${zn(t)} 0 1 0 ${zn(-2 * t)} 0`;
+    o = `M${fmt2(12 - t)} 12a${fmt2(t)} ${fmt2(t)} 0 1 0 ${fmt2(2 * t)} 0a${fmt2(t)} ${fmt2(t)} 0 1 0 ${fmt2(-2 * t)} 0`;
   if (s >= t + n) return o;
   let l = (t * t - n * n + s * s) / (2 * s),
     c = Math.sqrt(Math.max(0, t * t - l * l)),
@@ -11332,14 +11464,14 @@ function l3(i) {
     u = [12 + l * r + c * a, 12 + l * a - c * r],
     f = l > 0 ? 1 : 0,
     d = Math.atan2(c, s - l) > Math.PI / 2 ? 1 : 0;
-  return `M${zn(h[0])} ${zn(h[1])}A${zn(t)} ${zn(t)} 0 ${f} 1 ${zn(u[0])} ${zn(u[1])}A${n} ${n} 0 ${d} 0 ${zn(h[0])} ${zn(h[1])}z`;
+  return `M${fmt2(h[0])} ${fmt2(h[1])}A${fmt2(t)} ${fmt2(t)} 0 ${f} 1 ${fmt2(u[0])} ${fmt2(u[1])}A${n} ${n} 0 ${d} 0 ${fmt2(h[0])} ${fmt2(h[1])}z`;
 }
-function U0() {
-  let i = Hc.t,
-    e = [l3(i)],
-    t = (1 - Oe(Ut((i - 0.25) / 0.75))) * -0.6;
+function drawThemeIcon() {
+  let i = themeIconAnim.t,
+    e = [moonSunPath(i)],
+    t = (1 - smooth(clamp01((i - 0.25) / 0.75))) * -0.6;
   for (let n = 0; n < 8; n++) {
-    let s = Oe(Ut((i - 0.28 - n * 0.06) / 0.3));
+    let s = smooth(clamp01((i - 0.28 - n * 0.06) / 0.3));
     if (s < 0.02) {
       e.push("");
       continue;
@@ -11348,89 +11480,93 @@ function U0() {
       a = 7.4,
       o = a + 2 * s;
     e.push(
-      `M${zn(12 + a * Math.cos(r))} ${zn(12 + a * Math.sin(r))}L${zn(12 + o * Math.cos(r))} ${zn(12 + o * Math.sin(r))}`,
+      `M${fmt2(12 + a * Math.cos(r))} ${fmt2(12 + a * Math.sin(r))}L${fmt2(12 + o * Math.cos(r))} ${fmt2(12 + o * Math.sin(r))}`,
     );
   }
-  t1.forEach((n, s) => (Ae ? Mn.draw(n, e[s]) : n.setAttribute("d", e[s])));
+  themeIconPaths.forEach((n, s) => (COARSE ? uiInk.draw(n, e[s]) : n.setAttribute("d", e[s])));
 }
-function c3(i, e) {
-  if ((Zc.setAttribute("aria-label", _n(i ? "toDark" : "toLight")), gsap.killTweensOf(Hc), !e || oe))
-    return (Hc.t = i ? 1 : 0), U0();
-  gsap.to(Hc, {
+function animateThemeIcon(i, e) {
+  if (
+    (themeButton.setAttribute("aria-label", textFor(i ? "toDark" : "toLight")),
+    gsap.killTweensOf(themeIconAnim),
+    !e || REDUCED)
+  )
+    return (themeIconAnim.t = i ? 1 : 0), drawThemeIcon();
+  gsap.to(themeIconAnim, {
     t: i ? 1 : 0,
     duration: 0.8,
     ease: "none",
-    onUpdate: () => void (Hc.n++ % 2 === 0 && U0()),
-    onComplete: U0,
+    onUpdate: () => void (themeIconAnim.n++ % 2 === 0 && drawThemeIcon()),
+    onComplete: drawThemeIcon,
   });
 }
-dg(En);
-function pg(i, e) {
-  if (i === En) return;
-  Et.lamp(i);
+setTheme(isLight);
+function switchTheme(i, e) {
+  if (i === isLight) return;
+  soundtrack.lamp(i);
   let t = e.getBoundingClientRect();
-  dg(i, {
+  setTheme(i, {
     x: t.left + t.width / 2,
     y: t.top + t.height / 2,
   }),
-    ob(i);
+    rememberThemeChoice(i);
 }
-lb(
+onSystemThemeChange(
   (i) =>
-    i !== En &&
-    dg(i, {
-      x: fe / 2,
-      y: me / 2,
+    i !== isLight &&
+    setTheme(i, {
+      x: W / 2,
+      y: H4 / 2,
     }),
 );
-var n1 = [...document.querySelectorAll(".tc-lang [data-lang]")],
-  Y0 = Ve("#ui-lang");
-function i1() {
-  for (let i of n1) {
-    let e = i.dataset.lang === ss;
+var langButtons = [...document.querySelectorAll(".tc-lang [data-lang]")],
+  langSwitch = queryOne("#ui-lang");
+function markActiveLang() {
+  for (let i of langButtons) {
+    let e = i.dataset.lang === language;
     i.classList.toggle("on", e),
       i.setAttribute("aria-pressed", String(e)),
-      i.hasAttribute("title") && (i.title = _n("soon"));
+      i.hasAttribute("title") && (i.title = textFor("soon"));
   }
-  Y0.querySelector(".ui-lang-id").textContent = ss.toUpperCase();
+  langSwitch.querySelector(".ui-lang-id").textContent = language.toUpperCase();
 }
-function s1(i, e) {
-  if (i === ss || !gm.some((s) => s.id === i && s.ready)) return;
-  Et.tongue(i);
-  let t = tn && !oe;
+function switchLanguage(i, e) {
+  if (i === language || !TONGUES.some((s) => s.id === i && s.ready)) return;
+  soundtrack.tongue(i);
+  let t = unveiled && !REDUCED;
   if (t) {
     let s = e.getBoundingClientRect();
-    e1(
+    startThemeWipe(
       {
         x: s.left + s.width / 2,
         y: s.top + s.height / 2,
       },
-      En ? gl.light : gl.dark,
+      isLight ? THEME_COLOURS.light : THEME_COLOURS.dark,
       !0,
     );
   }
-  vm(i),
-    xm(),
-    xg(),
-    Zc.setAttribute("aria-label", _n(En ? "toDark" : "toLight")),
-    D1(),
-    (pe === "newsletter" || pe === "profile") && eh(pe),
-    z3(),
-    kt.rename(t && Di),
-    i1();
+  setLanguage(i),
+    translateDom(),
+    syncNavLabels(),
+    themeButton.setAttribute("aria-label", textFor(isLight ? "toDark" : "toLight")),
+    fillPaneTexts(),
+    (state === "newsletter" || state === "profile") && fitPane(state),
+    relabelProjectButtons(),
+    list.rename(t && listOpen),
+    markActiveLang();
   for (let [s, r] of [
-    [Me, _t],
-    [ji, wd],
+    [sheet, sheetEl],
+    [sheet2, sheetSpareEl],
   ]) {
     if (r.hidden || !s.project) continue;
     s.typeset(s.project);
-    let a = pa(r);
-    a && !a.live && (fg(s.project), Dd(r, s.project));
+    let a = slotOfSheet(r);
+    a && !a.live && (preprintProject(s.project), usePrintOrLive(r, s.project));
   }
-  let n = Yt();
-  n && oh(n);
+  let n = activeFilm();
+  n && syncFilmButtons(n);
 }
-var un = {
+var soundIconBox = {
     box: null,
     now: {
       x: 0,
@@ -11452,157 +11588,173 @@ var un = {
     },
     moving: 0,
   },
-  K0 = Ve("#ui-sound svg"),
-  vb = K0.closest(".lbl"),
-  xb = Ve("#ui");
+  soundSvg = queryOne("#ui-sound svg"),
+  soundLabel = soundSvg.closest(".lbl"),
+  uiBar = queryOne("#ui");
 {
-  let i = Ve("#ui-sound");
-  i.addEventListener("transitionrun", () => void un.moving++);
+  let i = queryOne("#ui-sound");
+  i.addEventListener("transitionrun", () => void soundIconBox.moving++);
   let e = () => {
-    (un.moving = Math.max(0, un.moving - 1)), (un.box = null);
+    (soundIconBox.moving = Math.max(0, soundIconBox.moving - 1)), (soundIconBox.box = null);
   };
   i.addEventListener("transitionend", e), i.addEventListener("transitioncancel", e);
 }
-function yb(i = !0) {
-  let e = getComputedStyle(K0);
-  if (i || !un.box) {
-    let n = K0.getBoundingClientRect();
-    (un.box = {
+function measureSoundIcon(i = !0) {
+  let e = getComputedStyle(soundSvg);
+  if (i || !soundIconBox.box) {
+    let n = soundSvg.getBoundingClientRect();
+    (soundIconBox.box = {
       x: n.left,
       y: n.top,
       w: n.width,
       h: n.height,
     }),
-      (un.lw = ((parseFloat(e.strokeWidth) || 2) * n.width) / 24);
+      (soundIconBox.lw = ((parseFloat(e.strokeWidth) || 2) * n.width) / 24);
   }
   let t = /rgba?\(([^)]+)\)/.exec(e.color);
   t &&
-    (un.c = t[1]
+    (soundIconBox.c = t[1]
       .split(",")
       .slice(0, 3)
       .map((n) => parseFloat(n) / 255));
 }
-function r1() {
-  let i = Ve("#ui-sound");
-  i.classList.toggle("on", Et.on), i.setAttribute("aria-pressed", String(Et.on)), (un.box = null);
+function syncSoundButton() {
+  let i = queryOne("#ui-sound");
+  i.classList.toggle("on", soundtrack.on),
+    i.setAttribute("aria-pressed", String(soundtrack.on)),
+    (soundIconBox.box = null);
 }
-r1();
-var bd = {
+syncSoundButton();
+var soundBars = {
   x: [3, 7.5, 12, 16.5, 21],
   rest: [2, 5, 8, 4, 1.5],
   on: [0, 0, 0, 0, 0],
   from: [0, 0, 0, 0, 0],
-  to: Et.on ? 1 : 0,
+  to: soundtrack.on ? 1 : 0,
   flip: -10,
   live: 0,
   t: 0,
   wait: 0,
   d: "",
 };
-bd.on.fill(bd.to);
-var od = {
+soundBars.on.fill(soundBars.to);
+var SOUND_BAR_TIMING = {
     T: 0.42,
     step: 0.065,
   },
-  a1 = Ve("#ui-sound path");
-Ae && Mn.draw(a1, "");
-function _b(i) {
-  let e = bd,
+  soundPath = queryOne("#ui-sound path");
+COARSE && uiInk.draw(soundPath, "");
+function soundBarHeight(i) {
+  let e = soundBars,
     t = 0.5 + 0.3 * Math.sin(e.t * (5.1 + i * 1.7) + i * 2.3) + 0.2 * Math.sin(e.t * (8.3 - i * 0.9) + i * 0.7);
   return 0.5 + e.on[i] * (e.rest[i] + e.live * (1 + 7 * t - e.rest[i]));
 }
-function h3(i) {
-  let e = bd;
-  (e.live += ((oe ? 0 : Et.playing ? 1 : Et.on ? 0.3 : 0) - e.live) * st(3, i)), (e.t += i);
-  let t = Et.on ? 1 : 0;
+function updateSoundBars(i) {
+  let e = soundBars;
+  (e.live += ((REDUCED ? 0 : soundtrack.playing ? 1 : soundtrack.on ? 0.3 : 0) - e.live) * damp(3, i)), (e.t += i);
+  let t = soundtrack.on ? 1 : 0;
   if (t !== e.to) {
     (e.to = t), (e.flip = e.t);
     for (let a = 0; a < 5; a++) e.from[a] = e.on[a];
   }
   let n = e.t - e.flip,
-    s = n < od.T + 4 * od.step + 0.05;
+    s = n < SOUND_BAR_TIMING.T + 4 * SOUND_BAR_TIMING.step + 0.05;
   for (let a = 0; a < 5; a++) {
-    let o = oe ? 1 : Ut((n - a * od.step) / od.T);
-    e.on[a] = e.from[a] + (e.to - e.from[a]) * Xd(o);
+    let o = REDUCED ? 1 : clamp01((n - a * SOUND_BAR_TIMING.step) / SOUND_BAR_TIMING.T);
+    e.on[a] = e.from[a] + (e.to - e.from[a]) * easeInOut(o);
   }
-  if (Ae) {
-    let a = un.at,
-      o = gsap.getProperty(vb, "y") + gsap.getProperty(xb, "y");
-    !un.box || a.w !== fe || a.h !== me || a.light !== En || a.on !== Et.on || a.state !== pe
-      ? ((a.w = fe), (a.h = me), (a.light = En), (a.on = Et.on), (a.state = pe), yb(), (un.dy = o))
-      : un.moving && yb(!1);
-    for (let u = 0; u < 5; u++) un.h[u] = _b(u);
-    let l = Ut(parseFloat(vb.style.opacity || "1")) * Ut(parseFloat(xb.style.opacity || "1")),
-      c = un.box,
-      h = un.now;
+  if (COARSE) {
+    let a = soundIconBox.at,
+      o = gsap.getProperty(soundLabel, "y") + gsap.getProperty(uiBar, "y");
+    !soundIconBox.box || a.w !== W || a.h !== H4 || a.light !== isLight || a.on !== soundtrack.on || a.state !== state
+      ? ((a.w = W),
+        (a.h = H4),
+        (a.light = isLight),
+        (a.on = soundtrack.on),
+        (a.state = state),
+        measureSoundIcon(),
+        (soundIconBox.dy = o))
+      : soundIconBox.moving && measureSoundIcon(!1);
+    for (let u = 0; u < 5; u++) soundIconBox.h[u] = soundBarHeight(u);
+    let l = clamp01(parseFloat(soundLabel.style.opacity || "1")) * clamp01(parseFloat(uiBar.style.opacity || "1")),
+      c = soundIconBox.box,
+      h = soundIconBox.now;
     return (
-      c && ((h.x = c.x), (h.y = c.y + o - un.dy), (h.w = c.w), (h.h = c.h)), Ze.eq(c ? h : null, un.h, un.lw, un.c, l)
+      c && ((h.x = c.x), (h.y = c.y + o - soundIconBox.dy), (h.w = c.w), (h.h = c.h)),
+      press.eq(c ? h : null, soundIconBox.h, soundIconBox.lw, soundIconBox.c, l)
     );
   }
   if (((e.wait -= i), e.wait > 0 && !s)) return;
   e.wait = 1 / 30;
   let r = "";
   for (let a = 0; a < 5; a++) {
-    let o = _b(a);
+    let o = soundBarHeight(a);
     r += `M${e.x[a]} ${(12 - o).toFixed(1)}V${(12 + o).toFixed(1)}`;
   }
-  r !== e.d && ((e.d = r), a1.setAttribute("d", r));
+  r !== e.d && ((e.d = r), soundPath.setAttribute("d", r));
 }
-Ve("#ui-sound").addEventListener("click", () => {
-  Et.set(!Et.on), r1();
+/**
+ * PART 7. Page-state and transition driver: setState, drive tween, url sync, nav buttons.
+ * Card to page flight (openProject, turnPage, closeProject) and card ribbon layout.
+ * FULL list open/close and the newsletter/profile ring portal (open, swap, close).
+ * Film player: reel textures, film slots, bar, fullscreen turn with strip print, filmstrip scrubber.
+ * Film lifecycle (start, open, close, end) and the per-frame film update and reel plan.
+ */
+queryOne("#ui-sound").addEventListener("click", () => {
+  soundtrack.set(!soundtrack.on), syncSoundButton();
 });
-var bb = null;
+var hoveredControl = null;
 document.addEventListener("pointerover", (i) => {
   if (i.pointerType !== "mouse") return;
   let e = i.target.closest?.("button, a, input") ?? null;
-  e !== bb && e && !e.classList.contains("full-name") && Et.hover(), (bb = e);
+  e !== hoveredControl && e && !e.classList.contains("full-name") && soundtrack.hover(), (hoveredControl = e);
 });
 document.addEventListener(
   "click",
   (i) => {
-    i.target.closest?.("button, a") && Et.press();
+    i.target.closest?.("button, a") && soundtrack.press();
   },
   !0,
 );
-Ve("#ui-dark").addEventListener("click", (i) => pg(!1, i.currentTarget));
-Ve("#ui-light").addEventListener("click", (i) => pg(!0, i.currentTarget));
-Zc.addEventListener("click", () => pg(!En, Zc));
-Ve("#stage").addEventListener("focus", () => (Y.focused = !0));
-Ve("#stage").addEventListener("blur", () => (Y.focused = !1));
-Y.syncPick = Zs;
-var pe = "featured",
-  Wc = !0,
-  wb = 0,
-  Di = !1,
-  kc = 0,
-  Ni = !1,
-  Jc = null,
-  o1 = 0,
-  jc = "",
-  et = () => Jc !== null,
-  zc = {
+queryOne("#ui-dark").addEventListener("click", (i) => switchTheme(!1, i.currentTarget));
+queryOne("#ui-light").addEventListener("click", (i) => switchTheme(!0, i.currentTarget));
+themeButton.addEventListener("click", () => switchTheme(!isLight, themeButton));
+queryOne("#stage").addEventListener("focus", () => (ribbon.focused = !0));
+queryOne("#stage").addEventListener("blur", () => (ribbon.focused = !1));
+ribbon.syncPick = DEBUG_GL;
+var state = "featured",
+  ribbonLive = !0,
+  frozenTime = 0,
+  listOpen = !1,
+  stillSmooth = 0,
+  pageOpen = !1,
+  activeDrive = null,
+  driveWeight = 0,
+  driveTag = "",
+  isDriving = () => activeDrive !== null,
+  ribbonLayoutStamp = {
     w: 0,
     h: 0,
     card: -1,
   },
-  l1 = [],
-  c1 = () => (et() ? new Promise((i) => l1.push(i)) : Promise.resolve());
-Nx(c1);
-Ux(
+  driveWaiters = [],
+  whenDriveDone = () => (isDriving() ? new Promise((i) => driveWaiters.push(i)) : Promise.resolve());
+setUploadHold(whenDriveDone);
+setUploadPaused(
   () =>
-    tn &&
-    (et() ||
-      !!Y.drag ||
-      Y.sc.speed > 0.02 ||
-      (Ni && (Me.sc.touchY !== null || Math.abs(Me.sc.vel) > 2)) ||
-      (Di && kt.moving())),
+    unveiled &&
+    (isDriving() ||
+      !!ribbon.drag ||
+      ribbon.sc.speed > 0.02 ||
+      (pageOpen && (sheet.sc.touchY !== null || Math.abs(sheet.sc.vel) > 2)) ||
+      (listOpen && list.moving())),
 );
-var Z0 = null,
-  ci = (i) => () => {
-    et() ? (Z0 = i) : i();
+var queuedAction = null,
+  afterDrive = (i) => () => {
+    isDriving() ? (queuedAction = i) : i();
   },
-  h1 = 1,
-  Qi = {
+  durationScale = 1,
+  DURATION = {
     open: 0.9,
     close: 0.8,
     full: 1.4,
@@ -11611,226 +11763,226 @@ var Z0 = null,
     swap: 0.7,
     unring: 1,
   };
-function js(i, e, t, n = 0.7, s = "") {
-  (i *= h1), (zc.card = -1);
+function drive(i, e, t, n = 0.7, s = "") {
+  (i *= durationScale), (ribbonLayoutStamp.card = -1);
   let r = {
     k: 0,
   };
   e(0),
-    (o1 = n),
-    (jc = s),
-    (Jc = gsap.to(r, {
+    (driveWeight = n),
+    (driveTag = s),
+    (activeDrive = gsap.to(r, {
       k: 1,
-      duration: oe ? i * 0.45 : i,
+      duration: REDUCED ? i * 0.45 : i,
       ease: "none",
       onUpdate: () => e(r.k),
       onComplete: () => {
-        (Jc = null), (jc = ""), t?.();
-        let a = Z0;
-        if (((Z0 = null), a && !et() && a(), !et())) for (let o of l1.splice(0)) o();
+        (activeDrive = null), (driveTag = ""), t?.();
+        let a = queuedAction;
+        if (((queuedAction = null), a && !isDriving() && a(), !isDriving())) for (let o of driveWaiters.splice(0)) o();
       },
     }));
 }
-var mg = (i) => [(i.x / fe) * 2 - 1, 1 - ((i.y + i.h) / me) * 2, ((i.x + i.w) / fe) * 2 - 1, 1 - (i.y / me) * 2],
-  gg = (i) => [i.x + i.w / 2, i.y + i.h / 2],
-  Ln = {
-    root: Ve("#ui"),
-    profile: Ve("#ui-profile"),
-    news: Ve("#ui-news"),
-    featured: Ve("#ui-featured"),
-    full: Ve("#ui-full"),
-    logo: Ve("#ui-logo"),
+var rectToClip = (i) => [(i.x / W) * 2 - 1, 1 - ((i.y + i.h) / H4) * 2, ((i.x + i.w) / W) * 2 - 1, 1 - (i.y / H4) * 2],
+  rectCentre = (i) => [i.x + i.w / 2, i.y + i.h / 2],
+  navButtons = {
+    root: queryOne("#ui"),
+    profile: queryOne("#ui-profile"),
+    news: queryOne("#ui-news"),
+    featured: queryOne("#ui-featured"),
+    full: queryOne("#ui-full"),
+    logo: queryOne("#ui-logo"),
   },
-  vg = location.hash.slice(1),
-  u3 = {
+  initialHash = location.hash.slice(1),
+  STATE_HASH = {
     featured: "",
     sheet: "",
     full: "full",
     newsletter: "newsletter",
     profile: "profile",
   },
-  f3 = [...document.querySelectorAll("#ui .lbl:not(.bc)")],
-  J0 = Ve("#arrows"),
-  u1 = At.arrows.show !== "never";
-u1 || (J0.hidden = !0);
-var ul = {
+  ribbonLabels = [...document.querySelectorAll("#ui .lbl:not(.bc)")],
+  arrowsEl = queryOne("#arrows"),
+  arrowsEnabled = SITE_CONFIG.arrows.show !== "never";
+arrowsEnabled || (arrowsEl.hidden = !0);
+var ribbonLabelFade = {
   a: 1,
   lift: 0,
 };
-function xg(i = pe) {
-  rl(Ln.profile, _n(i === "profile" ? "close" : "profile")),
-    rl(Ln.news, _n(i === "newsletter" ? "close" : "newsletter")),
-    rl(Ln.featured, _n("featured")),
-    rl(Ln.full, _n("full"));
+function syncNavLabels(i = state) {
+  setFlipLabel(navButtons.profile, textFor(i === "profile" ? "close" : "profile")),
+    setFlipLabel(navButtons.news, textFor(i === "newsletter" ? "close" : "newsletter")),
+    setFlipLabel(navButtons.featured, textFor("featured")),
+    setFlipLabel(navButtons.full, textFor("full"));
 }
-function Sr(i, e = "") {
-  let t = pe;
-  (pe = i), (document.body.dataset.state = i);
+function setState(i, e = "") {
+  let t = state;
+  (state = i), (document.body.dataset.state = i);
   let n = (i === "sheet") != (t === "sheet");
   if (
-    (n && Et.space(i === "sheet"),
-    n && Lt
-      ? (gsap.killTweensOf(ul),
+    (n && soundtrack.space(i === "sheet"),
+    n && inkSheets
+      ? (gsap.killTweensOf(ribbonLabelFade),
         i === "sheet"
-          ? gsap.to(ul, {
+          ? gsap.to(ribbonLabelFade, {
               a: 0,
               lift: 10,
-              duration: Yn.out,
+              duration: BUTTONS.out,
               ease: "power2.in",
             })
-          : (gsap.to(ul, {
+          : (gsap.to(ribbonLabelFade, {
               a: 1,
-              duration: Yn.in,
+              duration: BUTTONS.in,
               delay: 0.25,
               ease: "power3.out",
             }),
-            gsap.to(ul, {
+            gsap.to(ribbonLabelFade, {
               lift: 0,
-              duration: Yn.in + 0.2,
+              duration: BUTTONS.in + 0.2,
               delay: 0.25,
               ease: "expo.out",
             })))
       : n &&
         gsap.to(
-          f3,
+          ribbonLabels,
           i === "sheet"
             ? {
                 opacity: 0,
-                duration: Yn.out,
+                duration: BUTTONS.out,
                 ease: "power2.in",
                 overwrite: "auto",
               }
             : {
                 opacity: 1,
-                duration: Yn.in,
+                duration: BUTTONS.in,
                 delay: 0.25,
                 ease: "power3.out",
                 overwrite: "auto",
               },
         ),
-    u1 && (i === "featured") != (t === "featured"))
+    arrowsEnabled && (i === "featured") != (t === "featured"))
   ) {
     let r = i === "featured";
-    (J0.style.pointerEvents = r ? "" : "none"),
-      (Lt && n) ||
+    (arrowsEl.style.pointerEvents = r ? "" : "none"),
+      (inkSheets && n) ||
         gsap.to(
-          J0,
+          arrowsEl,
           r
             ? {
                 opacity: 1,
-                duration: Yn.in,
+                duration: BUTTONS.in,
                 delay: 0.25,
                 ease: "power3.out",
                 overwrite: "auto",
               }
             : {
                 opacity: 0,
-                duration: Yn.out,
+                duration: BUTTONS.out,
                 ease: "power2.in",
                 overwrite: "auto",
               },
         );
   }
-  xg(i),
-    Ln.featured.classList.toggle("on", i !== "full"),
-    Ln.full.classList.toggle("on", i === "full"),
-    Ln.featured.setAttribute("aria-pressed", String(i !== "full")),
-    Ln.full.setAttribute("aria-pressed", String(i === "full"));
-  let s = i === "sheet" ? e : u3[i];
-  (gr.want = s ? `#${s}` : location.pathname + location.search), (gr.at = Rt);
+  syncNavLabels(i),
+    navButtons.featured.classList.toggle("on", i !== "full"),
+    navButtons.full.classList.toggle("on", i === "full"),
+    navButtons.featured.setAttribute("aria-pressed", String(i !== "full")),
+    navButtons.full.setAttribute("aria-pressed", String(i === "full"));
+  let s = i === "sheet" ? e : STATE_HASH[i];
+  (urlSync.want = s ? `#${s}` : location.pathname + location.search), (urlSync.at = now);
 }
-var gr = {
+var urlSync = {
   want: null,
   at: 0,
   due: !1,
 };
-function d3() {
-  let i = gr.want;
-  if (((gr.want = null), (gr.due = !1), i !== null))
+function flushUrl() {
+  let i = urlSync.want;
+  if (((urlSync.want = null), (urlSync.due = !1), i !== null))
     try {
       history.replaceState(null, "", i);
     } catch {}
 }
-var _t = Ve("#sheet"),
-  wd = Ve("#sheet2"),
-  Nd = (i, e, t) => ({
-    x: ct(i.x, e.x, t),
-    y: ct(i.y, e.y, t),
-    w: ct(i.w, e.w, t),
-    h: ct(i.h, e.h, t),
+var sheetEl = queryOne("#sheet"),
+  sheetSpareEl = queryOne("#sheet2"),
+  lerpRect = (i, e, t) => ({
+    x: mix(i.x, e.x, t),
+    y: mix(i.y, e.y, t),
+    w: mix(i.w, e.w, t),
+    h: mix(i.h, e.h, t),
   });
-function Sd(i) {
-  let e = $s(fe, me),
+function clipSheetTo(i) {
+  let e = pageBox(W, H4),
     t = i ? [i.x - e.x, i.y - e.y] : [0, 0];
-  if (pa(_t)) return _r(_t, i, 20, t);
-  (_t.style.translate = i ? `${t[0].toFixed(2)}px ${t[1].toFixed(2)}px` : ""), Mn.clipTo(_t, i, 20);
+  if (slotOfSheet(sheetEl)) return clipInkTo(sheetEl, i, 20, t);
+  (sheetEl.style.translate = i ? `${t[0].toFixed(2)}px ${t[1].toFixed(2)}px` : ""), uiInk.clipTo(sheetEl, i, 20);
 }
-function ih(i) {
-  if (et() || pe !== "featured") return;
-  Js("open");
-  let e = tt[i];
-  Sr("sheet", e.slug),
-    Et.shutter(),
-    (Y.input = !1),
-    (Y.drag = null),
-    Sm(e.takes.map((o) => o.src)),
-    Me.load(e),
-    Dd(_t, e),
-    ch(),
-    za(_t.querySelector(".sh-col")),
-    (_t.hidden = !1),
-    _t.classList.remove("in"),
-    pa(_t) && _t.classList.add("in"),
-    (Ni = !0);
-  let t = $s(fe, me),
-    n = Y.pushFor(t),
-    s = Y.fly;
+function openProject(i) {
+  if (isDriving() || state !== "featured") return;
+  markStop("open");
+  let e = PROJECTS[i];
+  setState("sheet", e.slug),
+    soundtrack.shutter(),
+    (ribbon.input = !1),
+    (ribbon.drag = null),
+    forcePictures(e.takes.map((o) => o.src)),
+    sheet.load(e),
+    usePrintOrLive(sheetEl, e),
+    wakePictureLoader(),
+    clearTextReveal(sheetEl.querySelector(".sh-col")),
+    (sheetEl.hidden = !1),
+    sheetEl.classList.remove("in"),
+    slotOfSheet(sheetEl) && sheetEl.classList.add("in"),
+    (pageOpen = !0);
+  let t = pageBox(W, H4),
+    n = ribbon.pushFor(t),
+    s = ribbon.fly;
   (s.card = i),
-    Object.assign(Y.row, {
+    Object.assign(ribbon.row, {
       pos: i,
       stretch: 0,
     }),
-    Me.layout(),
-    Zb(_t, _t.querySelector(".sh-col")),
-    (Me.hero = null),
-    (Me.contentAlpha = 1);
+    sheet.layout(),
+    layoutSheetReveal(sheetEl, sheetEl.querySelector(".sh-col")),
+    (sheet.hero = null),
+    (sheet.contentAlpha = 1);
   let r = !1,
-    a = Y.vert ? wi : ga;
-  js(
-    Qi.open * (Y.vert ? 1.4 : 1),
+    a = ribbon.vert ? easeOpenUpright : easeOpen;
+  drive(
+    DURATION.open * (ribbon.vert ? 1.4 : 1),
     (o) => {
-      let l = a(Ne(o, 0, 0.82));
+      let l = a(ramp(o, 0, 0.82));
       (s.e = l),
-        (s.rect = mg(t)),
-        Y.setFlyRadius(i, l, t.w, t.h, 22),
-        Sd(l < 1 ? Nd(Y.cardRect(i), t, l) : null),
-        (s.white = 0.8 * Oe(Ne(o, 0.04, 0.26)) + 0.2 * Oe(Ne(o, 0.34, 0.2))),
-        (s.wob = oe ? 0 : Math.sin(Math.PI * l) * 0.8),
-        (s.dim = Oe(Ne(o, 0.04, 0.36))),
-        (s.push = n * a(Ne(o, 0.03, 0.82))),
-        (s.dolly = a(Ne(o, 0.02, 0.86))),
-        (Y.row.on = l),
-        (Me.wob = oe ? 0 : Yg(Ne(o, 0.78, 0.22)) * 0.6),
+        (s.rect = rectToClip(t)),
+        ribbon.setFlyRadius(i, l, t.w, t.h, 22),
+        clipSheetTo(l < 1 ? lerpRect(ribbon.cardRect(i), t, l) : null),
+        (s.white = 0.8 * smooth(ramp(o, 0.04, 0.26)) + 0.2 * smooth(ramp(o, 0.34, 0.2))),
+        (s.wob = REDUCED ? 0 : Math.sin(Math.PI * l) * 0.8),
+        (s.dim = smooth(ramp(o, 0.04, 0.36))),
+        (s.push = n * a(ramp(o, 0.03, 0.82))),
+        (s.dolly = a(ramp(o, 0.02, 0.86))),
+        (ribbon.row.on = l),
+        (sheet.wob = REDUCED ? 0 : wobble(ramp(o, 0.78, 0.22)) * 0.6),
         !r &&
-          o > (Y.vert ? _i.upOpen : _i.open) &&
+          o > (ribbon.vert ? REVEAL.upOpen : REVEAL.open) &&
           ((r = !0),
-          _t.classList.add("in"),
-          Jb(_t, _t.querySelector(".sh-col")),
-          f1(Me),
-          Lt || Yb(_t, [0.32, 0.44, 0.5]));
+          sheetEl.classList.add("in"),
+          playSheetReveal(sheetEl, sheetEl.querySelector(".sh-col")),
+          revealPageContent(sheet),
+          inkSheets || showSheetButtons(sheetEl, [0.32, 0.44, 0.5]));
     },
     () => {
-      Sd(null),
-        (Me.hero = null),
-        (Me.wob = 0),
-        _t.querySelector(".sh-close").focus({
+      clipSheetTo(null),
+        (sheet.hero = null),
+        (sheet.wob = 0),
+        sheetEl.querySelector(".sh-close").focus({
           preventScroll: !0,
         });
     },
     0.55,
   );
 }
-var _i = {
+var REVEAL = {
   step: 55,
   lead: 110,
   pace: 0.8,
@@ -11840,62 +11992,62 @@ var _i = {
   upTurn: 0.28,
   works: 0.06,
 };
-function f1(i) {
+function revealPageContent(i) {
   if (!i.stacked) return i.scrollIn();
   let e = i.project;
-  gsap.delayedCall(_i.works, () => void (i.project === e && i.scrollIn()));
+  gsap.delayedCall(REVEAL.works, () => void (i.project === e && i.scrollIn()));
 }
-var qc = {
+var ribbonGap = {
   gap: 14,
 };
-function p3() {
-  let i = $s(fe, me);
-  (qc.gap = Math.min(14, Math.max(4, i.x * 0.4))),
-    Object.assign(Y.row, {
-      pitch: ((i.w + qc.gap) / fe) * 2,
+function layoutRibbon() {
+  let i = pageBox(W, H4);
+  (ribbonGap.gap = Math.min(14, Math.max(4, i.x * 0.4))),
+    Object.assign(ribbon.row, {
+      pitch: ((i.w + ribbonGap.gap) / W) * 2,
       box: [i.w, i.h],
       radPx: 22,
-      peekPx: qc.gap * 0.12,
+      peekPx: ribbonGap.gap * 0.12,
     });
 }
-var Md = (i) => {
-  let e = $s(fe, me);
+var neighbourPageRect = (i) => {
+  let e = pageBox(W, H4);
   return {
-    x: e.x + (Y.rowDx(i) * fe) / 2,
+    x: e.x + (ribbon.rowDx(i) * W) / 2,
     y: e.y,
     w: e.w,
     h: e.h,
   };
 };
-function Ja(i, e = 0, t = 0) {
-  if (et() || pe !== "sheet" || S1()) return;
-  Js("turn"), (Ke.on = Ke.back = !1), (Ke.px = Ke.to = Ke.v = Ke.bow = 0);
-  let n = H1();
-  e === 0 && !n ? (en.x = en.v = 0) : ((en.x *= -i), (en.v *= -i));
-  let s = Y.fly,
-    r = Y.row,
+function turnPage(i, e = 0, t = 0) {
+  if (isDriving() || state !== "sheet" || isTurning()) return;
+  markStop("turn"), (swipe.on = swipe.back = !1), (swipe.px = swipe.to = swipe.v = swipe.bow = 0);
+  let n = takeOverEdgeStretch();
+  e === 0 && !n ? (bow.x = bow.v = 0) : ((bow.x *= -i), (bow.v *= -i));
+  let s = ribbon.fly,
+    r = ribbon.row,
     a = s.card,
-    o = (a + i + tt.length) % tt.length,
-    l = tt[o],
-    c = Y.sc.current,
-    h = c - i * Y.pitch,
-    u = Me,
-    f = _t,
-    d = ji,
-    m = wd;
+    o = (a + i + PROJECTS.length) % PROJECTS.length,
+    l = PROJECTS[o],
+    c = ribbon.sc.current,
+    h = c - i * ribbon.pitch,
+    u = sheet,
+    f = sheetEl,
+    d = sheet2,
+    m = sheetSpareEl;
   (s.card = o),
     (r.pos = a),
-    Et.wind(i),
-    (Y.forceSpeed = 0),
-    Sr("sheet", l.slug),
-    Sm(l.takes.map((R) => R.src)),
+    soundtrack.wind(i),
+    (ribbon.forceSpeed = 0),
+    setState("sheet", l.slug),
+    forcePictures(l.takes.map((R) => R.src)),
     d.load(l),
-    Dd(m, l);
-  for (let R of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) za(m.querySelector(R));
+    usePrintOrLive(m, l);
+  for (let R of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) clearTextReveal(m.querySelector(R));
   (m.hidden = !1), m.classList.add("in"), (m.style.translate = ""), d.layout();
   let g = m.querySelector(".sh-col");
-  Zb(m, g, [0.25, 0.35, 0.4]),
-    Lt ||
+  layoutSheetReveal(m, g, [0.25, 0.35, 0.4]),
+    inkSheets ||
       (gsap.set(g, {
         opacity: 0,
       }),
@@ -11911,14 +12063,14 @@ function Ja(i, e = 0, t = 0) {
     (d.heroIndex = 0),
     (d.hero = null),
     (d.contentAlpha = 1),
-    Lt || Kb(f),
+    inkSheets || hideSheetButtons(f),
     (u.hero = null);
-  let p = Yt(),
-    v = p ? jn.find((R) => !R.on) : void 0;
-  p && C1(p), v && R1(v, d, m, l, !1), (fs = !0);
+  let p = activeFilm(),
+    v = p ? films.find((R) => !R.on) : void 0;
+  p && leaveFilm(p), v && startFilm(v, d, m, l, !1), (pageTurning = !0);
   let _ = !1,
     T = !1,
-    y = Xa.dur * h1 * (oe ? 0.45 : 1),
+    y = NEIGHBOUR_FLIGHT.dur * durationScale * (REDUCED ? 0.45 : 1),
     b = {
       m: e,
       v: t,
@@ -11926,186 +12078,214 @@ function Ja(i, e = 0, t = 0) {
     w = 0,
     M = !1,
     x = !1,
-    E = Math.max(0, en.x);
-  js(
-    Xa.dur,
+    E = Math.max(0, bow.x);
+  drive(
+    NEIGHBOUR_FLIGHT.dur,
     (R) => {
       let I = Math.max((R - w) * y, 1e-4);
-      if (((w = R), oe)) b.m = Xd(R);
+      if (((w = R), REDUCED)) b.m = easeInOut(R);
       else {
         let B = Math.ceil(I * 120);
         for (let H = 0; H < B; H++)
-          (b.v += (Xa.w * Xa.w * (1 - b.m) - 2 * Xa.z * Xa.w * b.v) * (I / B)), (b.m += b.v * (I / B));
+          (b.v +=
+            (NEIGHBOUR_FLIGHT.w * NEIGHBOUR_FLIGHT.w * (1 - b.m) - 2 * NEIGHBOUR_FLIGHT.z * NEIGHBOUR_FLIGHT.w * b.v) *
+            (I / B)),
+            (b.m += b.v * (I / B));
       }
       R >= 1 && (b.m = 1);
       let L = b.m;
-      (r.pos = a + i * L), (Y.sc.current = Y.sc.target = ct(c, h, L));
-      let D = Math.max(Xa.bow * b.v, E * (1 - Oe(Ut((L - e) / (0.6 * (1 - e))))));
+      (r.pos = a + i * L), (ribbon.sc.current = ribbon.sc.target = mix(c, h, L));
+      let D = Math.max(NEIGHBOUR_FLIGHT.bow * b.v, E * (1 - smooth(clamp01((L - e) / (0.6 * (1 - e))))));
       L >= 1 && (M = !0),
-        M && !x && en.x < 0 && en.v >= 0 && (x = !0),
+        M && !x && bow.x < 0 && bow.v >= 0 && (x = !0),
         (r.stretch =
-          -i * (x ? Cd(0, I, fl.z, fl.w) : Cd(It(D, -0.6, 1.4), I, ct(Rd.land, Rd.z, Ut(Math.abs(b.v) / 2)))));
-      let F = Pd(Md(-i * L), r.stretch),
-        N = Pd(Md(i * (1 - L)), r.stretch);
+          -i *
+          (x
+            ? stepBow(0, I, EDGE_STRETCH_SPRING.z, EDGE_STRETCH_SPRING.w)
+            : stepBow(clamp(D, -0.6, 1.4), I, mix(BOW_SPRING.land, BOW_SPRING.z, clamp01(Math.abs(b.v) / 2)))));
+      let F = bowedClipRect(neighbourPageRect(-i * L), r.stretch),
+        N = bowedClipRect(neighbourPageRect(i * (1 - L)), r.stretch);
       (u.clip = F),
         (d.clip = N),
-        _r(f, F, 22),
-        _r(m, N, 22),
-        !T && R > (d.stacked ? _i.upTurn : 0.3) && ((T = !0), f1(d)),
-        !_ && R > (d.stacked ? _i.upTurn : _i.turn) && ((_ = !0), Jb(m, g), Lt || Yb(m, [0.25, 0.35, 0.4], !v));
+        clipInkTo(f, F, 22),
+        clipInkTo(m, N, 22),
+        !T && R > (d.stacked ? REVEAL.upTurn : 0.3) && ((T = !0), revealPageContent(d)),
+        !_ &&
+          R > (d.stacked ? REVEAL.upTurn : REVEAL.turn) &&
+          ((_ = !0), playSheetReveal(m, g), inkSheets || showSheetButtons(m, [0.25, 0.35, 0.4], !v));
     },
     () => {
-      (r.pos = o), (Y.forceSpeed = null), (u.clip = null), _r(f, null), (f.hidden = !0), f.classList.remove("in");
-      for (let R of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) za(f.querySelector(R));
-      (d.hero = null), (Me = d), (_t = m), (ji = u), (wd = f), (fs = !1), (As.on = !0), (As.dir = i), U1(0);
-      for (let R of jn) R.on && R.leaving && Tg(R);
-      ch(),
-        _t.querySelector(".sh-close").focus({
+      (r.pos = o),
+        (ribbon.forceSpeed = null),
+        (u.clip = null),
+        clipInkTo(f, null),
+        (f.hidden = !0),
+        f.classList.remove("in");
+      for (let R of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) clearTextReveal(f.querySelector(R));
+      (d.hero = null),
+        (sheet = d),
+        (sheetEl = m),
+        (sheet2 = u),
+        (sheetSpareEl = f),
+        (pageTurning = !1),
+        (edgeStretch.on = !0),
+        (edgeStretch.dir = i),
+        stepEdgeStretch(0);
+      for (let R of films) R.on && R.leaving && endFilm(R);
+      wakePictureLoader(),
+        sheetEl.querySelector(".sh-close").focus({
           preventScroll: !0,
         });
     },
     0.6,
   );
 }
-function Od(i) {
-  if (et() || pe !== "sheet") return;
-  Js("close");
-  let e = Y.fly.card,
-    t = Y.fly,
-    n = pa(_t);
-  n ? n.un.go(Yn.out * 1e3) : (Lc(_t.querySelector(".sh-col"), Yn.out * 1e3), Kb(_t));
-  let s = $s(fe, me),
+function closeProject(i) {
+  if (isDriving() || state !== "sheet") return;
+  markStop("close");
+  let e = ribbon.fly.card,
+    t = ribbon.fly,
+    n = slotOfSheet(sheetEl);
+  n
+    ? n.un.go(BUTTONS.out * 1e3)
+    : (fadeOutText(sheetEl.querySelector(".sh-col"), BUTTONS.out * 1e3), hideSheetButtons(sheetEl));
+  let s = pageBox(W, H4),
     r = t.push;
-  Me.pickHero();
-  let a = Yt();
-  a && C1(a),
-    Sr("featured"),
-    Et.close(),
-    (Y.shared.uClose.value = 1),
-    js(
-      Qi.close * (Y.vert ? 1.3 : 1),
+  sheet.pickHero();
+  let a = activeFilm();
+  a && leaveFilm(a),
+    setState("featured"),
+    soundtrack.close(),
+    (ribbon.shared.uClose.value = 1),
+    drive(
+      DURATION.close * (ribbon.vert ? 1.3 : 1),
       (o) => {
-        let l = 1 - Oe(Ne(o, 0, 0.22));
-        (Me.contentAlpha = l),
-          (Me.hero = {
-            rect: Me.heroSlot(),
+        let l = 1 - smooth(ramp(o, 0, 0.22));
+        (sheet.contentAlpha = l),
+          (sheet.hero = {
+            rect: sheet.heroSlot(),
             alpha: l,
           });
-        let c = 1 - eo(Ne(o, 0.06, 0.86));
-        (t.e = c), (t.rect = mg(s)), Y.setFlyRadius(e, c, s.w, s.h, 22);
-        let h = Nd(Y.cardRect(e), s, c);
-        Sd(h),
+        let c = 1 - easeClose(ramp(o, 0.06, 0.86));
+        (t.e = c), (t.rect = rectToClip(s)), ribbon.setFlyRadius(e, c, s.w, s.h, 22);
+        let h = lerpRect(ribbon.cardRect(e), s, c);
+        clipSheetTo(h),
           a && ((a.page = h), (a.a = l)),
-          (t.white = 1 - Oe(Ne(o, 0.03, 0.34))),
-          (t.wob = oe ? 0 : Math.sin(Math.PI * c) * 0.8),
-          (t.dim = 1 - Oe(Ne(o, 0.3, 0.6)));
-        let u = 1 - eo(Ne(o, 0.1, 0.88));
-        (t.push = r * u), (t.dolly = u), (Y.row.on = c);
+          (t.white = 1 - smooth(ramp(o, 0.03, 0.34))),
+          (t.wob = REDUCED ? 0 : Math.sin(Math.PI * c) * 0.8),
+          (t.dim = 1 - smooth(ramp(o, 0.3, 0.6)));
+        let u = 1 - easeClose(ramp(o, 0.1, 0.88));
+        (t.push = r * u), (t.dolly = u), (ribbon.row.on = c);
       },
       () => {
         (t.card = -1),
-          (Y.shared.uClose.value = 0),
+          (ribbon.shared.uClose.value = 0),
           (t.e = t.white = t.wob = t.dim = t.push = t.dolly = t.peekL = t.peekR = t.squeeze = 0),
-          (Y.row.on = 0),
-          B1(),
-          Y.setFlyRadius(e, 0, 1, 1, 0),
-          Sd(null),
-          (Me.hero = null),
-          a && Tg(a),
-          (Ni = !1),
-          ch(),
-          (_t.hidden = !0);
-        for (let o of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"]) za(_t.querySelector(o));
-        n?.un.clear(), (Y.input = !0), i?.();
+          (ribbon.row.on = 0),
+          endEdgeStretch(),
+          ribbon.setFlyRadius(e, 0, 1, 1, 0),
+          clipSheetTo(null),
+          (sheet.hero = null),
+          a && endFilm(a),
+          (pageOpen = !1),
+          wakePictureLoader(),
+          (sheetEl.hidden = !0);
+        for (let o of [".sh-col", ".sh-close", ".sh-ring", ".sh-nav", ".sh-play"])
+          clearTextReveal(sheetEl.querySelector(o));
+        n?.un.clear(), (ribbon.input = !0), i?.();
       },
       0.45,
     );
 }
-var m3 = () => Math.hypot(fe, me);
-function d1(i) {
-  let e = wl(Ne(i, 0, 0.12)),
-    t = ga(Ne(i, 0.06, 0.9));
-  (Xe.r = Math.min(fe, me) * 0.075 * e + m3() * 1.15 * t),
-    (Xe.mass = 1.12 * (1 - Oe(Ne(i, 0.14, 0.3)))),
-    (Xe.spin = 3.4 * Math.sin(Math.PI * Oe(Ne(i, 0, 0.95)))),
-    (Xe.blob = ct(0.3, 0.06, Oe(Ne(i, 0.08, 0.7)))),
-    (Xe.glow = Oe(Ne(i, 0, 0.12)) * (1 - Oe(Ne(i, 0.76, 0.22)))),
-    (Xe.zoom = ct(0.5, 1, qd(Ne(i, 0.04, 0.4)))),
-    (Xe.shade = ct(Math.min(fe, me) * 0.12, 0, Oe(Ne(i, 0.1, 0.35)))),
-    (Xe.ripple = 1.6 * Math.sin(Math.PI * Oe(Ne(i, 0.02, 0.9))));
+var viewDiagonal = () => Math.hypot(W, H4);
+function setFullPortal(i) {
+  let e = easeOutExpo(ramp(i, 0, 0.12)),
+    t = easeOpen(ramp(i, 0.06, 0.9));
+  (compositorState.r = Math.min(W, H4) * 0.075 * e + viewDiagonal() * 1.15 * t),
+    (compositorState.mass = 1.12 * (1 - smooth(ramp(i, 0.14, 0.3)))),
+    (compositorState.spin = 3.4 * Math.sin(Math.PI * smooth(ramp(i, 0, 0.95)))),
+    (compositorState.blob = mix(0.3, 0.06, smooth(ramp(i, 0.08, 0.7)))),
+    (compositorState.glow = smooth(ramp(i, 0, 0.12)) * (1 - smooth(ramp(i, 0.76, 0.22)))),
+    (compositorState.zoom = mix(0.5, 1, easeOutCubic(ramp(i, 0.04, 0.4)))),
+    (compositorState.shade = mix(Math.min(W, H4) * 0.12, 0, smooth(ramp(i, 0.1, 0.35)))),
+    (compositorState.ripple = 1.6 * Math.sin(Math.PI * smooth(ramp(i, 0.02, 0.9))));
 }
-function Qc() {
-  if (et()) return;
-  if (pe === "newsletter" || pe === "profile") return yl(() => Qc());
-  if (pe === "sheet") return Od(() => Qc());
-  if (pe !== "featured") return;
-  Sr("full"), Et.portal(Qi.fullIn, !0, "full"), (Y.input = !1), (Di = !0), (kt.open = 0);
-  let i = gg(Y.cardRect(Y.active));
-  Object.assign(Xe, hc(), {
+function openFullList() {
+  if (isDriving()) return;
+  if (state === "newsletter" || state === "profile") return closeRing(() => openFullList());
+  if (state === "sheet") return closeProject(() => openFullList());
+  if (state !== "featured") return;
+  setState("full"),
+    soundtrack.portal(DURATION.fullIn, !0, "full"),
+    (ribbon.input = !1),
+    (listOpen = !0),
+    (list.open = 0);
+  let i = rectCentre(ribbon.cardRect(ribbon.active));
+  Object.assign(compositorState, makePortalState(), {
     on: 1,
     a: 0,
     b: 1,
     c: i,
     chroma: 0.08,
   }),
-    js(
-      Qi.fullIn,
+    drive(
+      DURATION.fullIn,
       (e) => {
         let t = e * e * (3 - 2 * e),
           n = 0.55 * (1 - Math.pow(1 - e, 1.7)) + 0.45 * t;
-        d1(n),
-          (kt.open = Ne(n, 0.26, 0.74)),
-          kt.open > 0.35 && !kt.el.classList.contains("on") && kt.setInteractive(!0);
+        setFullPortal(n),
+          (list.open = ramp(n, 0.26, 0.74)),
+          list.open > 0.35 && !list.el.classList.contains("on") && list.setInteractive(!0);
       },
       () => {
-        (Xe.on = 0),
-          (Xe.a = 1),
-          (Wc = !1),
-          kt.setInteractive(!0),
-          kt.el.querySelector(".full-name")?.focus({
+        (compositorState.on = 0),
+          (compositorState.a = 1),
+          (ribbonLive = !1),
+          list.setInteractive(!0),
+          list.el.querySelector(".full-name")?.focus({
             preventScroll: !0,
           });
       },
       0.9,
     );
 }
-function sh(i, e, t, n) {
-  et() ||
-    pe !== "full" ||
-    (i >= 0 && Y.centreOn(i, !0),
-    (Wc = !0),
-    kt.setInteractive(!1),
-    Sr("featured"),
-    Et.portal(Qi.full, !1, "full"),
-    Object.assign(Xe, hc(), {
+function closeFullList(i, e, t, n) {
+  isDriving() ||
+    state !== "full" ||
+    (i >= 0 && ribbon.centreOn(i, !0),
+    (ribbonLive = !0),
+    list.setInteractive(!1),
+    setState("featured"),
+    soundtrack.portal(DURATION.full, !1, "full"),
+    Object.assign(compositorState, makePortalState(), {
       on: 1,
       a: 1,
       b: 0,
       c: [e, t],
       chroma: 0.08,
     }),
-    js(
-      Qi.full,
-      d1,
+    drive(
+      DURATION.full,
+      setFullPortal,
       () => {
-        (Xe.on = 0), (Xe.a = 0), (Di = !1), (Y.input = !0), n?.();
+        (compositorState.on = 0), (compositorState.a = 0), (listOpen = !1), (ribbon.input = !0), n?.();
       },
       0.9,
       "fromFull",
     ));
 }
-var ha = Ve("#ring"),
-  Sn = {
-    newsletter: Ve("#pane-news"),
-    profile: Ve("#pane-profile"),
+var ringEl = queryOne("#ring"),
+  ringPanes = {
+    newsletter: queryOne("#pane-news"),
+    profile: queryOne("#pane-profile"),
   },
-  Sb = Ve("#nl-email"),
-  p1 = () => void (document.activeElement === Sb && Sb.blur());
-window.addEventListener("pointerdown", (i) => void (!i.target.closest?.(".nl-field, .nl-go") && p1()), {
+  emailInput = queryOne("#nl-email"),
+  blurEmail = () => void (document.activeElement === emailInput && emailInput.blur());
+window.addEventListener("pointerdown", (i) => void (!i.target.closest?.(".nl-field, .nl-go") && blurEmail()), {
   capture: !0,
   passive: !0,
 });
-var Uc = {
+var ringGeometryCache = {
   w: 0,
   h: 0,
   g: {
@@ -12114,39 +12294,39 @@ var Uc = {
     rin: 0,
   },
 };
-function rh() {
-  if (Uc.w === fe && Uc.h === me) return Uc.g;
-  let i = Math.min(me * 0.47, fe * (fe < 700 ? (me > fe ? 0.54 : 0.48) : 0.44));
+function ringGeometry2() {
+  if (ringGeometryCache.w === W && ringGeometryCache.h === H4) return ringGeometryCache.g;
+  let i = Math.min(H4 * 0.47, W * (W < 700 ? (H4 > W ? 0.54 : 0.48) : 0.44));
   return (
-    Object.assign(Uc, {
-      w: fe,
-      h: me,
+    Object.assign(ringGeometryCache, {
+      w: W,
+      h: H4,
       g: {
-        c: [fe / 2, me * 0.5],
+        c: [W / 2, H4 * 0.5],
         rout: i,
-        rin: i * (fe < 700 ? 0.84 : 0.82),
+        rin: i * (W < 700 ? 0.84 : 0.82),
       },
     }),
-    Uc.g
+    ringGeometryCache.g
   );
 }
-var vr = {
+var RING_REST = {
     mass: 0.58,
     spin: 0.9,
     wave: 0.6,
     blob: 0.045,
   },
-  yg = (i) => 0.018 * Math.sin(i * 1.1) + 0.008 * Math.sin(i * 2.7 + 1),
-  m1 = {
+  ringBreath = (i) => 0.018 * Math.sin(i * 1.1) + 0.008 * Math.sin(i * 2.7 + 1),
+  paneBox = {
     x: 0,
     y: 0,
     w: 0,
     h: 0,
   };
-function eh(i) {
-  let e = Sn[i];
+function fitPane(i) {
+  let e = ringPanes[i];
   if (e.hidden) return;
-  let t = rh().rin * (1 - vr.blob * 1.7 - 0.06),
+  let t = ringGeometry2().rin * (1 - RING_REST.blob * 1.7 - 0.06),
     n = 1,
     s = e.getBoundingClientRect();
   for (let r = 0; r < 6; r++) {
@@ -12155,221 +12335,240 @@ function eh(i) {
     if (a <= t) break;
     n = Math.max(0.33, n * (t / a) * 0.97);
   }
-  Object.assign(m1, {
+  Object.assign(paneBox, {
     x: s.left - 30,
     y: s.top - 30,
     w: s.width + 60,
     h: s.height + 60,
   });
 }
-function g1(i, e = 0) {
-  ha.hidden = !1;
-  for (let t of Object.keys(Sn)) (Sn[t].hidden = t !== i), Sn[t].setAttribute("aria-hidden", String(t !== i));
-  if ((eh(i), Lt && i === "newsletter")) {
-    let t = getComputedStyle($b);
-    (yd.lw = parseFloat(t.paddingTop) || 1.5), (yd.glow = parseFloat(t.getPropertyValue("--ring-glow")) || 1);
+function showRingPane(i, e = 0) {
+  ringEl.hidden = !1;
+  for (let t of Object.keys(ringPanes))
+    (ringPanes[t].hidden = t !== i), ringPanes[t].setAttribute("aria-hidden", String(t !== i));
+  if ((fitPane(i), inkSheets && i === "newsletter")) {
+    let t = getComputedStyle(newsletterField);
+    (dashStyle.lw = parseFloat(t.paddingTop) || 1.5),
+      (dashStyle.glow = parseFloat(t.getPropertyValue("--ring-glow")) || 1);
   }
-  Lt ? (us.lay(Sn[i], 75, 0, 1, !0), us.play(e / 1e3), Mn.later(ha)) : Jo(Sn[i], e, 75);
+  inkSheets
+    ? (uiReveal.lay(ringPanes[i], 75, 0, 1, !0), uiReveal.play(e / 1e3), uiInk.later(ringEl))
+    : playTextReveal(ringPanes[i], e, 75);
 }
-function vl(i) {
-  if (et()) return;
-  if (pe === "full") return sh(-1, fe / 2, me / 2, () => vl(i));
-  if (pe === "sheet") return Od(() => vl(i));
-  if (pe === "newsletter" || pe === "profile") return g3(i);
-  Sr(i), Et.portal(Qi.ring, !0, i === "profile" ? "pink" : "cold"), (Y.input = !1), (Y.drag = null);
-  let e = Y.active;
-  Y.centreOn(e),
-    Object.assign(Xe, hc(), {
+function openRing(i) {
+  if (isDriving()) return;
+  if (state === "full") return closeFullList(-1, W / 2, H4 / 2, () => openRing(i));
+  if (state === "sheet") return closeProject(() => openRing(i));
+  if (state === "newsletter" || state === "profile") return swapRingPane(i);
+  setState(i),
+    soundtrack.portal(DURATION.ring, !0, i === "profile" ? "pink" : "cold"),
+    (ribbon.input = !1),
+    (ribbon.drag = null);
+  let e = ribbon.active;
+  ribbon.centreOn(e),
+    Object.assign(compositorState, makePortalState(), {
       on: 1,
       a: 0,
       b: 2,
-      tint: i === "profile" ? Bo.pink : Bo.cold,
+      tint: i === "profile" ? PORTAL_TINTS.pink : PORTAL_TINTS.cold,
       iris: i === "profile" ? 0.25 : 0.7,
       voidFade: 0,
       reach: 1.1,
     }),
-    Js("ring");
+    markStop("ring");
   let t = !1;
-  js(
-    Qi.ring,
+  drive(
+    DURATION.ring,
     (n) => {
-      let s = rh(),
-        r = gg(Y.cardRect(e)),
-        a = ga(Ne(n, 0.03, 0.5));
-      Xe.c = [ct(r[0], s.c[0], a), ct(r[1], s.c[1], a)];
-      let o = wl(Ne(n, 0, 0.1)) * Math.min(fe, me) * 0.06,
-        l = ga(Ne(n, 0.06, 0.62));
-      (Xe.r = ct(o, s.rin, l) * (1 + 0.022 * Math.sin(Math.PI * Oe(Ne(n, 0.42, 0.58))) + yg(Rt) * Oe(Ne(n, 0.5, 0.5)))),
-        (Xe.mass = ct(1.15, vr.mass, Oe(Ne(n, 0.2, 0.45)))),
-        (Xe.spin = vr.spin + 3.2 * Math.sin(Math.PI * Oe(Ne(n, 0, 0.85)))),
-        (Xe.wave = vr.wave * Oe(Ne(n, 0.5, 0.5))),
-        (Xe.ripple = 1 + 1.6 * (1 - Oe(Ne(n, 0.25, 0.75))) * Oe(Ne(n, 0, 0.15))),
-        (Xe.blob = ct(0.32, vr.blob, Oe(Ne(n, 0.1, 0.65)))),
-        (Xe.glow = Oe(Ne(n, 0, 0.14)) * (1 + 0.8 * Math.sin(Math.PI * Ne(n, 0.55, 0.35)))),
-        (Xe.voidFade = Oe(Ne(n, 0.2, 0.4))),
-        (Xe.warp = 0.03 + 0.55 * (1 - Oe(Ne(n, 0.15, 0.85)))),
-        !t && n > 0.3 && ((t = !0), g1(i));
+      let s = ringGeometry2(),
+        r = rectCentre(ribbon.cardRect(e)),
+        a = easeOpen(ramp(n, 0.03, 0.5));
+      compositorState.c = [mix(r[0], s.c[0], a), mix(r[1], s.c[1], a)];
+      let o = easeOutExpo(ramp(n, 0, 0.1)) * Math.min(W, H4) * 0.06,
+        l = easeOpen(ramp(n, 0.06, 0.62));
+      (compositorState.r =
+        mix(o, s.rin, l) *
+        (1 + 0.022 * Math.sin(Math.PI * smooth(ramp(n, 0.42, 0.58))) + ringBreath(now) * smooth(ramp(n, 0.5, 0.5)))),
+        (compositorState.mass = mix(1.15, RING_REST.mass, smooth(ramp(n, 0.2, 0.45)))),
+        (compositorState.spin = RING_REST.spin + 3.2 * Math.sin(Math.PI * smooth(ramp(n, 0, 0.85)))),
+        (compositorState.wave = RING_REST.wave * smooth(ramp(n, 0.5, 0.5))),
+        (compositorState.ripple = 1 + 1.6 * (1 - smooth(ramp(n, 0.25, 0.75))) * smooth(ramp(n, 0, 0.15))),
+        (compositorState.blob = mix(0.32, RING_REST.blob, smooth(ramp(n, 0.1, 0.65)))),
+        (compositorState.glow = smooth(ramp(n, 0, 0.14)) * (1 + 0.8 * Math.sin(Math.PI * ramp(n, 0.55, 0.35)))),
+        (compositorState.voidFade = smooth(ramp(n, 0.2, 0.4))),
+        (compositorState.warp = 0.03 + 0.55 * (1 - smooth(ramp(n, 0.15, 0.85)))),
+        !t && n > 0.3 && ((t = !0), showRingPane(i));
     },
-    () => v1(i),
+    () => focusRingPane(i),
     0.8,
   );
 }
-function v1(i) {
-  Sn[i].querySelector("input, a, button")?.focus({
+function focusRingPane(i) {
+  ringPanes[i].querySelector("input, a, button")?.focus({
     preventScroll: !0,
   });
 }
-var ll = null,
-  pd = !1;
-function g3(i) {
-  if (et() || pe === i) return;
-  let e = pe;
-  Et.swap(i === "profile" ? "pink" : "cold");
-  let t = [...Xe.tint],
-    n = i === "profile" ? Bo.pink : Bo.cold,
-    s = Xe.iris,
+var pendingRingPane = null,
+  ringJustClosed = !1;
+function swapRingPane(i) {
+  if (isDriving() || state === i) return;
+  let e = state;
+  soundtrack.swap(i === "profile" ? "pink" : "cold");
+  let t = [...compositorState.tint],
+    n = i === "profile" ? PORTAL_TINTS.pink : PORTAL_TINTS.cold,
+    s = compositorState.iris,
     r = i === "profile" ? 0.25 : 0.7;
-  Sr(i), Lt ? us.go(260) : Lc(Sn[e], 260);
+  setState(i), inkSheets ? uiReveal.go(260) : fadeOutText(ringPanes[e], 260);
   let a = !1;
-  js(
-    Qi.swap,
+  drive(
+    DURATION.swap,
     (o) => {
-      let l = rh(),
-        c = Oe(Ne(o, 0.08, 0.35));
-      (Xe.tint = [0, 1, 2].map((h) => ct(t[h], n[h], c))),
-        (Xe.iris = ct(s, r, c)),
-        (Xe.warp = 0.03 + 0.3 * Math.sin(Math.PI * Oe(Ne(o, 0, 0.9)))),
-        (Xe.spin = vr.spin + 2.6 * Math.sin(Math.PI * Oe(o))),
-        (Xe.ripple = 1 + Math.sin(Math.PI * Oe(o))),
-        (Xe.glow = 1 + 1.1 * Math.sin(Math.PI * Oe(Ne(o, 0.08, 0.64)))),
-        (Xe.r =
+      let l = ringGeometry2(),
+        c = smooth(ramp(o, 0.08, 0.35));
+      (compositorState.tint = [0, 1, 2].map((h) => mix(t[h], n[h], c))),
+        (compositorState.iris = mix(s, r, c)),
+        (compositorState.warp = 0.03 + 0.3 * Math.sin(Math.PI * smooth(ramp(o, 0, 0.9)))),
+        (compositorState.spin = RING_REST.spin + 2.6 * Math.sin(Math.PI * smooth(o))),
+        (compositorState.ripple = 1 + Math.sin(Math.PI * smooth(o))),
+        (compositorState.glow = 1 + 1.1 * Math.sin(Math.PI * smooth(ramp(o, 0.08, 0.64)))),
+        (compositorState.r =
           l.rin *
           (1 -
-            0.06 * Math.sin(Math.PI * Oe(Ne(o, 0, 0.5))) +
-            0.02 * Math.sin(Math.PI * Oe(Ne(o, 0.42, 0.58))) +
-            yg(Rt))),
-        !a && o > 0.35 && ((a = !0), za(Sn[e]), (Sn[e].hidden = !0), (ll = i));
+            0.06 * Math.sin(Math.PI * smooth(ramp(o, 0, 0.5))) +
+            0.02 * Math.sin(Math.PI * smooth(ramp(o, 0.42, 0.58))) +
+            ringBreath(now))),
+        !a && o > 0.35 && ((a = !0), clearTextReveal(ringPanes[e]), (ringPanes[e].hidden = !0), (pendingRingPane = i));
     },
     () => {
-      (Xe.glow = 1), (Xe.spin = vr.spin), v1(i);
+      (compositorState.glow = 1), (compositorState.spin = RING_REST.spin), focusRingPane(i);
     },
     0.6,
   );
 }
-function yl(i) {
-  if (et() || (pe !== "newsletter" && pe !== "profile")) return;
-  let e = pe;
-  p1(), Lt ? us.go(260) : Lc(Sn[e], 260), Sr("featured"), Et.portal(Qi.unring, !1, e === "profile" ? "pink" : "cold");
+function closeRing(i) {
+  if (isDriving() || (state !== "newsletter" && state !== "profile")) return;
+  let e = state;
+  blurEmail(),
+    inkSheets ? uiReveal.go(260) : fadeOutText(ringPanes[e], 260),
+    setState("featured"),
+    soundtrack.portal(DURATION.unring, !1, e === "profile" ? "pink" : "cold");
   let t = {
-      r: Xe.r,
-      c: [...Xe.c],
-      spin: Xe.spin,
-      blob: Xe.blob,
+      r: compositorState.r,
+      c: [...compositorState.c],
+      spin: compositorState.spin,
+      blob: compositorState.blob,
     },
-    n = Y.active;
-  js(
-    Qi.unring,
+    n = ribbon.active;
+  drive(
+    DURATION.unring,
     (s) => {
-      let r = gg(Y.cardRect(n)),
-        a = ga(Ne(s, 0.04, 0.62));
-      (Xe.r = t.r * (1 - a)),
-        (Xe.c = [ct(t.c[0], r[0], Oe(a)), ct(t.c[1], r[1], Oe(a))]),
-        (Xe.spin = t.spin + 4.5 * Math.pow(Ne(s, 0, 0.7), 2) * (1 - Oe(Ne(s, 0.68, 0.32)))),
-        (Xe.wave = vr.wave * (1 - Oe(Ne(s, 0, 0.4)))),
-        (Xe.ripple = (1 + 1.2 * Math.sin(Math.PI * Ne(s, 0, 0.5))) * (1 - Oe(Ne(s, 0.55, 0.35)))),
-        (Xe.mass = (vr.mass + 0.3 * a) * (1 - Oe(Ne(s, 0.55, 0.35)))),
-        (Xe.blob = t.blob + 0.22 * Math.sin(Math.PI * Ne(s, 0.1, 0.6))),
-        (Xe.glow = (1 + 1.3 * Math.exp(-Math.pow((s - 0.46) / 0.07, 2))) * (1 - Oe(Ne(s, 0.5, 0.3)))),
-        (Xe.voidFade = 1 - Oe(Ne(s, 0, 0.3)));
+      let r = rectCentre(ribbon.cardRect(n)),
+        a = easeOpen(ramp(s, 0.04, 0.62));
+      (compositorState.r = t.r * (1 - a)),
+        (compositorState.c = [mix(t.c[0], r[0], smooth(a)), mix(t.c[1], r[1], smooth(a))]),
+        (compositorState.spin = t.spin + 4.5 * Math.pow(ramp(s, 0, 0.7), 2) * (1 - smooth(ramp(s, 0.68, 0.32)))),
+        (compositorState.wave = RING_REST.wave * (1 - smooth(ramp(s, 0, 0.4)))),
+        (compositorState.ripple = (1 + 1.2 * Math.sin(Math.PI * ramp(s, 0, 0.5))) * (1 - smooth(ramp(s, 0.55, 0.35)))),
+        (compositorState.mass = (RING_REST.mass + 0.3 * a) * (1 - smooth(ramp(s, 0.55, 0.35)))),
+        (compositorState.blob = t.blob + 0.22 * Math.sin(Math.PI * ramp(s, 0.1, 0.6))),
+        (compositorState.glow =
+          (1 + 1.3 * Math.exp(-Math.pow((s - 0.46) / 0.07, 2))) * (1 - smooth(ramp(s, 0.5, 0.3)))),
+        (compositorState.voidFade = 1 - smooth(ramp(s, 0, 0.3)));
     },
     () => {
-      (Xe.on = 0), (ha.hidden = !0);
-      for (let s of Object.values(Sn)) za(s);
-      (pd = !0), (Y.input = !0), i?.();
+      (compositorState.on = 0), (ringEl.hidden = !0);
+      for (let s of Object.values(ringPanes)) clearTextReveal(s);
+      (ringJustClosed = !0), (ribbon.input = !0), i?.();
     },
     0.7,
     "unring",
   );
 }
-function _g(i) {
-  pe === "sheet"
-    ? Od(i)
-    : pe === "full"
-      ? sh(-1, fe / 2, me / 2, i)
-      : pe === "newsletter" || pe === "profile"
-        ? yl(i)
+function closeAnything(i) {
+  state === "sheet"
+    ? closeProject(i)
+    : state === "full"
+      ? closeFullList(-1, W / 2, H4 / 2, i)
+      : state === "newsletter" || state === "profile"
+        ? closeRing(i)
         : i?.();
 }
 window.addEventListener("hashchange", () => {
   let i = location.hash.slice(1),
-    e = tt.findIndex((n) => n.slug === i),
+    e = PROJECTS.findIndex((n) => n.slug === i),
     t = () => {
-      i === "full" ? Qc() : i === "newsletter" || i === "profile" ? vl(i) : e >= 0 && (Y.centreOn(e, !0), ih(e));
+      i === "full"
+        ? openFullList()
+        : i === "newsletter" || i === "profile"
+          ? openRing(i)
+          : e >= 0 && (ribbon.centreOn(e, !0), openProject(e));
     };
-  ci(() => (pe === "featured" ? t() : _g(t)))();
+  afterDrive(() => (state === "featured" ? t() : closeAnything(t)))();
 });
-Ln.logo.addEventListener(
+navButtons.logo.addEventListener(
   "click",
-  ci(() => _g()),
+  afterDrive(() => closeAnything()),
 );
-Ln.profile.addEventListener(
+navButtons.profile.addEventListener(
   "click",
-  ci(() => (pe === "profile" ? yl() : vl("profile"))),
+  afterDrive(() => (state === "profile" ? closeRing() : openRing("profile"))),
 );
-Ln.news.addEventListener(
+navButtons.news.addEventListener(
   "click",
-  ci(() => (pe === "newsletter" ? yl() : vl("newsletter"))),
+  afterDrive(() => (state === "newsletter" ? closeRing() : openRing("newsletter"))),
 );
-Ln.full.addEventListener(
+navButtons.full.addEventListener(
   "click",
-  ci(() => pe !== "full" && Qc()),
+  afterDrive(() => state !== "full" && openFullList()),
 );
-Ln.featured.addEventListener(
+navButtons.featured.addEventListener(
   "click",
-  ci(() => {
-    pe === "full" ? sh(-1, fe / 2, me / 2) : (pe === "newsletter" || pe === "profile") && yl();
+  afterDrive(() => {
+    state === "full"
+      ? closeFullList(-1, W / 2, H4 / 2)
+      : (state === "newsletter" || state === "profile") && closeRing();
   }),
 );
-rl(Ln.logo, "VLADYONE");
-xg();
-for (let i of n1)
+setFlipLabel(navButtons.logo, "VLADYONE");
+syncNavLabels();
+for (let i of langButtons)
   i.addEventListener(
     "click",
-    ci(() => s1(i.dataset.lang, i)),
+    afterDrive(() => switchLanguage(i.dataset.lang, i)),
   );
-Y0.addEventListener(
+langSwitch.addEventListener(
   "click",
-  ci(() => {
-    let i = gm.filter((e) => e.ready);
-    s1(i[(i.findIndex((e) => e.id === ss) + 1) % i.length].id, Y0);
+  afterDrive(() => {
+    let i = TONGUES.filter((e) => e.ready);
+    switchLanguage(i[(i.findIndex((e) => e.id === language) + 1) % i.length].id, langSwitch);
   }),
 );
-i1();
-for (let i of [_t, wd])
+markActiveLang();
+for (let i of [sheetEl, sheetSpareEl])
   i.querySelector(".sh-close").addEventListener(
     "click",
-    ci(() => Od()),
+    afterDrive(() => closeProject()),
   ),
     i.querySelector(".sh-prev").addEventListener(
       "click",
-      ci(() => Ja(-1)),
+      afterDrive(() => turnPage(-1)),
     ),
     i.querySelector(".sh-next").addEventListener(
       "click",
-      ci(() => Ja(1)),
+      afterDrive(() => turnPage(1)),
     ),
-    i.querySelector(".sh-play").addEventListener("click", () => F3());
-var Vn = Ve("#film-ui"),
-  bg = Vn.querySelector("button"),
-  _l = !Lt && !window.matchMedia("(hover: none), (pointer: coarse)").matches;
-Vn.classList.toggle("tagged", _l);
-var dl = new Map(),
-  xr = {
+    i.querySelector(".sh-play").addEventListener("click", () => openFilm());
+var filmUiEl = queryOne("#film-ui"),
+  filmCloseButton = filmUiEl.querySelector("button"),
+  hasCloseTag = !inkSheets && !window.matchMedia("(hover: none), (pointer: coarse)").matches;
+filmUiEl.classList.toggle("tagged", hasCloseTag);
+var reels = new Map(),
+  reelState = {
     up: "",
     a: 0,
   };
-function x1(i) {
-  let e = dl.get(i);
+function loadReel(i) {
+  let e = reels.get(i);
   if (e) return e;
   let t = new Image();
   (t.decoding = "async"), (t.src = i);
@@ -12379,7 +12578,7 @@ function x1(i) {
     tex: null,
   };
   return (
-    dl.set(i, n),
+    reels.set(i, n),
     t.decode().then(
       () => void (n.ready = !0),
       () => {},
@@ -12387,7 +12586,7 @@ function x1(i) {
     n
   );
 }
-function y1(i) {
+function uploadReel(i) {
   if (i.tex) return !0;
   if (!i.ready) return !1;
   let e = new THREE.Texture(i.img);
@@ -12396,42 +12595,42 @@ function y1(i) {
     (e.generateMipmaps = !1),
     (e.minFilter = THREE.LinearFilter),
     (e.needsUpdate = !0),
-    pt.initTexture(e),
+    renderer.initTexture(e),
     (i.tex = e),
     !0
   );
 }
-function _1(i) {
-  if (xr.up === i) return !0;
-  let e = x1(i);
-  return y1(e) ? (Ze.reel(e.tex), xr.up || (xr.a = 0), (xr.up = i), !0) : !1;
+function showReel(i) {
+  if (reelState.up === i) return !0;
+  let e = loadReel(i);
+  return uploadReel(e) ? (press.reel(e.tex), reelState.up || (reelState.a = 0), (reelState.up = i), !0) : !1;
 }
-var Ed = {
+var FILM_BOX = {
     work: 3,
     rad: 22,
     edge: 8,
   },
-  v3 = {
+  MORPH_SPAN = {
     morph: [0.5, 1.4],
   },
-  Mb = {
+  FILM_FADE = {
     out: 0.3,
     in: 0.5,
   },
-  Zi = {
+  FILM_BAR = {
     h: 44,
     max: 520,
     gap: 12,
   },
-  gt = {
+  EMPTY_RECT = {
     x: 0,
     y: 0,
     w: 0,
     h: 0,
   },
-  jn = [0, 1].map((i) => ({
-    i,
-    video: Ve(i ? "#film-video2" : "#film-video"),
+  films = [0, 1].map((i) => ({
+    i: i,
+    video: queryOne(i ? "#film-video2" : "#film-video"),
     on: !1,
     going: !1,
     leaving: !1,
@@ -12448,30 +12647,30 @@ var Ed = {
     vt: 0,
     still: 0,
     va: 16 / 9,
-    keepAt: gt,
+    keepAt: EMPTY_RECT,
     sh: null,
     el: null,
     reel: "",
     page: null,
     primed: "",
   })),
-  Ot = {
-    ui: gt,
+  filmUi = {
+    ui: EMPTY_RECT,
     on: !1,
     at: "",
-    bar: gt,
-    track: gt,
+    bar: EMPTY_RECT,
+    track: EMPTY_RECT,
     va: 0,
-    parts: [gt, gt, gt, gt, gt],
+    parts: [EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT],
   },
-  se = {
-    bar: Vn.querySelector(".fv-bar"),
-    play: Vn.querySelector(".fv-play"),
-    sound: Vn.querySelector(".fv-sound"),
-    land: Vn.querySelector(".fv-land"),
-    track: Vn.querySelector(".fv-track"),
-    time: Vn.querySelector(".fv-time"),
-    dur: Vn.querySelector(".fv-dur"),
+  filmBar = {
+    bar: filmUiEl.querySelector(".fv-bar"),
+    play: filmUiEl.querySelector(".fv-play"),
+    sound: filmUiEl.querySelector(".fv-sound"),
+    land: filmUiEl.querySelector(".fv-land"),
+    track: filmUiEl.querySelector(".fv-track"),
+    time: filmUiEl.querySelector(".fv-time"),
+    dur: filmUiEl.querySelector(".fv-dur"),
     of: null,
     a: 0,
     t: 0,
@@ -12488,17 +12687,17 @@ var Ed = {
       push: 0,
     },
   },
-  qa = {
+  BAR_JELLY = {
     k: 0.06,
     max: 0.16,
     reach: 0.3,
     stiff: 300,
     damp: 13,
   },
-  Yt = () => jn.find((i) => i.on && i.sh === Me && !i.leaving) ?? null,
-  kd = () => jn.some((i) => i.on),
-  b1 = [".sh-col", ".sh-nav", ".sh-play", ".sh-ring"],
-  ds = (i, e = 0) => {
+  activeFilm = () => films.find((i) => i.on && i.sh === sheet && !i.leaving) ?? null,
+  anyFilm = () => films.some((i) => i.on),
+  PAGE_PARTS = [".sh-col", ".sh-nav", ".sh-play", ".sh-ring"],
+  elementRect = (i, e = 0) => {
     let t = i.getBoundingClientRect();
     return {
       x: t.left - e,
@@ -12507,13 +12706,13 @@ var Ed = {
       h: t.height + 2 * e,
     };
   },
-  x3 = 1.12;
-function w1(i, e) {
-  let t = Ed.edge,
+  FIT_TOLERANCE = 1.12;
+function filmBoxIn(i, e) {
+  let t = FILM_BOX.edge,
     n = Math.max(1, i.w - 2 * t);
-  if (!Me.stacked) {
-    let c = Math.max(1, i.h - 3 * t - Zi.h);
-    if ((!Ae && n > c) || Math.abs(Math.log((e * c) / n)) < Math.log(x3))
+  if (!sheet.stacked) {
+    let c = Math.max(1, i.h - 3 * t - FILM_BAR.h);
+    if ((!COARSE && n > c) || Math.abs(Math.log((e * c) / n)) < Math.log(FIT_TOLERANCE))
       return {
         x: i.x + t,
         y: i.y + t,
@@ -12525,8 +12724,8 @@ function w1(i, e) {
   let s = Math.max(1, i.h - 2 * t),
     r = Math.min(n, s * e),
     a = r / e,
-    o = s - a >= 2 * (Zi.h + Zi.gap),
-    l = o ? (Zi.h + Zi.gap) / 2 : 0;
+    o = s - a >= 2 * (FILM_BAR.h + FILM_BAR.gap),
+    l = o ? (FILM_BAR.h + FILM_BAR.gap) / 2 : 0;
   return {
     x: i.x + t + (n - r) / 2,
     y: i.y + t + (s - a) / 2 - l,
@@ -12535,14 +12734,14 @@ function w1(i, e) {
     bar: o ? "under" : "over",
   };
 }
-var Eb = {
+var EMPTY_BAR_BOX = {
     x: 0,
     y: 0,
     w: 0,
     h: 0,
     a: 0,
   },
-  re = {
+  landscape = {
     on: !1,
     phase: null,
     k: 0,
@@ -12562,11 +12761,11 @@ var Eb = {
       vy: 0,
     },
     strip: !1,
-    B0: Eb,
-    B1: Eb,
+    B0: EMPTY_BAR_BOX,
+    B1: EMPTY_BAR_BOX,
     ends: [0, 0, 1],
   },
-  ws = {
+  TURN_TUNING = {
     turn: 1.6,
     lay: 0.6,
     edge: 12,
@@ -12589,10 +12788,10 @@ var Eb = {
       time: 0.75,
     },
   },
-  y3 = {
+  STRIP_PINCH = {
     pinch: 0.25,
   },
-  xl = {
+  TURN_SPRING = {
     spin: {
       w: 6.8,
       z: 0.92,
@@ -12608,13 +12807,13 @@ var Eb = {
     settle: 0.85,
     curl: 1.15,
   },
-  ld = {
+  STRIP_CURL = {
     r: 90,
     share: 0.24,
     when: [0.04, 0.78],
     ripple: 0.35,
   };
-function _3(i, e, t, n) {
+function pointOnCurl(i, e, t, n) {
   if (i < 0) return [e + n - i, t];
   let s = (Math.PI / 2) * n;
   if (i < s) {
@@ -12623,12 +12822,12 @@ function _3(i, e, t, n) {
   }
   return [e, t - n - (i - s)];
 }
-function cd(i, e, t) {
+function dampedStep(i, e, t) {
   if (i <= 0) return 0;
   let n = e * Math.sqrt(1 - t * t);
   return 1 - Math.exp(-t * e * i) * (Math.cos(n * i) + ((t * e) / n) * Math.sin(n * i));
 }
-var j0 = {
+var MID_SPRING = {
     mid: {
       w: 12,
       z: 0.68,
@@ -12636,39 +12835,39 @@ var j0 = {
       share: 0.14,
     },
   },
-  S1 = () => re.on || re.phase !== null,
-  Td = () => Lt && fe > me && Math.min(fe, me) < 600,
-  fa = () => re.on && me > fe,
-  M1 = () =>
-    me > fe
+  isTurning = () => landscape.on || landscape.phase !== null,
+  isPhoneLandscape = () => inkSheets && W > H4 && Math.min(W, H4) < 600,
+  isTurnedPortrait = () => landscape.on && H4 > W,
+  landscapeFrame = () =>
+    H4 > W
       ? {
-          x: fe / 2 - me / 2,
-          y: me / 2 - fe / 2,
-          w: me,
-          h: fe,
+          x: W / 2 - H4 / 2,
+          y: H4 / 2 - W / 2,
+          w: H4,
+          h: W,
         }
       : {
           x: 0,
           y: 0,
-          w: fe,
-          h: me,
+          w: W,
+          h: H4,
         };
-function b3() {
-  let i = M1(),
-    e = ws.edge;
+function landscapeBarRect() {
+  let i = landscapeFrame(),
+    e = TURN_TUNING.edge;
   return {
     x: i.x + e,
-    y: i.y + i.h - e - Zi.h,
+    y: i.y + i.h - e - FILM_BAR.h,
     w: i.w - 2 * e,
-    h: Zi.h,
+    h: FILM_BAR.h,
   };
 }
-function w3(i, e, t) {
+function fitRectToScreen(i, e, t) {
   let [n, s] = [i.x + i.w / 2, i.y + i.h / 2],
     [r, a] = [Math.abs(Math.cos(e)), Math.abs(Math.sin(e))],
     o = (i.w / 2) * r + (i.h / 2) * a,
     l = (i.w / 2) * a + (i.h / 2) * r,
-    c = It(Math.min((Math.min(n, fe - n) - t) / Math.max(o, 1), (Math.min(s, me - s) - t) / Math.max(l, 1)), 0.2, 1);
+    c = clamp(Math.min((Math.min(n, W - n) - t) / Math.max(o, 1), (Math.min(s, H4 - s) - t) / Math.max(l, 1)), 0.2, 1);
   return c >= 1
     ? i
     : {
@@ -12678,12 +12877,12 @@ function w3(i, e, t) {
         h: i.h * c,
       };
 }
-function S3(i, e, t, n) {
-  let s = Ut(t),
-    r = ct(i.x + i.w / 2, e.x + e.w / 2, s),
-    a = ct(i.y + i.h / 2, e.y + e.h / 2, s),
-    o = Math.exp(ct(Math.log(Math.max(i.w, 1)), Math.log(e.w), t)) * (1 + xl.stretch[0] * n),
-    l = Math.exp(ct(Math.log(Math.max(i.h, 1)), Math.log(e.h), t)) * (1 - xl.stretch[1] * n);
+function blendRects(i, e, t, n) {
+  let s = clamp01(t),
+    r = mix(i.x + i.w / 2, e.x + e.w / 2, s),
+    a = mix(i.y + i.h / 2, e.y + e.h / 2, s),
+    o = Math.exp(mix(Math.log(Math.max(i.w, 1)), Math.log(e.w), t)) * (1 + TURN_SPRING.stretch[0] * n),
+    l = Math.exp(mix(Math.log(Math.max(i.h, 1)), Math.log(e.h), t)) * (1 - TURN_SPRING.stretch[1] * n);
   return {
     x: r - o / 2,
     y: a - l / 2,
@@ -12691,24 +12890,24 @@ function S3(i, e, t, n) {
     h: l,
   };
 }
-var Tb = (i, e) => ({
+var rectToBox = (i, e) => ({
     x: i.x + i.w / 2,
     y: i.y + i.h / 2,
     w: e ? i.h : i.w,
     h: e ? i.w : i.h,
     a: e ? Math.PI / 2 : 0,
   }),
-  Ab = (i) => {
+  boxEnds = (i) => {
     let [e, t] = [(Math.cos(i.a) * i.w) / 2, (Math.sin(i.a) * i.w) / 2];
     return [i.x - e, i.y - t, i.x + e, i.y + t];
   };
-function Rb(i, e, t, n) {
-  let s = [t > 1e-6 ? (fe - i) / t : t < -1e-6 ? -i / t : 1 / 0, n > 1e-6 ? (me - e) / n : n < -1e-6 ? -e / n : 1 / 0];
+function rayToScreenEdge(i, e, t, n) {
+  let s = [t > 1e-6 ? (W - i) / t : t < -1e-6 ? -i / t : 1 / 0, n > 1e-6 ? (H4 - e) / n : n < -1e-6 ? -e / n : 1 / 0];
   return Math.max(0, Math.min(s[0], s[1]));
 }
-function M3(i, e, t) {
-  let { w: n, z: s } = j0.mid,
-    r = re.mid,
+function stepStripMid(i, e, t) {
+  let { w: n, z: s } = MID_SPRING.mid,
+    r = landscape.mid,
     a = Math.max(1, Math.ceil(i * 240));
   for (let o = 0; o < a; o++)
     (r.vx += (n * n * (e - r.x) - 2 * s * n * r.vx) * (i / a)),
@@ -12716,12 +12915,13 @@ function M3(i, e, t) {
       (r.x += r.vx * (i / a)),
       (r.y += r.vy * (i / a));
 }
-var E3 = (i, e) => [fe / 2 - (e - me / 2), me / 2 + (i - fe / 2)];
-function wg() {
-  se.land.classList.toggle("off", re.on), Xc(se.land, "aria-label", _n(re.on ? "smallScreen" : "fullScreen"));
+var toLandscapePoint = (i, e) => [W / 2 - (e - H4 / 2), H4 / 2 + (i - W / 2)];
+function syncTurnButton() {
+  filmBar.land.classList.toggle("off", landscape.on),
+    setAttr(filmBar.land, "aria-label", textFor(landscape.on ? "smallScreen" : "fullScreen"));
 }
-function E1() {
-  Object.assign(re, {
+function resetTurn() {
+  Object.assign(landscape, {
     on: !1,
     phase: null,
     k: 0,
@@ -12735,17 +12935,17 @@ function E1() {
     flow: 0,
     strip: !1,
   }),
-    Ze.strip(null, gt, 0, 0, re.ends, 0, 0, 0, 0),
-    Vn.classList.remove("land"),
-    se.bar.classList.remove("turned"),
-    wg();
+    press.strip(null, EMPTY_RECT, 0, 0, landscape.ends, 0, 0, 0, 0),
+    filmUiEl.classList.remove("land"),
+    filmBar.bar.classList.remove("turned"),
+    syncTurnButton();
 }
-function T3(i, e) {
+function growRect2(i, e) {
   let t = i.h > i.w,
     n = t ? i.w : i.h,
     s = (t ? i.h : i.w) * Math.min(1, e);
   return s < n * 0.5
-    ? gt
+    ? EMPTY_RECT
     : t
       ? {
           x: i.x,
@@ -12760,32 +12960,32 @@ function T3(i, e) {
           h: i.h,
         };
 }
-var ls = {
+var stripInk = {
   canvas: document.createElement("canvas"),
   tex: null,
 };
-function A3() {
-  let i = Yt(),
-    e = ds(se.bar),
-    t = ds(se.track);
-  if (!i || !e.w || !e.h || se.a < 1) return null;
-  let n = fa(),
-    s = Ms,
+function printBarStrip() {
+  let i = activeFilm(),
+    e = elementRect(filmBar.bar),
+    t = elementRect(filmBar.track);
+  if (!i || !e.w || !e.h || filmBar.a < 1) return null;
+  let n = isTurnedPortrait(),
+    s = dprInitial,
     [r, a] = n ? [e.h, e.w] : [e.w, e.h],
     o = n ? [t.y - e.y, e.y + e.h - t.y - t.h, r] : [t.x - e.x, e.x + e.w - t.x - t.w, r],
-    l = ls.canvas,
+    l = stripInk.canvas,
     [c, h] = [Math.max(1, Math.round(r * s)), Math.max(1, Math.round(a * s))];
-  (l.width !== c || l.height !== h) && (([l.width, l.height] = [c, h]), ls.tex?.dispose(), (ls.tex = null));
+  (l.width !== c || l.height !== h) && (([l.width, l.height] = [c, h]), stripInk.tex?.dispose(), (stripInk.tex = null));
   let u = l.getContext("2d");
   u.setTransform(1, 0, 0, 1, 0, 0),
     u.clearRect(0, 0, c, h),
     n ? u.setTransform(0, -1, 1, 0, -e.y * s, (e.x + e.w) * s) : u.setTransform(1, 0, 0, 1, -e.x * s, -e.y * s),
-    u.drawImage(Mn.canvas, 0, 0);
+    u.drawImage(uiInk.canvas, 0, 0);
   let f = Number.isFinite(i.video.duration) && i.video.duration > 0 ? i.video.currentTime / i.video.duration : 0,
     [d, m, g] = [o[0], r - o[1], a / 2];
-  u.setTransform(s, 0, 0, s, 0, 0), (u.strokeStyle = u.fillStyle = getComputedStyle(se.bar).color);
-  let p = dl.get(i.reel);
-  if (p?.ready) R3(u, p.img, d, g, m - d, f);
+  u.setTransform(s, 0, 0, s, 0, 0), (u.strokeStyle = u.fillStyle = getComputedStyle(filmBar.bar).color);
+  let p = reels.get(i.reel);
+  if (p?.ready) drawFilmstrip(u, p.img, d, g, m - d, f);
   else {
     (u.lineWidth = 2), (u.lineCap = "round");
     for (let [v, _] of [
@@ -12796,16 +12996,16 @@ function A3() {
     u.beginPath(), u.arc(d + (m - d) * f, g, 4, 0, Math.PI * 2), u.fill(), (u.globalAlpha = 1);
   }
   return (
-    ls.tex ||
-      ((ls.tex = new THREE.CanvasTexture(l)),
-      (ls.tex.minFilter = ls.tex.magFilter = THREE.LinearFilter),
-      (ls.tex.generateMipmaps = !1),
-      (ls.tex.colorSpace = THREE.NoColorSpace)),
-    (ls.tex.needsUpdate = !0),
+    stripInk.tex ||
+      ((stripInk.tex = new THREE.CanvasTexture(l)),
+      (stripInk.tex.minFilter = stripInk.tex.magFilter = THREE.LinearFilter),
+      (stripInk.tex.generateMipmaps = !1),
+      (stripInk.tex.colorSpace = THREE.NoColorSpace)),
+    (stripInk.tex.needsUpdate = !0),
     o
   );
 }
-var On = {
+var FILMSTRIP = {
   h: 13,
   r: 6,
   cols: 8,
@@ -12813,22 +13013,22 @@ var On = {
   cw: 96,
   ch: 54,
 };
-function R3(i, e, t, n, s, r) {
+function drawFilmstrip(i, e, t, n, s, r) {
   let a = i.strokeStyle,
-    o = 2 * On.h,
-    l = n - On.h,
-    c = Math.max(1, Math.floor(s / (o * (On.cw / On.ch)) + 0.5)),
+    o = 2 * FILMSTRIP.h,
+    l = n - FILMSTRIP.h,
+    c = Math.max(1, Math.floor(s / (o * (FILMSTRIP.cw / FILMSTRIP.ch)) + 0.5)),
     h = s / c,
-    u = On.cols * On.rows;
-  i.save(), i.beginPath(), i.roundRect(t, l, s, o, On.r), i.clip();
+    u = FILMSTRIP.cols * FILMSTRIP.rows;
+  i.save(), i.beginPath(), i.roundRect(t, l, s, o, FILMSTRIP.r), i.clip();
   for (let d = 0; d < c; d++) {
     let m = Math.min(Math.floor(((d + 0.5) / c) * u), u - 1),
-      g = h / o / (On.cw / On.ch),
-      [p, v] = g < 1 ? [On.cw * g, On.ch] : [On.cw, On.ch / g];
+      g = h / o / (FILMSTRIP.cw / FILMSTRIP.ch),
+      [p, v] = g < 1 ? [FILMSTRIP.cw * g, FILMSTRIP.ch] : [FILMSTRIP.cw, FILMSTRIP.ch / g];
     i.drawImage(
       e,
-      (m % On.cols) * On.cw + (On.cw - p) / 2,
-      Math.floor(m / On.cols) * On.ch + (On.ch - v) / 2,
+      (m % FILMSTRIP.cols) * FILMSTRIP.cw + (FILMSTRIP.cw - p) / 2,
+      Math.floor(m / FILMSTRIP.cols) * FILMSTRIP.ch + (FILMSTRIP.ch - v) / 2,
       p,
       v,
       t + d * h,
@@ -12844,31 +13044,31 @@ function R3(i, e, t, n, s, r) {
     (i.lineWidth = 1),
     (i.strokeStyle = a),
     i.beginPath(),
-    i.roundRect(t + 0.5, l + 0.5, s - 1, o - 1, On.r),
+    i.roundRect(t + 0.5, l + 0.5, s - 1, o - 1, FILMSTRIP.r),
     i.stroke(),
     (i.globalAlpha = 1);
   let f = t + s * r;
   i.beginPath(), i.roundRect(f - 1.5, l - 3, 3, o + 6, 1.5), (i.fillStyle = "#fff"), i.fill(), i.stroke();
 }
-function Ud(i) {
-  let e = Yt();
+function setFilmFullscreen(i) {
+  let e = activeFilm();
   if (!e) return;
-  if (re.phase) return void (re.want = i === re.on ? null : i);
-  let t = A3(),
-    n = Tb(ds(se.bar), fa());
-  Object.assign(re, {
+  if (landscape.phase) return void (landscape.want = i === landscape.on ? null : i);
+  let t = printBarStrip(),
+    n = rectToBox(elementRect(filmBar.bar), isTurnedPortrait());
+  Object.assign(landscape, {
     on: i,
     phase: "turn",
     t: 0,
     strip: !!t,
-    held: !i && Td(),
+    held: !i && isPhoneLandscape(),
   }),
-    t && (re.ends = t),
-    wg(),
-    Bd(e),
-    Object.assign(re, {
+    t && (landscape.ends = t),
+    syncTurnButton(),
+    layoutFilmUi(e),
+    Object.assign(landscape, {
       B0: n,
-      B1: Tb(ds(se.bar), fa()),
+      B1: rectToBox(elementRect(filmBar.bar), isTurnedPortrait()),
       mid: {
         x: n.x,
         y: n.y,
@@ -12876,41 +13076,43 @@ function Ud(i) {
         vy: 0,
       },
     }),
-    t || (se.t = 0);
+    t || (filmBar.t = 0);
 }
-function C3(i) {
-  if (!re.phase) return;
-  if (!Yt()) return E1();
-  let t = ua.dot + ua.run;
-  if (((re.t += i), re.phase === "turn")) {
-    let n = Ut(re.t / (ws.turn * (re.strip ? 1 : ws.bare.time))),
-      s = (m) => Ne(n, m[0], m[1]),
-      { spin: r, size: a, settle: o } = xl,
-      l = re.t,
-      c = 1 - Ar(o, 1, n),
-      h = 1 + (cd(l, r.w, r.z) - 1) * c,
-      u = 1 + (cd(l - a.lag, a.w, a.z) - 1) * c;
-    (re.a = re.on ? h : 1 - h), (re.g = re.on ? u : 1 - u), (re.k = Ut(re.g));
+function stepTurn(i) {
+  if (!landscape.phase) return;
+  if (!activeFilm()) return resetTurn();
+  let t = PILL_TIMING.dot + PILL_TIMING.run;
+  if (((landscape.t += i), landscape.phase === "turn")) {
+    let n = clamp01(landscape.t / (TURN_TUNING.turn * (landscape.strip ? 1 : TURN_TUNING.bare.time))),
+      s = (m) => ramp(n, m[0], m[1]),
+      { spin: r, size: a, settle: o } = TURN_SPRING,
+      l = landscape.t,
+      c = 1 - smoothBetween(o, 1, n),
+      h = 1 + (dampedStep(l, r.w, r.z) - 1) * c,
+      u = 1 + (dampedStep(l - a.lag, a.w, a.z) - 1) * c;
+    (landscape.a = landscape.on ? h : 1 - h),
+      (landscape.g = landscape.on ? u : 1 - u),
+      (landscape.k = clamp01(landscape.g));
     let f = 1 / 240,
-      d = (cd(l + f, r.w, r.z) - cd(l - f, r.w, r.z)) / (2 * f);
+      d = (dampedStep(l + f, r.w, r.z) - dampedStep(l - f, r.w, r.z)) / (2 * f);
     if (
-      ((re.v = me > fe ? Ut(d / (0.4 * r.w)) * c : 0),
-      (re.flow = xl.lag * re.v * (re.on ? 1 : -1)),
-      re.strip && re.B0.a !== re.B1.a)
+      ((landscape.v = H4 > W ? clamp01(d / (0.4 * r.w)) * c : 0),
+      (landscape.flow = TURN_SPRING.lag * landscape.v * (landscape.on ? 1 : -1)),
+      landscape.strip && landscape.B0.a !== landscape.B1.a)
     ) {
-      let m = wi(s(ld.when)),
-        g = re.on ? m : 1 - m,
-        [p, v] = re.B0.a === 0 ? [re.B0, re.B1] : [re.B1, re.B0],
-        _ = Math.min(ld.r, ld.share * Math.min(fe, me)) * Math.sin(Math.PI * g),
-        T = ct(p.x - p.w / 2, v.x, Ar(0, 0.3, g)),
-        y = ct(p.y, v.y + v.w / 2, Oe(g)),
-        b = ct(p.w, v.w, Oe(g)),
-        w = ct(p.h, v.h, g),
-        M = (Math.PI / 2) * _ + v.w * Oe(g),
-        x = _3(M - b / 2, T, y, _),
+      let m = easeOpenUpright(s(STRIP_CURL.when)),
+        g = landscape.on ? m : 1 - m,
+        [p, v] = landscape.B0.a === 0 ? [landscape.B0, landscape.B1] : [landscape.B1, landscape.B0],
+        _ = Math.min(STRIP_CURL.r, STRIP_CURL.share * Math.min(W, H4)) * Math.sin(Math.PI * g),
+        T = mix(p.x - p.w / 2, v.x, smoothBetween(0, 0.3, g)),
+        y = mix(p.y, v.y + v.w / 2, smooth(g)),
+        b = mix(p.w, v.w, smooth(g)),
+        w = mix(p.h, v.h, g),
+        M = (Math.PI / 2) * _ + v.w * smooth(g),
+        x = pointOnCurl(M - b / 2, T, y, _),
         E = Math.sin(Math.PI * g);
-      Ze.strip(
-        ls.tex,
+      press.strip(
+        stripInk.tex,
         {
           x: 0,
           y: 0,
@@ -12919,44 +13121,44 @@ function C3(i) {
         },
         0,
         1,
-        re.ends,
-        E * ws.lift,
+        landscape.ends,
+        E * TURN_TUNING.lift,
         0,
-        E * ld.ripple * Ki.ripple,
+        E * STRIP_CURL.ripple * PLAY_MORPH_ARC.ripple,
         M * 0.02,
         0,
         {
           x: T,
-          y,
+          y: y,
           r: _,
           s: M,
           c: x,
           reach: b / 2 + w,
         },
       );
-    } else if (re.strip) {
-      let m = re.on ? ws.on : ws.off,
-        [g, p, v] = [wi(s(m.lead)), wi(s(m.tail)), s(m.down)],
-        _ = wi(s(m.small)) * (1 - eo(v)),
-        T = 1 - (1 - ws.small) * _,
-        [y, b, w, M] = Ab(re.B0),
-        [x, E, R, I] = Ab(re.B1),
-        [L, D, F, N] = [ct(y, x, p), ct(b, E, p), ct(w, R, g), ct(M, I, g)],
+    } else if (landscape.strip) {
+      let m = landscape.on ? TURN_TUNING.on : TURN_TUNING.off,
+        [g, p, v] = [easeOpenUpright(s(m.lead)), easeOpenUpright(s(m.tail)), s(m.down)],
+        _ = easeOpenUpright(s(m.small)) * (1 - easeClose(v)),
+        T = 1 - (1 - TURN_TUNING.small) * _,
+        [y, b, w, M] = boxEnds(landscape.B0),
+        [x, E, R, I] = boxEnds(landscape.B1),
+        [L, D, F, N] = [mix(y, x, p), mix(b, E, p), mix(w, R, g), mix(M, I, g)],
         [B, H] = [(L + F) / 2, (D + N) / 2],
         Z = Math.atan2(N - D, F - L),
-        C = re.ends,
+        C = landscape.ends,
         G = Math.max(Math.hypot(F - L, N - D), C[0] + C[1] + 24) * T,
-        $ = ct(re.B0.h, re.B1.h, (g + p) / 2) * T;
-      M3(i, B, H);
+        $ = mix(landscape.B0.h, landscape.B1.h, (g + p) / 2) * T;
+      stepStripMid(i, B, H);
       let [ae, le] = [-Math.sin(Z), Math.cos(Z)],
-        He = Math.min(j0.mid.most, j0.mid.share * G),
-        Ye = It(
-          (re.mid.x - B) * ae + (re.mid.y - H) * le,
-          -Math.min(He, Math.max(0, Rb(B, H, -ae, -le) - $ / 2 - 6)),
-          Math.min(He, Math.max(0, Rb(B, H, ae, le) - $ / 2 - 6)),
+        He = Math.min(MID_SPRING.mid.most, MID_SPRING.mid.share * G),
+        Ye = clamp(
+          (landscape.mid.x - B) * ae + (landscape.mid.y - H) * le,
+          -Math.min(He, Math.max(0, rayToScreenEdge(B, H, -ae, -le) - $ / 2 - 6)),
+          Math.min(He, Math.max(0, rayToScreenEdge(B, H, ae, le) - $ / 2 - 6)),
         ),
         ot = Math.sin(Math.PI * Math.min(1, (g + p) / 2)),
-        J = w3(
+        J = fitRectToScreen(
           {
             x: B - G / 2,
             y: H - $ / 2,
@@ -12964,36 +13166,36 @@ function C3(i) {
             h: $,
           },
           Z,
-          _ * ws.in + ot * Ki.ripple,
+          _ * TURN_TUNING.in + ot * PLAY_MORPH_ARC.ripple,
         ),
         Q = (T * J.w) / Math.max(G, 1),
-        ge = y3.pinch * Ut(Math.abs(g - p) * 3) * (1 - eo(v));
-      Ze.strip(
-        ls.tex,
+        ge = STRIP_PINCH.pinch * clamp01(Math.abs(g - p) * 3) * (1 - easeClose(v));
+      press.strip(
+        stripInk.tex,
         J,
         Z,
         1,
         [C[0] * Q, C[1] * Q, C[2] * Q],
-        _ * ws.lift,
+        _ * TURN_TUNING.lift,
         (Ye * J.w) / Math.max(G, 1),
-        ot * Ki.ripple,
+        ot * PLAY_MORPH_ARC.ripple,
         g * 7 + p * 4 + v * 5,
         ge,
       );
     }
     return n < 1
       ? void 0
-      : re.strip
-        ? (Object.assign(re, {
+      : landscape.strip
+        ? (Object.assign(landscape, {
             phase: null,
             flow: 0,
             v: 0,
             strip: !1,
           }),
-          Ze.strip(null, gt, 0, 0, re.ends, 0, 0, 0, 0),
-          (se.t = t),
-          Cb())
-        : void Object.assign(re, {
+          press.strip(null, EMPTY_RECT, 0, 0, landscape.ends, 0, 0, 0, 0),
+          (filmBar.t = t),
+          applyWantedTurn())
+        : void Object.assign(landscape, {
             phase: "lay",
             t: 0,
             lay: 0,
@@ -13001,33 +13203,34 @@ function C3(i) {
             v: 0,
           });
   }
-  (re.lay = Ut(re.t / ws.lay)), !(re.lay < 1) && ((re.phase = null), (se.t = t), Cb());
+  (landscape.lay = clamp01(landscape.t / TURN_TUNING.lay)),
+    !(landscape.lay < 1) && ((landscape.phase = null), (filmBar.t = t), applyWantedTurn());
 }
-function Cb() {
-  let i = re.want;
-  (re.want = null), i !== null && i !== re.on && Ud(i);
+function applyWantedTurn() {
+  let i = landscape.want;
+  (landscape.want = null), i !== null && i !== landscape.on && setFilmFullscreen(i);
 }
-function Bd(i) {
-  (Ot.at = `${fe}x${me}`), (re.wide = Td());
-  let e = Me.rect,
-    t = re.on
+function layoutFilmUi(i) {
+  (filmUi.at = `${W}x${H4}`), (landscape.wide = isPhoneLandscape());
+  let e = sheet.rect,
+    t = landscape.on
       ? {
           x: 0,
           y: 0,
-          w: fe,
-          h: me,
+          w: W,
+          h: H4,
         }
       : e;
-  Object.assign(Vn.style, {
+  Object.assign(filmUiEl.style, {
     left: `${t.x}px`,
     top: `${t.y}px`,
     width: `${t.w}px`,
     height: `${t.h}px`,
   }),
-    Vn.classList.toggle("narrow", Me.stacked),
-    Vn.classList.toggle("land", re.on),
-    se.bar.classList.toggle("turned", fa());
-  let n = [i.el, _t].map((h) => h?.querySelector(".sh-close")).find((h) => !!h?.offsetWidth);
+    filmUiEl.classList.toggle("narrow", sheet.stacked),
+    filmUiEl.classList.toggle("land", landscape.on),
+    filmBar.bar.classList.toggle("turned", isTurnedPortrait());
+  let n = [i.el, sheetEl].map((h) => h?.querySelector(".sh-close")).find((h) => !!h?.offsetWidth);
   n &&
     (i.keepAt = {
       x: n.offsetLeft,
@@ -13035,67 +13238,72 @@ function Bd(i) {
       w: n.offsetWidth,
       h: n.offsetHeight,
     }),
-    (Ot.ui = _l ? gt : ds(bg, 2));
-  let s = Sg(i),
-    r = w1(e, s),
-    a = Ed.edge,
-    o = r.bar === "foot" ? e.w - 2 * a : Math.min(Zi.max, r.bar === "under" ? r.w : r.w - 2 * Zi.gap),
+    (filmUi.ui = hasCloseTag ? EMPTY_RECT : elementRect(filmCloseButton, 2));
+  let s = filmAspect(i),
+    r = filmBoxIn(e, s),
+    a = FILM_BOX.edge,
+    o = r.bar === "foot" ? e.w - 2 * a : Math.min(FILM_BAR.max, r.bar === "under" ? r.w : r.w - 2 * FILM_BAR.gap),
     l = r.bar === "foot" ? a : r.x - e.x + (r.w - o) / 2,
     c =
       r.bar === "foot"
-        ? e.h - a - Zi.h
+        ? e.h - a - FILM_BAR.h
         : r.bar === "under"
-          ? r.y - e.y + r.h + Zi.gap
-          : r.y - e.y + r.h - Zi.gap - Zi.h;
-  if (re.on) {
-    let h = b3(),
-      [u, f] = fa() ? E3(h.x + h.w / 2, h.y + h.h / 2) : [h.x + h.w / 2, h.y + h.h / 2];
-    Object.assign(se.bar.style, {
+          ? r.y - e.y + r.h + FILM_BAR.gap
+          : r.y - e.y + r.h - FILM_BAR.gap - FILM_BAR.h;
+  if (landscape.on) {
+    let h = landscapeBarRect(),
+      [u, f] = isTurnedPortrait() ? toLandscapePoint(h.x + h.w / 2, h.y + h.h / 2) : [h.x + h.w / 2, h.y + h.h / 2];
+    Object.assign(filmBar.bar.style, {
       left: `${u - h.w / 2}px`,
       top: `${f - h.h / 2}px`,
       width: `${h.w}px`,
     });
   } else
-    Object.assign(se.bar.style, {
+    Object.assign(filmBar.bar.style, {
       left: `${l}px`,
       top: `${c}px`,
       width: `${o}px`,
     });
-  (Ot.bar = ds(se.bar, 1)),
-    (Ot.track = ds(se.track)),
-    (Ot.parts = [se.play, se.time, se.dur, se.sound, se.land].map((h) => ds(h))),
-    (Ot.va = s);
+  (filmUi.bar = elementRect(filmBar.bar, 1)),
+    (filmUi.track = elementRect(filmBar.track)),
+    (filmUi.parts = [filmBar.play, filmBar.time, filmBar.dur, filmBar.sound, filmBar.land].map((h) => elementRect(h))),
+    (filmUi.va = s);
 }
-var Sg = (i) => (i.video.videoWidth && i.video.videoHeight ? i.video.videoWidth / i.video.videoHeight : 16 / 9),
-  ah = () =>
-    Et.duck(jn.some((i) => i.on && !i.leaving && !i.video.muted && (!i.video.paused || (!!se.run && i === Yt())))),
-  Mg = new Map(),
-  T1 = (i) => void (i.primed && Number.isFinite(i.video.currentTime) && Mg.set(i.primed, i.video.currentTime)),
-  P3 = !Ae && /\.github\.io$/.test(location.hostname),
-  L3 = (i) => (P3 ? [...i.video.map((e) => e.replace(/\.mp4$/, "-hd.mp4")), ...i.video] : i.video);
-function A1(i, e) {
+var filmAspect = (i) => (i.video.videoWidth && i.video.videoHeight ? i.video.videoWidth / i.video.videoHeight : 16 / 9),
+  duckMusic = () =>
+    soundtrack.duck(
+      films.some(
+        (i) => i.on && !i.leaving && !i.video.muted && (!i.video.paused || (!!filmBar.run && i === activeFilm())),
+      ),
+    ),
+  resumeTimes = new Map(),
+  rememberTime = (i) =>
+    void (i.primed && Number.isFinite(i.video.currentTime) && resumeTimes.set(i.primed, i.video.currentTime)),
+  onGithubPages = !COARSE && /\.github\.io$/.test(location.hostname),
+  videoSources = (i) => (onGithubPages ? [...i.video.map((e) => e.replace(/\.mp4$/, "-hd.mp4")), ...i.video] : i.video);
+function setFilmSources(i, e) {
   i.video.replaceChildren(
-    ...L3(e).map((n) => {
+    ...videoSources(e).map((n) => {
       let s = document.createElement("source");
       return (s.src = n), (s.type = `video/${n.split(".").pop()}`), s;
     }),
   ),
     (i.primed = e.video[0]),
     i.video.load();
-  let t = Mg.get(i.primed) ?? 0;
+  let t = resumeTimes.get(i.primed) ?? 0;
   t > 0 && (i.video.currentTime = t);
 }
-function I3() {
-  let i = jn[0];
-  if (pe !== "sheet" && i.primed && !i.on && !et()) {
+function primeFilm() {
+  let i = films[0];
+  if (state !== "sheet" && i.primed && !i.on && !isDriving()) {
     i.video.replaceChildren(), i.video.load(), (i.primed = "");
     return;
   }
-  if (pe !== "sheet" || et() || fs || Ke.on || $n.t < 0.6 || jn.some((t) => t.on)) return;
-  let e = tt[Y.fly.card];
-  !e || i.primed === e.video[0] || ((i.video.preload = "auto"), A1(i, e));
+  if (state !== "sheet" || isDriving() || pageTurning || swipe.on || idle.t < 0.6 || films.some((t) => t.on)) return;
+  let e = PROJECTS[ribbon.fly.card];
+  !e || i.primed === e.video[0] || ((i.video.preload = "auto"), setFilmSources(i, e));
 }
-function R1(i, e, t, n, s) {
+function startFilm(i, e, t, n, s) {
   (i.on = !0),
     (i.going = i.leaving = !1),
     (i.came = !s),
@@ -13114,68 +13322,68 @@ function R1(i, e, t, n, s) {
       vt: 0,
       still: 0,
       va: 16 / 9,
-      keepAt: gt,
+      keepAt: EMPTY_RECT,
     }),
-    i.primed !== n.video[0] && A1(i, n),
+    i.primed !== n.video[0] && setFilmSources(i, n),
     i.video.play().catch(() => {}),
     (i.tex = new THREE.VideoTexture(i.video)),
     (i.tex.colorSpace = THREE.NoColorSpace),
     s && i.video.readyState >= 2 && ((i.tex.needsUpdate = !0), (i.shown = 1));
-  for (let r of b1) t.querySelector(r).inert = !0;
-  Lt ||
+  for (let r of PAGE_PARTS) t.querySelector(r).inert = !0;
+  inkSheets ||
     gsap.to(t.querySelector(".sh-play"), {
       opacity: 0,
-      duration: s && !nt.on ? 0.2 : 0,
+      duration: s && !playMorph.on ? 0.2 : 0,
       ease: "hc.in",
       overwrite: "auto",
     }),
-    (Vn.hidden = !1),
+    (filmUiEl.hidden = !1),
     (i.reel = n.reel),
-    s && _1(n.reel),
-    Bd(i),
-    ah();
+    s && showReel(n.reel),
+    layoutFilmUi(i),
+    duckMusic();
 }
-function F3() {
-  if (Yt() || pe !== "sheet" || et() || Ke.on) return;
-  let i = jn.find((l) => !l.on);
+function openFilm() {
+  if (activeFilm() || state !== "sheet" || isDriving() || swipe.on) return;
+  let i = films.find((l) => !l.on);
   if (!i) return;
-  Js("film");
-  let e = Me.toFirst() * 0.8,
-    t = _t.querySelector(".sh-play");
-  Object.assign(nt, {
-    at: ds(t),
+  markStop("film");
+  let e = sheet.toFirst() * 0.8,
+    t = sheetEl.querySelector(".sh-play");
+  Object.assign(playMorph, {
+    at: elementRect(t),
     k: 0,
     a: 1,
-    on: !oe && !!t.offsetWidth,
+    on: !REDUCED && !!t.offsetWidth,
     back: !1,
     done: !1,
   }),
-    nt.on &&
-      (da.key !== Hd() && Rg(),
-      Object.assign(Dt, {
-        at: Ag(t),
+    playMorph.on &&
+      (playGlyphPieces.key !== playGlyphKey() && capturePlayGlyph(),
+      Object.assign(glyphFlight, {
+        at: measureGlyphPieces(t),
         ready: 0,
         clear: 0,
         bar: !1,
       })),
-    R1(i, Me, _t, tt[Y.fly.card], !0);
-  let n = Qi.open * (Y.vert ? 1.4 : 1),
-    s = Y.vert ? wi : ga,
-    [r, a] = Lt ? v3.morph : [0, 0.82],
+    startFilm(i, sheet, sheetEl, PROJECTS[ribbon.fly.card], !0);
+  let n = DURATION.open * (ribbon.vert ? 1.4 : 1),
+    s = ribbon.vert ? easeOpenUpright : easeOpen,
+    [r, a] = inkSheets ? MORPH_SPAN.morph : [0, 0.82],
     o = e + n * Math.max(1, a);
-  js(
+  drive(
     o,
     (l) => {
       let c = l * o,
-        h = Ut((c - e) / n);
-      (i.e = s(Ne(h, 0, 0.82))),
-        (i.hides = Oe(Ne(h, 0.06, 0.4))),
-        (nt.k = Ut((c - (Lt ? e + n * r : 0)) / (Lt ? n * (a - r) : e + n * a)));
+        h = clamp01((c - e) / n);
+      (i.e = s(ramp(h, 0, 0.82))),
+        (i.hides = smooth(ramp(h, 0.06, 0.4))),
+        (playMorph.k = clamp01((c - (inkSheets ? e + n * r : 0)) / (inkSheets ? n * (a - r) : e + n * a)));
     },
     () =>
       void (
-        _l ||
-        bg.focus({
+        hasCloseTag ||
+        filmCloseButton.focus({
           preventScroll: !0,
         })
       ),
@@ -13183,29 +13391,32 @@ function F3() {
     "film",
   );
 }
-function D3(i) {
+function invertEaseOpen(i) {
   let e = 0,
     t = 1;
   for (let n = 0; n < 20; n++) {
     let s = (e + t) / 2;
-    wi(s) < i ? (e = s) : (t = s);
+    easeOpenUpright(s) < i ? (e = s) : (t = s);
   }
   return (e + t) / 2;
 }
-function Eg() {
-  let i = Yt();
-  if (!i || i.going || pe !== "sheet") return;
-  if (re.on || re.phase) return Ud(!1);
-  (i.going = !0), i.video.pause(), T1(i), ah();
+function closeFilm() {
+  let i = activeFilm();
+  if (!i || i.going || state !== "sheet") return;
+  if (landscape.on || landscape.phase) return setFilmFullscreen(!1);
+  (i.going = !0), i.video.pause(), rememberTime(i), duckMusic();
   let e = i.el?.querySelector(".sh-nav");
   e && (e.inert = !1);
-  let t = _t.querySelector(".sh-play"),
-    n = nt.on && !nt.back && !nt.done,
-    s = !oe && !!t.offsetWidth && (se.a > 0 || n),
-    r = n ? D3(1 - wi(nt.k)) : 0;
-  nt.on && !s && (Ze.pieces(null, Dt.now, da.from, Ot.parts, Dt.turned, 0), Ze.morph(gt, 0, 0, 0, 0, 1, gt, 0)),
-    Object.assign(nt, {
-      at: ds(t),
+  let t = sheetEl.querySelector(".sh-play"),
+    n = playMorph.on && !playMorph.back && !playMorph.done,
+    s = !REDUCED && !!t.offsetWidth && (filmBar.a > 0 || n),
+    r = n ? invertEaseOpen(1 - easeOpenUpright(playMorph.k)) : 0;
+  playMorph.on &&
+    !s &&
+    (press.pieces(null, glyphFlight.now, playGlyphPieces.from, filmUi.parts, glyphFlight.turned, 0),
+    press.morph(EMPTY_RECT, 0, 0, 0, 0, 1, EMPTY_RECT, 0)),
+    Object.assign(playMorph, {
+      at: elementRect(t),
       k: r,
       a: 1,
       on: s,
@@ -13213,29 +13424,31 @@ function Eg() {
       done: !1,
     }),
     s &&
-      (da.key !== Hd() && Rg(),
+      (playGlyphPieces.key !== playGlyphKey() && capturePlayGlyph(),
       n ||
-        Object.assign(Dt, {
-          at: Ag(t),
+        Object.assign(glyphFlight, {
+          at: measureGlyphPieces(t),
           ready: 1,
           clear: 1,
           bar: !0,
         }),
-      (se.a = 0),
-      Lt ||
+      (filmBar.a = 0),
+      inkSheets ||
         gsap.set(t, {
           opacity: 1,
           overwrite: "auto",
         })),
-    js(
-      Qi.close * (Y.vert ? 1.3 : 1),
+    drive(
+      DURATION.close * (ribbon.vert ? 1.3 : 1),
       (a) => {
-        (i.e = 1 - eo(Ne(a, 0.06, 0.86))), (i.hides = Oe(Ne(i.e, 0.2, 0.5))), (nt.k = r + (1 - r) * Ne(a, 0.04, 0.8));
+        (i.e = 1 - easeClose(ramp(a, 0.06, 0.86))),
+          (i.hides = smooth(ramp(i.e, 0.2, 0.5))),
+          (playMorph.k = r + (1 - r) * ramp(a, 0.04, 0.8));
       },
       () => {
-        (nt.done = !0),
-          Tg(i),
-          !Lt &&
+        (playMorph.done = !0),
+          endFilm(i),
+          !inkSheets &&
             !s &&
             gsap.to(t, {
               opacity: 1,
@@ -13251,10 +13464,10 @@ function Eg() {
       "film",
     );
 }
-function C1(i) {
-  (i.leaving = !0), i.video.pause(), T1(i), ah();
+function leaveFilm(i) {
+  (i.leaving = !0), i.video.pause(), rememberTime(i), duckMusic();
 }
-function Tg(i) {
+function endFilm(i) {
   (i.on = i.going = i.leaving = i.came = !1), (i.page = null), i.video.pause();
   let e = i.video;
   if (
@@ -13265,48 +13478,49 @@ function Tg(i) {
     (i.tex = null),
     i.el)
   )
-    for (let t of b1) i.el.querySelector(t).inert = !1;
+    for (let t of PAGE_PARTS) i.el.querySelector(t).inert = !1;
   (i.sh = i.el = null),
-    Ze.film(i.i, null),
-    !kd() &&
-      ((Vn.hidden = !0),
-      (Ot.on = !1),
-      Object.assign(Ii, {
+    press.film(i.i, null),
+    !anyFilm() &&
+      ((filmUiEl.hidden = !0),
+      (filmUi.on = !1),
+      Object.assign(playPill, {
         t: 0,
         a: 0,
       }),
-      Object.assign(se, {
+      Object.assign(filmBar, {
         a: 0,
         t: 0,
         through: !1,
       }),
-      Ze.pill(null, gt, 0),
-      Ze.bar(null, gt, 0),
-      Object.assign(se.jelly, {
+      press.pill(null, EMPTY_RECT, 0),
+      press.bar(null, EMPTY_RECT, 0),
+      Object.assign(filmBar.jelly, {
         s: 0,
         v: 0,
         rate: 0,
         push: 0,
       }),
-      Ze.jelly(0, 0, 0),
-      (Ze.calm = !1),
-      E1(),
-      Lt || Mn.clipTo(Vn, null),
-      (se.of = null));
+      press.jelly(0, 0, 0),
+      (press.calm = !1),
+      resetTurn(),
+      inkSheets || uiInk.clipTo(filmUiEl, null),
+      (filmBar.of = null));
 }
-var N3 = () => jn.some((i) => i.on && i.sh === Me && !i.going && !i.leaving && i.e >= 1 && i.shown >= 1 && i.fade >= 1);
-function O3(i) {
-  if (kd()) {
-    C3(i);
-    for (let e of jn) {
+var filmCovering = () =>
+  films.some((i) => i.on && i.sh === sheet && !i.going && !i.leaving && i.e >= 1 && i.shown >= 1 && i.fade >= 1);
+function updateFilms(i) {
+  if (anyFilm()) {
+    stepTurn(i);
+    for (let e of films) {
       if (!e.on || !e.sh) continue;
-      let t = e.sh === Me && !e.leaving;
-      if (t && Ot.at !== `${fe}x${me}` && Lt) {
-        let w = Td(),
-          M = w !== re.wide && w !== re.on;
-        (M || re.on) && Ze.strip(null, gt, 0, 0, re.ends, 0, 0, 0, 0),
+      let t = e.sh === sheet && !e.leaving;
+      if (t && filmUi.at !== `${W}x${H4}` && inkSheets) {
+        let w = isPhoneLandscape(),
+          M = w !== landscape.wide && w !== landscape.on;
+        (M || landscape.on) && press.strip(null, EMPTY_RECT, 0, 0, landscape.ends, 0, 0, 0, 0),
           M
-            ? Object.assign(re, {
+            ? Object.assign(landscape, {
                 on: w,
                 phase: "turn",
                 t: 0,
@@ -13316,8 +13530,8 @@ function O3(i) {
                 held: !1,
                 strip: !1,
               })
-            : re.on &&
-              Object.assign(re, {
+            : landscape.on &&
+              Object.assign(landscape, {
                 phase: "lay",
                 t: 0,
                 k: 1,
@@ -13327,12 +13541,21 @@ function O3(i) {
                 held: !1,
                 strip: !1,
               }),
-          (re.held = !1),
-          (se.t = 0),
-          wg();
+          (landscape.held = !1),
+          (filmBar.t = 0),
+          syncTurnButton();
       }
-      t && Td() && !re.on && !re.phase && !re.held && e.e >= 1 && !e.going && se.a >= 1 && !nt.on && Ud(!0),
-        t && (Ot.at !== `${fe}x${me}` || !e.keepAt.w) && !et() && Bd(e);
+      t &&
+        isPhoneLandscape() &&
+        !landscape.on &&
+        !landscape.phase &&
+        !landscape.held &&
+        e.e >= 1 &&
+        !e.going &&
+        filmBar.a >= 1 &&
+        !playMorph.on &&
+        setFilmFullscreen(!0),
+        t && (filmUi.at !== `${W}x${H4}` || !e.keepAt.w) && !isDriving() && layoutFilmUi(e);
       let n = e.video,
         s = e.tex;
       if (s && !n.paused && n.readyState >= 2) {
@@ -13345,36 +13568,36 @@ function O3(i) {
       }
       let r = !!s && s.version > 0 && n.readyState >= 2;
       (e.shown = r ? Math.min(1, e.shown + i / 0.35) : s && s.version > 0 ? e.shown : 0),
-        (e.light += ((n.paused && !e.going && !e.leaving ? 0.8 : 1) - e.light) * st(8, i)),
+        (e.light += ((n.paused && !e.going && !e.leaving ? 0.8 : 1) - e.light) * damp(8, i)),
         e.leaving && !e.page
-          ? (e.fade = oe ? 0 : Math.max(0, e.fade - i / Mb.out))
-          : !e.leaving && e.fade < 1 && (e.fade = oe ? 1 : Math.min(1, e.fade + i / Mb.in));
+          ? (e.fade = REDUCED ? 0 : Math.max(0, e.fade - i / FILM_FADE.out))
+          : !e.leaving && e.fade < 1 && (e.fade = REDUCED ? 1 : Math.min(1, e.fade + i / FILM_FADE.in));
       let a = e.page ? 1 : e.e,
         o = e.page ?? e.sh.clip ?? e.sh.rect;
-      e.va += (Sg(e) - e.va) * st(10, i);
-      let l = t ? re.k : 0,
-        c = t && me > fe ? (re.a * Math.PI) / 2 : 0,
-        h = t && re.phase === "turn",
+      e.va += (filmAspect(e) - e.va) * damp(10, i);
+      let l = t ? landscape.k : 0,
+        c = t && H4 > W ? (landscape.a * Math.PI) / 2 : 0,
+        h = t && landscape.phase === "turn",
         u = l > 0 || c > 0 || h,
-        f = e.page || e.leaving || u ? gt : e.sh.heroSlot(),
-        d = t ? re.flow : 0,
-        m = w1(o, e.va),
-        g = u ? S3(m, M1(), t ? re.g : 0, t ? re.v : 0) : m,
-        p = Nd(f, g, a),
+        f = e.page || e.leaving || u ? EMPTY_RECT : e.sh.heroSlot(),
+        d = t ? landscape.flow : 0,
+        m = filmBoxIn(o, e.va),
+        g = u ? blendRects(m, landscapeFrame(), t ? landscape.g : 0, t ? landscape.v : 0) : m,
+        p = lerpRect(f, g, a),
         v = p.w,
         _ = p.h;
       e.va > p.w / Math.max(1, p.h) ? (v = _ * e.va) : (_ = v / e.va);
-      let T = e.page ? 20 : ct(ct(Ed.work, Ed.rad, a), 0, l) + (t ? xl.round * re.v : 0);
-      t && !Lt && Mn.clipTo(Vn, e.sh.clip ? o : null, 22, o.bow ?? 0), t && (Be.box = p);
+      let T = e.page ? 20 : mix(mix(FILM_BOX.work, FILM_BOX.rad, a), 0, l) + (t ? TURN_SPRING.round * landscape.v : 0);
+      t && !inkSheets && uiInk.clipTo(filmUiEl, e.sh.clip ? o : null, 22, o.bow ?? 0), t && (tag.box = p);
       let y = e.keepAt,
         b = e.sh.rect;
-      Ze.film(e.i, {
+      press.film(e.i, {
         tex: e.tex,
         box: p,
         rad: T,
         fly: h ? 0 : a,
-        has: e.shown * Oe(e.fade) * (e.going && !e.page ? Ar(0.02, 0.16, a) : 1),
-        a: Oe(e.a),
+        has: e.shown * smooth(e.fade) * (e.going && !e.page ? smoothBetween(0.02, 0.16, a) : 1),
+        a: smooth(e.a),
         hides: e.hides,
         film: {
           x: p.x + (p.w - v) / 2,
@@ -13383,35 +13606,35 @@ function O3(i) {
           h: _,
         },
         filmRad: T,
-        paper: Lt ? 1 : Uo(En ? 1 : 0),
+        paper: inkSheets ? 1 : paperLevel(isLight ? 1 : 0),
         light: e.light,
         keep:
-          e.page || e.leaving || !y.w || u || (t && re.phase === "turn")
-            ? gt
+          e.page || e.leaving || !y.w || u || (t && landscape.phase === "turn")
+            ? EMPTY_RECT
             : {
                 x: b.x + y.x - 2,
                 y: b.y + y.y - 2,
                 w: y.w + 4,
                 h: y.h + 4,
               },
-        ui: t && Ot.on && !e.page && !u ? Ot.ui : gt,
-        bar: t && se.a > 0 && !e.page && !re.strip ? Ot.bar : gt,
+        ui: t && filmUi.on && !e.page && !u ? filmUi.ui : EMPTY_RECT,
+        bar: t && filmBar.a > 0 && !e.page && !landscape.strip ? filmUi.bar : EMPTY_RECT,
         from: f,
         work: !e.came || e.shown >= 1 || e.going,
         clip: o,
-        squeeze: e.sh === Me && !fs && !e.page && !u,
+        squeeze: e.sh === sheet && !pageTurning && !e.page && !u,
         full: u ? Math.max(l, 0.001) : 0,
         turn: c,
         pivot: [p.x + p.w / 2, p.y + p.h / 2],
         twist: [d, Math.hypot(p.w, p.h) / 2],
-        curl: h ? xl.curl * re.v : 0,
+        curl: h ? TURN_SPRING.curl * landscape.v : 0,
       });
     }
-    H3(i);
+    stepFilmPlayer(i);
   }
 }
-var Bc = new Set(),
-  k3 = {
+var keepReels = new Set(),
+  reelPlan = {
     page: "",
     a: "",
     b: "",
@@ -13419,14 +13642,14 @@ var Bc = new Set(),
     out: !1,
     owed: !1,
   };
-function U3() {
-  if (!Ni) return;
-  let i = Yt(),
-    e = k3,
-    t = Me.project ? Me.project.reel : "",
-    n = jn[0].on ? jn[0].reel : "",
-    s = jn[1].on ? jn[1].reel : "",
-    r = Y.fly.card;
+function planReels() {
+  if (!pageOpen) return;
+  let i = activeFilm(),
+    e = reelPlan,
+    t = sheet.project ? sheet.project.reel : "",
+    n = films[0].on ? films[0].reel : "",
+    s = films[1].on ? films[1].reel : "",
+    r = ribbon.fly.card;
   if (t !== e.page || n !== e.a || s !== e.b || r !== e.at || !!i !== e.out) {
     Object.assign(e, {
       page: t,
@@ -13436,76 +13659,93 @@ function U3() {
       out: !!i,
       owed: !!i,
     });
-    let o = tt.length;
-    Bc.clear();
-    for (let l of [t, n, s, i ? tt[(r + 1) % o].reel : "", i ? tt[(r + o - 1) % o].reel : ""]) l && Bc.add(l);
-    for (let [l, c] of dl) Bc.has(l) || (xr.up === l && ((xr.up = ""), Ze.reel(null)), c.tex?.dispose(), dl.delete(l));
-    for (let l of Bc) x1(l);
+    let o = PROJECTS.length;
+    keepReels.clear();
+    for (let l of [t, n, s, i ? PROJECTS[(r + 1) % o].reel : "", i ? PROJECTS[(r + o - 1) % o].reel : ""])
+      l && keepReels.add(l);
+    for (let [l, c] of reels)
+      keepReels.has(l) ||
+        (reelState.up === l && ((reelState.up = ""), press.reel(null)), c.tex?.dispose(), reels.delete(l));
+    for (let l of keepReels) loadReel(l);
   }
-  if (!e.owed || !i || et() || fs || Ke.on || Ke.back || re.phase || se.a < 1 || $n.t <= 0.4) return;
+  if (
+    !e.owed ||
+    !i ||
+    isDriving() ||
+    pageTurning ||
+    swipe.on ||
+    swipe.back ||
+    landscape.phase ||
+    filmBar.a < 1 ||
+    idle.t <= 0.4
+  )
+    return;
   let a = !1;
   e.owed = !1;
-  for (let o of Bc) {
-    let l = dl.get(o);
-    !l || l.tex || (l.ready && !a ? (a = y1(l)) : (e.owed = !0));
+  for (let o of keepReels) {
+    let l = reels.get(o);
+    !l || l.tex || (l.ready && !a ? (a = uploadReel(l)) : (e.owed = !0));
   }
 }
-var P1 = (i) => {
+/**
+ * PART 8. Loader end and input. 1) Film player: play-button glyph morph into the film bar, film pill, bar and scrub, seek and key/tap controls. 2) Pane buttons, links and credits, the DOM cursor, magnet and film tag, card film textures and device tilt. 3) Sheet swipe with bow and edge stretch, mouse/touch/wheel/key input. 4) Resize, quality cadence and trial, loader veil, picture loader and unveil. 5) Frame regulator and the main frame function, ticker.
+ */
+var formatClock = (i) => {
     let e = Math.max(0, Math.floor(i || 0));
     return `${Math.floor(e / 60)}:${String(e % 60).padStart(2, "0")}`;
   },
-  L1 = (i, e) => void (i.textContent !== e && (i.textContent = e)),
-  Xc = (i, e, t) => void (i.getAttribute(e) !== t && i.setAttribute(e, t));
-function oh(i) {
+  setText = (i, e) => void (i.textContent !== e && (i.textContent = e)),
+  setAttr = (i, e, t) => void (i.getAttribute(e) !== t && i.setAttribute(e, t));
+function syncFilmButtons(i) {
   let e = i.video;
-  se.play.classList.toggle("off", e.paused),
-    Xc(se.play, "aria-label", _n(e.paused ? "play" : "pause")),
-    se.sound.classList.toggle("off", e.muted),
-    Xc(se.sound, "aria-label", _n(e.muted ? "unmute" : "mute"));
+  filmBar.play.classList.toggle("off", e.paused),
+    setAttr(filmBar.play, "aria-label", textFor(e.paused ? "play" : "pause")),
+    filmBar.sound.classList.toggle("off", e.muted),
+    setAttr(filmBar.sound, "aria-label", textFor(e.muted ? "unmute" : "mute"));
   let t = Number.isFinite(e.duration) ? e.duration : 0;
-  L1(se.dur, P1(t)), Xc(se.track, "aria-valuemax", String(Math.floor(t)));
+  setText(filmBar.dur, formatClock(t)), setAttr(filmBar.track, "aria-valuemax", String(Math.floor(t)));
 }
-var ua = {
+var PILL_TIMING = {
     dot: 0.16,
     run: 0.5,
     at: 0.7,
   },
-  Ii = {
+  playPill = {
     t: 0,
     a: 0,
   },
-  nt = {
-    at: gt,
+  playMorph = {
+    at: EMPTY_RECT,
     k: 0,
     a: 0,
     on: !1,
     back: !1,
     done: !1,
   },
-  Ki = {
+  PLAY_MORPH_ARC = {
     lift: [16, 0.3, 40],
     lag: [0.12, 6, 22],
     sag: [0.03, 6, 14],
     ripple: 3,
   },
-  md = Ve("#film-glyph"),
-  Vc = new Va([md]),
-  da = {
+  playGlyphEl = queryOne("#film-glyph"),
+  playGlyphCapture = new InkPrinter([playGlyphEl]),
+  playGlyphPieces = {
     key: "",
-    from: [gt, gt, gt, gt, gt],
+    from: [EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT],
   },
-  I1 = () => (Me.stacked ? 5 : 4),
-  Hd = () => `${En} ${ss} ${Ms} ${I1()}`,
-  hd = {
+  playGlyphPieceCount = () => (sheet.stacked ? 5 : 4),
+  playGlyphKey = () => `${isLight} ${language} ${dprInitial} ${playGlyphPieceCount()}`,
+  GLYPH_PIECE_TIMING = {
     at: [0, 0.06, 0.12, 0.18, 0.24],
     run: 0.76,
     turn: [0.25, 0.85],
     back: [0.45, 0.95],
   },
-  Dt = {
-    at: [gt, gt, gt, gt, gt],
+  glyphFlight = {
+    at: [EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT, EMPTY_RECT],
     now: [0, 1, 2, 3, 4].map(() => ({
-      ...gt,
+      ...EMPTY_RECT,
     })),
     e: [0, 0, 0, 0, 0],
     turned: [0, 0, 0, 0, 0],
@@ -13513,21 +13753,21 @@ var ua = {
     clear: 0,
     bar: !1,
     line: {
-      ...gt,
+      ...EMPTY_RECT,
     },
     lineA: 0,
   },
-  B0 = document.createRange();
-function Ag(i, e = I1()) {
-  let t = ds(i.querySelector(".sh-play-ic")),
+  glyphRange = document.createRange();
+function measureGlyphPieces(i, e = playGlyphPieceCount()) {
+  let t = elementRect(i.querySelector(".sh-play-ic")),
     n = i.querySelector("[data-t]"),
     s = n.firstChild,
     r = [];
   if (s instanceof Text)
     for (let u = 0; u < s.length; u++) {
       if (!s.data[u].trim()) continue;
-      B0.setStart(s, u), B0.setEnd(s, u + 1);
-      let f = B0.getBoundingClientRect();
+      glyphRange.setStart(s, u), glyphRange.setEnd(s, u + 1);
+      let f = glyphRange.getBoundingClientRect();
       f.width > 0 &&
         r.push({
           x: f.left,
@@ -13545,7 +13785,7 @@ function Ag(i, e = I1()) {
       h: 0,
     });
   if (a < 3) {
-    let u = ds(n),
+    let u = elementRect(n),
       f = u.w / 3,
       d = {
         ...u,
@@ -13587,95 +13827,116 @@ function Ag(i, e = I1()) {
     ? [t, h(0, l), h(l, a - 2), r[a - 2], r[a - 1]]
     : [t, h(0, l), h(l, a - 1), r[a - 1], e > 4 ? r[a - 1] : o(r[a - 1])];
 }
-function Rg() {
-  md.hidden = !1;
-  let i = md.firstElementChild,
+function capturePlayGlyph() {
+  playGlyphEl.hidden = !1;
+  let i = playGlyphEl.firstElementChild,
     e = i.getBoundingClientRect(),
     t = Math.ceil(e.right) + 2,
     n = Math.ceil(e.bottom) + 2;
-  Vc.resize(t, n, Ms),
-    Vc.capture(Rt),
-    Ag(i).forEach(
+  playGlyphCapture.resize(t, n, dprInitial),
+    playGlyphCapture.capture(now),
+    measureGlyphPieces(i).forEach(
       (s, r) =>
-        (da.from[r] = {
+        (playGlyphPieces.from[r] = {
           x: s.x / t,
           y: s.y / n,
           w: s.w / t,
           h: s.h / n,
         }),
     ),
-    (md.hidden = !0),
-    (Vc.tex.needsUpdate = !0),
-    pt.initTexture(Vc.tex),
-    (da.key = Hd());
+    (playGlyphEl.hidden = !0),
+    (playGlyphCapture.tex.needsUpdate = !0),
+    renderer.initTexture(playGlyphCapture.tex),
+    (playGlyphPieces.key = playGlyphKey());
 }
-function B3(i) {
-  if (!nt.on) return;
-  let e = Yt();
-  !nt.done &&
-    (nt.k >= 1 || (!nt.back && (!e || e.going))) &&
-    ((nt.done = !0), !nt.back && nt.k >= 1 && e && !fs && !Ke.on && ((se.a = 1), (se.t = ua.dot + ua.run)));
-  let t = Ot.bar,
+function stepPlayMorph(i) {
+  if (!playMorph.on) return;
+  let e = activeFilm();
+  !playMorph.done &&
+    (playMorph.k >= 1 || (!playMorph.back && (!e || e.going))) &&
+    ((playMorph.done = !0),
+    !playMorph.back &&
+      playMorph.k >= 1 &&
+      e &&
+      !pageTurning &&
+      !swipe.on &&
+      ((filmBar.a = 1), (filmBar.t = PILL_TIMING.dot + PILL_TIMING.run)));
+  let t = filmUi.bar,
     n = {
       x: t.x + 1,
       y: t.y + 1,
       w: t.w - 2,
       h: t.h - 2,
     },
-    [s, r] = nt.back ? [n, nt.at] : [nt.at, n],
-    a = wi(nt.k),
-    o = Nd(s, r, a),
-    l = Math.sin(Math.PI * nt.k),
+    [s, r] = playMorph.back ? [n, playMorph.at] : [playMorph.at, n],
+    a = easeOpenUpright(playMorph.k),
+    o = lerpRect(s, r, a),
+    l = Math.sin(Math.PI * playMorph.k),
     c = r.y + r.h / 2 - (s.y + s.h / 2),
     h = Math.hypot(r.x + r.w / 2 - (s.x + s.w / 2), c) + Math.abs(r.w - s.w) / 2,
-    u = l * Math.min(Ki.lift[2], Ki.lift[0] + Math.abs(c) * Ki.lift[1]);
+    u = l * Math.min(PLAY_MORPH_ARC.lift[2], PLAY_MORPH_ARC.lift[0] + Math.abs(c) * PLAY_MORPH_ARC.lift[1]);
   o.y -= u;
   let f =
       l *
       (Math.abs(c) > 40
-        ? -Math.sign(c) * It(Math.abs(c) * Ki.lag[0], Ki.lag[1], Ki.lag[2])
-        : It(h * Ki.sag[0], Ki.sag[1], Ki.sag[2])),
-    d = l * Ki.ripple,
-    m = nt.k * 11;
-  if (((nt.a = nt.done ? nt.a * (1 - st(10, i)) : 1), nt.done && nt.a < 0.01))
-    return (nt.on = !1), Ze.pieces(null, Dt.now, da.from, Ot.parts, Dt.turned, 0), Ze.morph(gt, 0, 0, 0, 0, 1, gt, 0);
+        ? -Math.sign(c) * clamp(Math.abs(c) * PLAY_MORPH_ARC.lag[0], PLAY_MORPH_ARC.lag[1], PLAY_MORPH_ARC.lag[2])
+        : clamp(h * PLAY_MORPH_ARC.sag[0], PLAY_MORPH_ARC.sag[1], PLAY_MORPH_ARC.sag[2])),
+    d = l * PLAY_MORPH_ARC.ripple,
+    m = playMorph.k * 11;
+  if (((playMorph.a = playMorph.done ? playMorph.a * (1 - damp(10, i)) : 1), playMorph.done && playMorph.a < 0.01))
+    return (
+      (playMorph.on = !1),
+      press.pieces(null, glyphFlight.now, playGlyphPieces.from, filmUi.parts, glyphFlight.turned, 0),
+      press.morph(EMPTY_RECT, 0, 0, 0, 0, 1, EMPTY_RECT, 0)
+    );
   if (!t.w) return;
-  let g = nt.at,
-    p = Ot.parts,
-    v = nt.back ? hd.back : hd.turn,
-    _ = !nt.back;
+  let g = playMorph.at,
+    p = filmUi.parts,
+    v = playMorph.back ? GLYPH_PIECE_TIMING.back : GLYPH_PIECE_TIMING.turn,
+    _ = !playMorph.back;
   for (let M = 0; M < 5; M++) {
-    let x = Dt.at[M],
+    let x = glyphFlight.at[M],
       E = p[M],
-      R = wi(Ne(nt.k, hd.at[M], hd.run)),
-      I = nt.back ? 1 - R : R,
-      L = ct((x.x + x.w / 2 - g.x) / g.w, (E.x + E.w / 2 - n.x) / n.w, I),
-      D = ct((x.y + x.h / 2 - g.y) / g.h, (E.y + E.h / 2 - n.y) / n.h, I),
-      F = ct(x.w, E.w, I),
-      N = ct(x.h, E.h, I),
-      B = Dt.now[M];
+      R = easeOpenUpright(ramp(playMorph.k, GLYPH_PIECE_TIMING.at[M], GLYPH_PIECE_TIMING.run)),
+      I = playMorph.back ? 1 - R : R,
+      L = mix((x.x + x.w / 2 - g.x) / g.w, (E.x + E.w / 2 - n.x) / n.w, I),
+      D = mix((x.y + x.h / 2 - g.y) / g.h, (E.y + E.h / 2 - n.y) / n.h, I),
+      F = mix(x.w, E.w, I),
+      N = mix(x.h, E.h, I),
+      B = glyphFlight.now[M];
     (B.x = o.x + L * o.w - F / 2), (B.y = o.y + D * o.h - N / 2), (B.w = F), (B.h = N);
-    let H = Ar(v[0], v[1], I);
-    (Dt.e[M] = I), (Dt.turned[M] = H * Dt.ready), H > 0 && (_ = !0);
+    let H = smoothBetween(v[0], v[1], I);
+    (glyphFlight.e[M] = I), (glyphFlight.turned[M] = H * glyphFlight.ready), H > 0 && (_ = !0);
   }
-  let T = Dt.now[1],
-    y = Dt.now[2],
-    b = ct(3, 10, Math.min(Dt.e[1], Dt.e[2])),
-    w = Dt.line;
+  let T = glyphFlight.now[1],
+    y = glyphFlight.now[2],
+    b = mix(3, 10, Math.min(glyphFlight.e[1], glyphFlight.e[2])),
+    w = glyphFlight.line;
   (w.x = T.x + T.w + b),
     (w.w = Math.max(0, y.x - b - w.x)),
-    (w.h = Ot.track.h),
+    (w.h = filmUi.track.h),
     (w.y = (T.y + T.h / 2 + y.y + y.h / 2) / 2 - w.h / 2),
-    (Dt.lineA = Ar(2, 24, w.w)),
-    (Dt.clear = !nt.done && _ ? Math.min(1, Dt.clear + i / 0.12) : Math.max(0, Dt.clear - i / 0.12)),
-    (Dt.bar = !nt.done && _ && Dt.clear >= 1),
-    Dt.bar && se.shown && Mn.quiet(Vn) && (Dt.ready = Math.min(1, Dt.ready + i / 0.12)),
-    Ze.morph(o, nt.a, f, d, m, Uo(En ? 1 : 0), nt.at, nt.done ? 0 : 1, u),
-    Ze.pieces(Vc.tex, Dt.now, da.from, p, Dt.turned, nt.done ? 0 : 1);
+    (glyphFlight.lineA = smoothBetween(2, 24, w.w)),
+    (glyphFlight.clear =
+      !playMorph.done && _ ? Math.min(1, glyphFlight.clear + i / 0.12) : Math.max(0, glyphFlight.clear - i / 0.12)),
+    (glyphFlight.bar = !playMorph.done && _ && glyphFlight.clear >= 1),
+    glyphFlight.bar &&
+      filmBar.shown &&
+      uiInk.quiet(filmUiEl) &&
+      (glyphFlight.ready = Math.min(1, glyphFlight.ready + i / 0.12)),
+    press.morph(o, playMorph.a, f, d, m, paperLevel(isLight ? 1 : 0), playMorph.at, playMorph.done ? 0 : 1, u),
+    press.pieces(
+      playGlyphCapture.tex,
+      glyphFlight.now,
+      playGlyphPieces.from,
+      p,
+      glyphFlight.turned,
+      playMorph.done ? 0 : 1,
+    );
 }
-function Pb(i, e, t) {
-  let n = qd(Ut(e / ua.dot)),
-    s = wi(Ut((e - ua.dot * 0.6) / ua.run)),
+function pillRect(i, e, t) {
+  let n = easeOutCubic(clamp01(e / PILL_TIMING.dot)),
+    s = easeOpenUpright(clamp01((e - PILL_TIMING.dot * 0.6) / PILL_TIMING.run)),
     r = i.h * n,
     a = r + Math.max(0, i.w - i.h) * s;
   return {
@@ -13685,114 +13946,145 @@ function Pb(i, e, t) {
     h: r,
   };
 }
-function H3(i) {
-  let e = Yt(),
-    t = fs || Ke.on || Ke.back,
+function stepFilmPlayer(i) {
+  let e = activeFilm(),
+    t = pageTurning || swipe.on || swipe.back,
     n =
-      jn.some((m) => m.on && !m.going && !m.page && !m.leaving && m.e >= ua.at) &&
-      !re.on &&
-      (!re.phase || (re.phase === "turn" && re.t > ws.turn * 0.55)) &&
+      films.some((m) => m.on && !m.going && !m.page && !m.leaving && m.e >= PILL_TIMING.at) &&
+      !landscape.on &&
+      (!landscape.phase || (landscape.phase === "turn" && landscape.t > TURN_TUNING.turn * 0.55)) &&
       !t;
-  t && (se.a > 0 || Ii.a > 0) && (se.through = !0),
-    (Ii.a = re.on && re.phase ? 0 : Math.abs(+n - Ii.a) < 0.004 ? +n : Ii.a + (+n - Ii.a) * st(n ? 14 : 18, i)),
-    (Ii.t = n ? Ii.t + i : Ii.a > 0 || se.through || re.on || re.phase ? Ii.t : 0),
-    (Ot.on = Ii.a > 0),
-    Ze.pill(Vn.hidden || _l ? null : Ot.ui, Pb(Ot.ui, Ii.t, "left"), Ii.a);
-  let s = nt.on && !nt.done,
-    r = !!e && e.e >= 0.96 && !e.going && !e.page && !fs && !Ke.on && !Ke.back && (!et() || jc === "film"),
+  t && (filmBar.a > 0 || playPill.a > 0) && (filmBar.through = !0),
+    (playPill.a =
+      landscape.on && landscape.phase
+        ? 0
+        : Math.abs(+n - playPill.a) < 0.004
+          ? +n
+          : playPill.a + (+n - playPill.a) * damp(n ? 14 : 18, i)),
+    (playPill.t = n
+      ? playPill.t + i
+      : playPill.a > 0 || filmBar.through || landscape.on || landscape.phase
+        ? playPill.t
+        : 0),
+    (filmUi.on = playPill.a > 0),
+    press.pill(filmUiEl.hidden || hasCloseTag ? null : filmUi.ui, pillRect(filmUi.ui, playPill.t, "left"), playPill.a);
+  let s = playMorph.on && !playMorph.done,
+    r =
+      !!e &&
+      e.e >= 0.96 &&
+      !e.going &&
+      !e.page &&
+      !pageTurning &&
+      !swipe.on &&
+      !swipe.back &&
+      (!isDriving() || driveTag === "film"),
     a = r && !s ? 1 : 0;
-  (se.a = s ? 0 : Math.abs(a - se.a) < 0.004 ? a : se.a + (a - se.a) * st(r ? 14 : 16, i)),
-    r && se.a >= 1 && Ii.a >= 1 && (se.through = !1),
-    re.phase || (se.t = r ? se.t + i : se.a > 0 || se.through ? se.t : 0);
-  let o = se.a > 0 || (s && Dt.bar) || (Lt && se.through && kd());
+  (filmBar.a = s ? 0 : Math.abs(a - filmBar.a) < 0.004 ? a : filmBar.a + (a - filmBar.a) * damp(r ? 14 : 16, i)),
+    r && filmBar.a >= 1 && playPill.a >= 1 && (filmBar.through = !1),
+    landscape.phase || (filmBar.t = r ? filmBar.t + i : filmBar.a > 0 || filmBar.through ? filmBar.t : 0);
+  let o = filmBar.a > 0 || (s && glyphFlight.bar) || (inkSheets && filmBar.through && anyFilm());
   if (
-    (o !== se.shown &&
-      ((se.shown = o), (se.bar.style.opacity = o ? "1" : "0"), (se.bar.style.visibility = o ? "visible" : "hidden")),
-    se.bar.inert === se.a > 0 && (se.bar.inert = !(se.a > 0)),
+    (o !== filmBar.shown &&
+      ((filmBar.shown = o),
+      (filmBar.bar.style.opacity = o ? "1" : "0"),
+      (filmBar.bar.style.visibility = o ? "visible" : "hidden")),
+    filmBar.bar.inert === filmBar.a > 0 && (filmBar.bar.inert = !(filmBar.a > 0)),
     s
-      ? Ze.bar(Dt.clear > 0 ? Ot.bar : null, Ot.bar, 1 - Dt.clear)
-      : Ze.bar(
-          se.a > 0 && !re.strip ? Ot.bar : null,
-          re.phase === "lay" ? T3(Ot.bar, wi(re.lay) * 1.35) : Pb(Ot.bar, se.t, "mid"),
-          se.a,
+      ? press.bar(glyphFlight.clear > 0 ? filmUi.bar : null, filmUi.bar, 1 - glyphFlight.clear)
+      : press.bar(
+          filmBar.a > 0 && !landscape.strip ? filmUi.bar : null,
+          landscape.phase === "lay"
+            ? growRect2(filmUi.bar, easeOpenUpright(landscape.lay) * 1.35)
+            : pillRect(filmUi.bar, filmBar.t, "mid"),
+          filmBar.a,
         ),
-    Ze.lay(re.phase === "lay" ? wi(re.lay) * 1.35 : null),
-    (se.grow += ((se.over || se.run ? 1 : 0) - se.grow) * st(14, i)),
+    press.lay(landscape.phase === "lay" ? easeOpenUpright(landscape.lay) * 1.35 : null),
+    (filmBar.grow += ((filmBar.over || filmBar.run ? 1 : 0) - filmBar.grow) * damp(14, i)),
     !e)
   )
-    return Ze.scrub(null, 0, 0, 0, En ? 0.949 : 0.071);
-  se.of !== e && ((se.of = e), (se.sec = -1), oh(e)),
-    (xr.a = _1(e.reel) ? Math.min(1, xr.a + i / 0.35) : 0),
-    Ze.reelShown(Oe(xr.a));
+    return press.scrub(null, 0, 0, 0, isLight ? 0.949 : 0.071);
+  filmBar.of !== e && ((filmBar.of = e), (filmBar.sec = -1), syncFilmButtons(e)),
+    (reelState.a = showReel(e.reel) ? Math.min(1, reelState.a + i / 0.35) : 0),
+    press.reelShown(smooth(reelState.a));
   let l = e.video,
     c = Number.isFinite(l.duration) && l.duration > 0 ? l.duration : 0,
     h = Math.floor(l.currentTime);
-  h !== se.sec && ((se.sec = h), L1(se.time, P1(h)), Xc(se.track, "aria-valuenow", String(h))),
+  h !== filmBar.sec &&
+    ((filmBar.sec = h), setText(filmBar.time, formatClock(h)), setAttr(filmBar.track, "aria-valuenow", String(h))),
     s
-      ? Ze.scrub(Dt.line, c ? l.currentTime / c : 0, Dt.lineA, 0, En ? 0.949 : 0.071)
-      : Ze.scrub(Ot.track, c ? l.currentTime / c : 0, re.strip ? 0 : se.a, se.grow, En ? 0.949 : 0.071, fa());
-  let u = se.jelly;
-  (u.rate += (u.push / Math.max(i, 0.001) - u.rate) * st(20, i)),
+      ? press.scrub(glyphFlight.line, c ? l.currentTime / c : 0, glyphFlight.lineA, 0, isLight ? 0.949 : 0.071)
+      : press.scrub(
+          filmUi.track,
+          c ? l.currentTime / c : 0,
+          landscape.strip ? 0 : filmBar.a,
+          filmBar.grow,
+          isLight ? 0.949 : 0.071,
+          isTurnedPortrait(),
+        );
+  let u = filmBar.jelly;
+  (u.rate += (u.push / Math.max(i, 0.001) - u.rate) * damp(20, i)),
     (u.push = 0),
-    (u.v += ((It(u.rate * qa.k, -qa.max, qa.max) - u.s) * qa.stiff - u.v * qa.damp) * i),
+    (u.v +=
+      ((clamp(u.rate * BAR_JELLY.k, -BAR_JELLY.max, BAR_JELLY.max) - u.s) * BAR_JELLY.stiff - u.v * BAR_JELLY.damp) *
+      i),
     (u.s += u.v * i),
     Math.abs(u.s) < 2e-4 && Math.abs(u.v) < 0.002 && Math.abs(u.rate) < 0.01 && (u.s = u.v = u.rate = 0);
-  let f = Ot.track,
+  let f = filmUi.track,
     d = c ? l.currentTime / c : 0;
-  fa()
-    ? Ze.jelly(se.a > 0 ? u.s : 0, f.y + f.h * d, Ot.bar.h * qa.reach, !0)
-    : Ze.jelly(se.a > 0 ? u.s : 0, f.x + f.w * d, Ot.bar.w * qa.reach);
+  isTurnedPortrait()
+    ? press.jelly(filmBar.a > 0 ? u.s : 0, f.y + f.h * d, filmUi.bar.h * BAR_JELLY.reach, !0)
+    : press.jelly(filmBar.a > 0 ? u.s : 0, f.x + f.w * d, filmUi.bar.w * BAR_JELLY.reach);
 }
-function F1(i, e) {
-  let t = Yt(),
+function scrubFilmToPointer(i, e) {
+  let t = activeFilm(),
     n = t?.video,
-    s = Ot.track;
+    s = filmUi.track;
   if (!n || !Number.isFinite(n.duration) || !s.w) return;
-  let r = Ut(fa() ? (e - s.y) / s.h : (i - s.x) / s.w);
-  (se.jelly.push += r - n.currentTime / n.duration),
+  let r = clamp01(isTurnedPortrait() ? (e - s.y) / s.h : (i - s.x) / s.w);
+  (filmBar.jelly.push += r - n.currentTime / n.duration),
     (n.currentTime = r * n.duration),
     t.tex && (t.tex.needsUpdate = !0);
 }
-se.play.addEventListener("click", () => {
-  let i = Yt();
-  i && (i.video.paused ? i.video.play().catch(() => {}) : i.video.pause(), oh(i));
+filmBar.play.addEventListener("click", () => {
+  let i = activeFilm();
+  i && (i.video.paused ? i.video.play().catch(() => {}) : i.video.pause(), syncFilmButtons(i));
 });
-se.land.addEventListener("click", () => {
-  !Yt() || re.phase || se.a < 1 || Ud(!re.on);
+filmBar.land.addEventListener("click", () => {
+  !activeFilm() || landscape.phase || filmBar.a < 1 || setFilmFullscreen(!landscape.on);
 });
-se.sound.addEventListener("click", () => {
-  let i = Yt();
-  i && ((i.video.muted = !i.video.muted), oh(i), ah());
+filmBar.sound.addEventListener("click", () => {
+  let i = activeFilm();
+  i && ((i.video.muted = !i.video.muted), syncFilmButtons(i), duckMusic());
 });
-se.track.addEventListener("pointerenter", () => void (se.over = !0));
-se.track.addEventListener("pointerleave", () => void (se.over = !1));
-se.track.addEventListener("pointerdown", (i) => {
-  let e = Yt()?.video;
+filmBar.track.addEventListener("pointerenter", () => void (filmBar.over = !0));
+filmBar.track.addEventListener("pointerleave", () => void (filmBar.over = !1));
+filmBar.track.addEventListener("pointerdown", (i) => {
+  let e = activeFilm()?.video;
   !e ||
-    se.a < 0.5 ||
+    filmBar.a < 0.5 ||
     (i.stopPropagation(),
-    se.track.setPointerCapture(i.pointerId),
-    (se.run = {
+    filmBar.track.setPointerCapture(i.pointerId),
+    (filmBar.run = {
       id: i.pointerId,
       play: !e.paused,
     }),
-    (Ze.calm = !0),
+    (press.calm = !0),
     e.pause(),
-    F1(i.clientX, i.clientY));
+    scrubFilmToPointer(i.clientX, i.clientY));
 });
-se.track.addEventListener("pointermove", (i) => {
-  se.run?.id === i.pointerId && F1(i.clientX, i.clientY);
+filmBar.track.addEventListener("pointermove", (i) => {
+  filmBar.run?.id === i.pointerId && scrubFilmToPointer(i.clientX, i.clientY);
 });
 for (let i of ["pointerup", "pointercancel"])
-  se.track.addEventListener(i, (e) => {
-    let t = se.run;
+  filmBar.track.addEventListener(i, (e) => {
+    let t = filmBar.run;
     if (t?.id !== e.pointerId) return;
-    (se.run = null), (Ze.calm = !1);
-    let n = Yt()?.video;
+    (filmBar.run = null), (press.calm = !1);
+    let n = activeFilm()?.video;
     n && t.play && n.play().catch(() => {});
   });
-se.track.addEventListener("keydown", (i) => {
-  let e = Yt()?.video;
+filmBar.track.addEventListener("keydown", (i) => {
+  let e = activeFilm()?.video;
   if (!e || !Number.isFinite(e.duration)) return;
   let t = {
     ArrowLeft: e.currentTime - 5,
@@ -13803,34 +14095,34 @@ se.track.addEventListener("keydown", (i) => {
   t !== void 0 &&
     (i.preventDefault(),
     i.stopPropagation(),
-    (se.jelly.push += (It(t, 0, e.duration) - e.currentTime) / e.duration),
-    (e.currentTime = It(t, 0, e.duration)));
+    (filmBar.jelly.push += (clamp(t, 0, e.duration) - e.currentTime) / e.duration),
+    (e.currentTime = clamp(t, 0, e.duration)));
 });
-for (let i of jn) {
+for (let i of films) {
   for (let e of ["play", "pause", "volumechange", "durationchange"])
     i.video.addEventListener(e, () => {
-      i === Yt() && oh(i), ah();
+      i === activeFilm() && syncFilmButtons(i), duckMusic();
     });
   i.video.addEventListener("loadedmetadata", () => {
-    i === Yt() && Math.abs(Sg(i) - Ot.va) > 0.001 && Bd(i);
-    let e = Mg.get(i.primed) ?? 0;
+    i === activeFilm() && Math.abs(filmAspect(i) - filmUi.va) > 0.001 && layoutFilmUi(i);
+    let e = resumeTimes.get(i.primed) ?? 0;
     e > 0 && i.video.currentTime < 0.05 && e < i.video.duration && (i.video.currentTime = e);
   });
 }
-bg.addEventListener("click", ci(Eg));
-for (let i of jn) i.video.addEventListener("loadeddata", () => void (i.tex && (i.tex.needsUpdate = !0)));
+filmCloseButton.addEventListener("click", afterDrive(closeFilm));
+for (let i of films) i.video.addEventListener("loadeddata", () => void (i.tex && (i.tex.needsUpdate = !0)));
 window.addEventListener(
   "keydown",
   (i) => {
-    !Yt() || i.key !== "Escape" || (i.stopImmediatePropagation(), ci(Eg)());
+    !activeFilm() || i.key !== "Escape" || (i.stopImmediatePropagation(), afterDrive(closeFilm)());
   },
   !0,
 );
-var Q0 = null;
+var filmTapStart = null;
 window.addEventListener("pointerdown", (i) => {
-  let e = Yt();
-  Q0 =
-    e && !e.going && !et() && !i.target.closest?.("button, a, .fv-bar")
+  let e = activeFilm();
+  filmTapStart =
+    e && !e.going && !isDriving() && !i.target.closest?.("button, a, .fv-bar")
       ? {
           x: i.clientX,
           y: i.clientY,
@@ -13838,14 +14130,14 @@ window.addEventListener("pointerdown", (i) => {
       : null;
 });
 window.addEventListener("pointerup", (i) => {
-  let e = Q0;
-  Q0 = null;
-  let t = Yt(),
-    n = Me.rect;
+  let e = filmTapStart;
+  filmTapStart = null;
+  let t = activeFilm(),
+    n = sheet.rect;
   !e ||
     !t ||
     t.going ||
-    et() ||
+    isDriving() ||
     Math.hypot(i.clientX - e.x, i.clientY - e.y) > 8 ||
     i.clientX < n.x ||
     i.clientX > n.x + n.w ||
@@ -13853,65 +14145,65 @@ window.addEventListener("pointerup", (i) => {
     i.clientY > n.y + n.h ||
     (t.video.paused ? t.video.play().catch(() => {}) : t.video.pause());
 });
-function Cg(i) {
-  pe !== "featured" ||
-    (et() && !Lg()) ||
-    (Y.halt(), (Y.sc.target -= i * Y.pitch), (Y.intro.t = 1), (Y.last = performance.now()));
+function stepRibbonBy(i) {
+  state !== "featured" ||
+    (isDriving() && !isLeavingPane()) ||
+    (ribbon.halt(), (ribbon.sc.target -= i * ribbon.pitch), (ribbon.intro.t = 1), (ribbon.last = performance.now()));
 }
-Ve("#ui-prev").addEventListener("click", () => Cg(-1));
-Ve("#ui-next").addEventListener("click", () => Cg(1));
-function D1() {
+queryOne("#ui-prev").addEventListener("click", () => stepRibbonBy(-1));
+queryOne("#ui-next").addEventListener("click", () => stepRibbonBy(1));
+function fillPaneTexts() {
   for (let [i, e] of [
-    [Sn.newsletter, "newsText"],
-    [Sn.profile, "profileText"],
+    [ringPanes.newsletter, "newsText"],
+    [ringPanes.profile, "profileText"],
   ])
-    jo(i), (i.querySelector(".pane-text").textContent = _n(e));
-  (Sn.profile.querySelector(".pane-tags").textContent = _n("profileTags")),
-    (Sn.newsletter.querySelector(".pane-note").textContent = "");
-  for (let i of document.querySelectorAll(".pane-credit span")) i.textContent = _n("madeBy");
+    revertSplitsIn(i), (i.querySelector(".pane-text").textContent = textFor(e));
+  (ringPanes.profile.querySelector(".pane-tags").textContent = textFor("profileTags")),
+    (ringPanes.newsletter.querySelector(".pane-note").textContent = "");
+  for (let i of document.querySelectorAll(".pane-credit span")) i.textContent = textFor("madeBy");
   for (let i of document.querySelectorAll(".pane-credit a"))
-    i.setAttribute("aria-label", `${_n("madeBy")} VLADYONE, Instagram`);
+    i.setAttribute("aria-label", `${textFor("madeBy")} VLADYONE, Instagram`);
 }
 (function () {
-  let e = Sn.newsletter,
+  let e = ringPanes.newsletter,
     t = e.querySelector("form"),
     n = e.querySelector(".pane-note");
   t.addEventListener("submit", (a) => {
     a.preventDefault();
     let o = t.querySelector("input");
     if (!o.value || !o.checkValidity()) {
-      (n.textContent = _n("badEmail")), eh("newsletter"), Et.form(!1), o.focus();
+      (n.textContent = textFor("badEmail")), fitPane("newsletter"), soundtrack.form(!1), o.focus();
       return;
     }
-    (n.textContent = _n("demoForm")), eh("newsletter"), Et.form(!0);
+    (n.textContent = textFor("demoForm")), fitPane("newsletter"), soundtrack.form(!0);
   });
-  let s = Sn.profile;
-  D1();
+  let s = ringPanes.profile;
+  fillPaneTexts();
   let r = s.querySelector(".pane-links");
-  for (let a of ff) {
-    let o = eg(a.href, `${a.name}: ${a.handle}`);
-    (o.innerHTML = `${tg(df[a.icon])}<span>${a.icon === "mail" ? a.handle : `${a.name} / ${a.handle}`}</span>`),
+  for (let a of CONTACT_LINKS) {
+    let o = makeLink(a.href, `${a.name}: ${a.handle}`);
+    (o.innerHTML = `${svgIcon(ICON_PATHS[a.icon])}<span>${a.icon === "mail" ? a.handle : `${a.name} / ${a.handle}`}</span>`),
       o.setAttribute("data-fade", ""),
       r.appendChild(o);
   }
-  for (let a of Object.values(Sn)) {
-    let o = N1();
+  for (let a of Object.values(ringPanes)) {
+    let o = makeCredit();
     o.setAttribute("data-fade", ""), a.appendChild(o);
   }
   for (let a of document.querySelectorAll(".sh-social"))
-    for (let o of ff) {
-      let l = eg(o.href, o.name);
-      (l.dataset.fade = "0.2"), (l.innerHTML = tg(df[o.icon])), a.appendChild(l);
+    for (let o of CONTACT_LINKS) {
+      let l = makeLink(o.href, o.name);
+      (l.dataset.fade = "0.2"), (l.innerHTML = svgIcon(ICON_PATHS[o.icon])), a.appendChild(l);
     }
 })();
-function N1() {
-  let i = ff.find((n) => n.icon === "instagram"),
+function makeCredit() {
+  let i = CONTACT_LINKS.find((n) => n.icon === "instagram"),
     e = document.createElement("p");
-  (e.className = "pane-credit"), (e.innerHTML = `${tg(df.screen)}<span>${_n("madeBy")}</span>`);
-  let t = eg(i.href, `${_n("madeBy")} VLADYONE, Instagram`);
+  (e.className = "pane-credit"), (e.innerHTML = `${svgIcon(ICON_PATHS.screen)}<span>${textFor("madeBy")}</span>`);
+  let t = makeLink(i.href, `${textFor("madeBy")} VLADYONE, Instagram`);
   return (t.textContent = "VLADYONE"), e.appendChild(t), e;
 }
-function eg(i, e) {
+function makeLink(i, e) {
   let t = document.createElement("a");
   return (
     (t.href = i),
@@ -13920,30 +14212,30 @@ function eg(i, e) {
     t
   );
 }
-function tg(i, e = "") {
+function svgIcon(i, e = "") {
   return `<svg${e && ` class="${e}"`} viewBox="0 0 24 24" aria-hidden="true">${i.map((t) => `<path d="${t}" />`).join("")}</svg>`;
 }
-var z3 = () =>
-  Ve("#sr-projects")
+var relabelProjectButtons = () =>
+  queryOne("#sr-projects")
     .querySelectorAll("button")
     .forEach((i, e) => {
-      let t = ar(tt[e]);
+      let t = localizedProject(PROJECTS[e]);
       i.textContent = `${t.title}, ${t.place}`;
     });
 (function () {
-  let e = Ve("#sr-projects");
-  tt.forEach((t, n) => {
+  let e = queryOne("#sr-projects");
+  PROJECTS.forEach((t, n) => {
     let s = document.createElement("button");
     (s.type = "button"),
-      (s.textContent = `${ar(t).title}, ${ar(t).place}`),
-      s.addEventListener("focus", () => pe === "featured" && !et() && Y.centreOn(n)),
-      s.addEventListener("click", () => ih(n)),
+      (s.textContent = `${localizedProject(t).title}, ${localizedProject(t).place}`),
+      s.addEventListener("focus", () => state === "featured" && !isDriving() && ribbon.centreOn(n)),
+      s.addEventListener("click", () => openProject(n)),
       e.appendChild(s);
   });
 })();
-var th = Ve("#stage"),
-  it = {
-    el: Ve("#cursor"),
+var stageEl = queryOne("#stage"),
+  cursor = {
+    el: queryOne("#cursor"),
     x: -100,
     y: -100,
     tx: -100,
@@ -13953,21 +14245,23 @@ var th = Ve("#stage"),
     seen: !1,
     out: !1,
   },
-  V3 = !Ae && !oe,
-  G3 = [Ln.logo, Ln.profile, Ln.news, Ln.featured.parentElement].map((i) => ({
-    el: i,
-    x: gsap.quickTo(i, "x", {
-      duration: 0.55,
-      ease: "power3",
+  magnetEnabled = !COARSE && !REDUCED,
+  magnetTargets = [navButtons.logo, navButtons.profile, navButtons.news, navButtons.featured.parentElement].map(
+    (i) => ({
+      el: i,
+      x: gsap.quickTo(i, "x", {
+        duration: 0.55,
+        ease: "power3",
+      }),
+      y: gsap.quickTo(i, "y", {
+        duration: 0.55,
+        ease: "power3",
+      }),
+      gx: 0,
+      gy: 0,
     }),
-    y: gsap.quickTo(i, "y", {
-      duration: 0.55,
-      ease: "power3",
-    }),
-    gx: 0,
-    gy: 0,
-  })),
-  W3 = {
+  ),
+  magnetLast = {
     x: NaN,
     y: NaN,
     seen: !1,
@@ -13975,21 +14269,23 @@ var th = Ve("#stage"),
     w: 0,
     h: 0,
   };
-function q3() {
-  if (!V3) return;
-  let i = W3;
-  if (!(i.x === it.tx && i.y === it.ty && i.seen === it.seen && i.state === pe && i.w === fe && i.h === me)) {
-    (i.x = it.tx), (i.y = it.ty), (i.seen = it.seen), (i.state = pe), (i.w = fe), (i.h = me);
-    for (let e of G3) {
+function stepMagnet() {
+  if (!magnetEnabled) return;
+  let i = magnetLast;
+  if (
+    !(i.x === cursor.tx && i.y === cursor.ty && i.seen === cursor.seen && i.state === state && i.w === W && i.h === H4)
+  ) {
+    (i.x = cursor.tx), (i.y = cursor.ty), (i.seen = cursor.seen), (i.state = state), (i.w = W), (i.h = H4);
+    for (let e of magnetTargets) {
       let t = 0,
         n = 0;
-      if (it.seen && pe !== "sheet") {
+      if (cursor.seen && state !== "sheet") {
         let s = e.el.getBoundingClientRect(),
-          r = it.tx - (s.left + s.width / 2 - Number(gsap.getProperty(e.el, "x"))),
-          a = it.ty - (s.top + s.height / 2 - Number(gsap.getProperty(e.el, "y"))),
+          r = cursor.tx - (s.left + s.width / 2 - Number(gsap.getProperty(e.el, "x"))),
+          a = cursor.ty - (s.top + s.height / 2 - Number(gsap.getProperty(e.el, "y"))),
           o = Math.max(s.width, s.height) / 2 + 64,
-          l = Oe(Ut((o - Math.hypot(r, a)) / (o * 0.5)));
-        (t = It(r * 0.24 * l, -8, 8)), (n = It(a * 0.34 * l, -6, 6));
+          l = smooth(clamp01((o - Math.hypot(r, a)) / (o * 0.5)));
+        (t = clamp(r * 0.24 * l, -8, 8)), (n = clamp(a * 0.34 * l, -6, 6));
       }
       Math.abs(t - e.gx) > 0.05 && e.x((e.gx = t)), Math.abs(n - e.gy) > 0.05 && e.y((e.gy = n));
     }
@@ -13998,20 +14294,20 @@ function q3() {
 window.addEventListener(
   "pointermove",
   (i) => {
-    (it.tx = i.clientX),
-      (it.ty = i.clientY),
-      (it.out = !1),
-      it.seen || ((it.seen = !0), (it.x = it.tx), (it.y = it.ty)),
-      Y.move(i);
+    (cursor.tx = i.clientX),
+      (cursor.ty = i.clientY),
+      (cursor.out = !1),
+      cursor.seen || ((cursor.seen = !0), (cursor.x = cursor.tx), (cursor.y = cursor.ty)),
+      ribbon.move(i);
   },
   {
     passive: !0,
   },
 );
-window.addEventListener("pointerdown", (i) => i.button === 0 && Ze.tap(i.clientX, i.clientY), {
+window.addEventListener("pointerdown", (i) => i.button === 0 && press.tap(i.clientX, i.clientY), {
   passive: !0,
 });
-var Ys = {
+var TAG_SPRING = {
     stiff: 240,
     damp: 15,
     stretch: 1 / 2200,
@@ -14020,9 +14316,9 @@ var Ys = {
     wobDamp: 6.5,
     kick: 0.022,
   },
-  Be = {
-    el: Ve("#film-tag"),
-    box: gt,
+  tag = {
+    el: queryOne("#film-tag"),
+    box: EMPTY_RECT,
     x: 0,
     y: 0,
     vx: 0,
@@ -14037,16 +14333,16 @@ var Ys = {
     last: "",
     bare: !1,
   };
-function O1(i, e) {
-  let t = Yt();
-  if (!_l || !t || t.going || t.e < 0.96 || pe !== "sheet" || nt.on || se.run) return !1;
-  let n = Be.box;
+function isOverFilmTag(i, e) {
+  let t = activeFilm();
+  if (!hasCloseTag || !t || t.going || t.e < 0.96 || state !== "sheet" || playMorph.on || filmBar.run) return !1;
+  let n = tag.box;
   if (i < n.x || e < n.y || i > n.x + n.w || e > n.y + n.h) return !1;
   let s = (o, l) => o.w > 0 && i > o.x - l && e > o.y - l && i < o.x + o.w + l && e < o.y + o.h + l,
     r = t.keepAt,
     a = t.sh?.rect;
   return (
-    !s(Ot.bar, 10) &&
+    !s(filmUi.bar, 10) &&
     !(
       a &&
       s(
@@ -14061,49 +14357,51 @@ function O1(i, e) {
     )
   );
 }
-function X3(i) {
-  if (!_l) return;
-  let e = it.seen && !it.out && O1(it.tx, it.ty),
-    t = Be.el;
+function tagStep(i) {
+  if (!hasCloseTag) return;
+  let e = cursor.seen && !cursor.out && isOverFilmTag(cursor.tx, cursor.ty),
+    t = tag.el;
   if (
     (e &&
-      !Be.shown &&
-      ((Be.shown = !0),
+      !tag.shown &&
+      ((tag.shown = !0),
       (t.style.visibility = "visible"),
-      (Be.hw = t.offsetWidth / 2),
-      (Be.hh = t.offsetHeight / 2),
-      Be.a <= 0 && ((Be.x = it.tx), (Be.y = it.ty), (Be.vx = Be.vy = Be.w = Be.wv = 0))),
-    e !== Be.bare && ((Be.bare = e), document.documentElement.classList.toggle("on-film", e)),
-    (Be.a = oe || Math.abs(+e - Be.a) < 0.004 ? +e : Be.a + (+e - Be.a) * st(e ? 12 : 16, i)),
-    !Be.shown)
+      (tag.hw = t.offsetWidth / 2),
+      (tag.hh = t.offsetHeight / 2),
+      tag.a <= 0 && ((tag.x = cursor.tx), (tag.y = cursor.ty), (tag.vx = tag.vy = tag.w = tag.wv = 0))),
+    e !== tag.bare && ((tag.bare = e), document.documentElement.classList.toggle("on-film", e)),
+    (tag.a = REDUCED || Math.abs(+e - tag.a) < 0.004 ? +e : tag.a + (+e - tag.a) * damp(e ? 12 : 16, i)),
+    !tag.shown)
   )
     return;
-  let n = it.tx,
-    s = it.ty;
-  if (oe) (Be.x = n), (Be.y = s);
+  let n = cursor.tx,
+    s = cursor.ty;
+  if (REDUCED) (tag.x = n), (tag.y = s);
   else {
     for (let c = Math.min(i, 0.1); c > 1e-6; ) {
       let h = Math.min(c, 0.008333333333333333);
       (c -= h),
-        (Be.vx += ((n - Be.x) * Ys.stiff - Be.vx * Ys.damp) * h),
-        (Be.vy += ((s - Be.y) * Ys.stiff - Be.vy * Ys.damp) * h),
-        (Be.x += Be.vx * h),
-        (Be.y += Be.vy * h);
-      let u = Math.min(Ys.most, Math.hypot(Be.vx, Be.vy) * Ys.stretch);
-      (Be.wv += (-Be.w * Ys.wob - Be.wv * Ys.wobDamp) * h - (u - Be.e) * Ys.kick * Ys.wob),
-        (Be.w += Be.wv * h),
-        (Be.e = u);
+        (tag.vx += ((n - tag.x) * TAG_SPRING.stiff - tag.vx * TAG_SPRING.damp) * h),
+        (tag.vy += ((s - tag.y) * TAG_SPRING.stiff - tag.vy * TAG_SPRING.damp) * h),
+        (tag.x += tag.vx * h),
+        (tag.y += tag.vy * h);
+      let u = Math.min(TAG_SPRING.most, Math.hypot(tag.vx, tag.vy) * TAG_SPRING.stretch);
+      (tag.wv +=
+        (-tag.w * TAG_SPRING.wob - tag.wv * TAG_SPRING.wobDamp) * h - (u - tag.e) * TAG_SPRING.kick * TAG_SPRING.wob),
+        (tag.w += tag.wv * h),
+        (tag.e = u);
     }
-    Be.w = It(Be.w, -0.14, 0.14);
+    tag.w = clamp(tag.w, -0.14, 0.14);
   }
-  let r = Math.atan2(Be.vy, Be.vx),
-    a = 0.25 + 0.75 * Oe(Be.a),
-    o = `translate3d(${(Be.x - Be.hw).toFixed(1)}px, ${(Be.y - Be.hh).toFixed(1)}px, 0) rotate(${r.toFixed(3)}rad) scale(${(1 + Be.e).toFixed(3)}, ${(1 - 0.45 * Be.e).toFixed(3)}) rotate(${(-r).toFixed(3)}rad) scale(${(a * (1 + Be.w)).toFixed(3)}, ${(a * (1 - Be.w)).toFixed(3)})`;
-  o !== Be.last && ((Be.last = o), (t.style.transform = o));
-  let l = Be.a.toFixed(3);
-  t.style.opacity !== l && (t.style.opacity = l), Be.a <= 0 && !e && ((Be.shown = !1), (t.style.visibility = "hidden"));
+  let r = Math.atan2(tag.vy, tag.vx),
+    a = 0.25 + 0.75 * smooth(tag.a),
+    o = `translate3d(${(tag.x - tag.hw).toFixed(1)}px, ${(tag.y - tag.hh).toFixed(1)}px, 0) rotate(${r.toFixed(3)}rad) scale(${(1 + tag.e).toFixed(3)}, ${(1 - 0.45 * tag.e).toFixed(3)}) rotate(${(-r).toFixed(3)}rad) scale(${(a * (1 + tag.w)).toFixed(3)}, ${(a * (1 - tag.w)).toFixed(3)})`;
+  o !== tag.last && ((tag.last = o), (t.style.transform = o));
+  let l = tag.a.toFixed(3);
+  t.style.opacity !== l && (t.style.opacity = l),
+    tag.a <= 0 && !e && ((tag.shown = !1), (t.style.visibility = "hidden"));
 }
-var ng = class extends THREE.VideoTexture {
+var FilmTexture = class extends THREE.VideoTexture {
     constructor() {
       super(...arguments);
       this.fresh = !1;
@@ -14115,36 +14413,36 @@ var ng = class extends THREE.VideoTexture {
       (this.fresh = !1), (super.needsUpdate = !0);
     }
   },
-  Lb = Ae ? 2 : 3,
-  $3 = [0, 1, -1, 2, -2],
-  Ss = tt.map(() => null),
-  Y3 = 2,
-  Ib = 0,
-  K3 = 0,
-  lh = !1,
-  Fb = -1,
-  Z3 = () => Ss.some((i) => !!i?.tex && !i.video.paused),
-  J3 = (i) =>
+  FILM_UPLOADS_PER_FRAME = COARSE ? 2 : 3,
+  FILM_UPLOAD_ORDER = [0, 1, -1, 2, -2],
+  cardFilms = PROJECTS.map(() => null),
+  FILM_KEEP_RANGE = 2,
+  filmUploadTick = 0,
+  renderCount = 0,
+  autoplayBlocked = !1,
+  openFilmShownIndex = -1,
+  anyCardFilmPlaying = () => cardFilms.some((i) => !!i?.tex && !i.video.paused),
+  playCardFilm = (i) =>
     void i.play().catch((e) => {
-      e?.name === "NotAllowedError" && (lh = !0);
+      e?.name === "NotAllowedError" && (autoplayBlocked = !0);
     });
-window.addEventListener("pointerdown", () => (lh = !1), !0);
+window.addEventListener("pointerdown", () => (autoplayBlocked = !1), !0);
 // (round 118) a film the browser would not start (power saving, some Android browsers) is started inside the
 // tap itself (touchend, pointerup, click, a key): from the frame after it the browser refuses it again
 for (const type of ["touchend", "pointerup", "click", "keydown"])
   window.addEventListener(
     type,
     () => {
-      lh = !1;
-      for (const f of Ss) f && f.want && !f.video.error && f.video.paused && J3(f.video);
+      autoplayBlocked = !1;
+      for (const f of cardFilms) f && f.want && !f.video.error && f.video.paused && playCardFilm(f.video);
     },
     !0,
   );
-document.addEventListener("visibilitychange", () => !document.hidden && (lh = !1));
+document.addEventListener("visibilitychange", () => !document.hidden && (autoplayBlocked = !1));
 addEventListener("pagehide", () => {
-  for (let i of Ss) i && (i.video.pause(), i.video.removeAttribute("src"), i.video.load());
+  for (let i of cardFilms) i && (i.video.pause(), i.video.removeAttribute("src"), i.video.load());
 });
-function j3(i) {
+function makeCardFilm(i) {
   let e = document.createElement("video"),
     t = {
       video: e,
@@ -14154,64 +14452,71 @@ function j3(i) {
     };
   (e.muted = !0), (e.loop = !0), (e.playsInline = !0), (e.preload = "auto");
   for (let s of ["muted", "playsinline", "webkit-playsinline"]) e.setAttribute(s, "");
-  e.addEventListener("loadedmetadata", () => (e.currentTime = Math.min(tt[i].loopAt, Math.max(0, e.duration - 0.5))), {
-    once: !0,
-  });
+  e.addEventListener(
+    "loadedmetadata",
+    () => (e.currentTime = Math.min(PROJECTS[i].loopAt, Math.max(0, e.duration - 0.5))),
+    {
+      once: !0,
+    },
+  );
   let n = () => {
     if (t.tex || !e.videoWidth) return;
-    let s = new ng(e);
+    let s = new FilmTexture(e);
     (s.colorSpace = THREE.NoColorSpace), (s.fresh = !0), (t.tex = s);
   };
   return (
     e.addEventListener("playing", () => {
-      (lh = !1), "requestVideoFrameCallback" in e ? e.requestVideoFrameCallback(n) : n();
+      (autoplayBlocked = !1), "requestVideoFrameCallback" in e ? e.requestVideoFrameCallback(n) : n();
     }),
-    (e.src = tt[i].loop),
-    (Ss[i] = t)
+    (e.src = PROJECTS[i].loop),
+    (cardFilms[i] = t)
   );
 }
-function Q3() {
-  if (!Y.ready) return;
-  let i = tt.length,
-    e = Ni && Me.project ? tt.indexOf(Me.project) : -1,
-    t = e >= 0 ? e : Di && kt.hovered >= 0 ? kt.hovered : Y.active,
+function updateCardFilms() {
+  if (!ribbon.ready) return;
+  let i = PROJECTS.length,
+    e = pageOpen && sheet.project ? PROJECTS.indexOf(sheet.project) : -1,
+    t = e >= 0 ? e : listOpen && list.hovered >= 0 ? list.hovered : ribbon.active,
     // (round 118) spared: the active film and its neighbours, then the active film only; never none
-    n = br ? Y3 - br : Y3;
+    n = spared ? FILM_KEEP_RANGE - spared : FILM_KEEP_RANGE;
   for (let o = 0; o < i; o++) {
     let l = Math.abs(o - t),
       c = Math.min(l, i - l) <= n,
-      h = Ss[o] ?? (c ? j3(o) : null);
-    !h || ((h.want = c), h.video.error) || c !== h.video.paused || (c ? lh || J3(h.video) : h.video.pause());
+      h = cardFilms[o] ?? (c ? makeCardFilm(o) : null);
+    !h ||
+      ((h.want = c), h.video.error) ||
+      c !== h.video.paused ||
+      (c ? autoplayBlocked || playCardFilm(h.video) : h.video.pause());
   }
-  let s = ue.half ? 2 * Lb : Lb;
-  for (Ib++; s-- > 0; ) {
+  let s = cadence.half ? 2 * FILM_UPLOADS_PER_FRAME : FILM_UPLOADS_PER_FRAME;
+  for (filmUploadTick++; s-- > 0; ) {
     let o = -1;
-    for (let c of $3) {
+    for (let c of FILM_UPLOAD_ORDER) {
       let h = (((t + c) % i) + i) % i,
-        u = Ss[h];
-      if (u?.tex?.fresh && ((o < 0 || u.sentAt < Ss[o].sentAt) && (o = h), c === 0)) break;
+        u = cardFilms[h];
+      if (u?.tex?.fresh && ((o < 0 || u.sentAt < cardFilms[o].sentAt) && (o = h), c === 0)) break;
     }
     if (o < 0) break;
-    let l = Ss[o];
-    l.tex.send(), (l.sentAt = Ib), l.shown || ((l.shown = !0), Y.picture(o, l.tex));
+    let l = cardFilms[o];
+    l.tex.send(), (l.sentAt = filmUploadTick), l.shown || ((l.shown = !0), ribbon.picture(o, l.tex));
   }
-  if (Di && kt.hovered >= 0) {
-    let o = Ss[kt.hovered];
-    o?.tex && o.shown && kt.film(kt.hovered, o.tex);
+  if (listOpen && list.hovered >= 0) {
+    let o = cardFilms[list.hovered];
+    o?.tex && o.shown && list.film(list.hovered, o.tex);
   }
-  let r = e >= 0 ? Ss[e] : null,
+  let r = e >= 0 ? cardFilms[e] : null,
     a = r?.tex && r.shown ? e : -1;
-  a !== Fb &&
-    ((Fb = a),
-    (Me.film0 = ji.film0 =
+  a !== openFilmShownIndex &&
+    ((openFilmShownIndex = a),
+    (sheet.film0 = sheet2.film0 =
       r?.tex && r.shown
         ? {
-            slug: tt[e].slug,
+            slug: PROJECTS[e].slug,
             tex: r.tex,
           }
         : null));
 }
-var cs = {
+var TILT = {
     lean: 0.7,
     span: 20,
     rest: 4,
@@ -14222,7 +14527,7 @@ var cs = {
     kick: 0.9,
     ring: 4.5,
   },
-  Nt = {
+  tilt = {
     on: !1,
     a: NaN,
     rest: 0,
@@ -14232,23 +14537,23 @@ var cs = {
     roll: 0,
     kick: 0,
   };
-if (Ae && !oe && typeof DeviceOrientationEvent < "u") {
+if (COARSE && !REDUCED && typeof DeviceOrientationEvent < "u") {
   let i = () => {
-      Nt.on ||
-        ((Nt.on = !0),
+      tilt.on ||
+        ((tilt.on = !0),
         addEventListener("deviceorientation", (t) => {
-          let n = Y.vert ? t.beta : t.gamma,
-            s = Y.vert ? t.gamma : t.beta;
-          n === null || s === null || (Number.isNaN(Nt.a) && (Nt.rest = n), (Nt.a = n), (Nt.x = s));
+          let n = ribbon.vert ? t.beta : t.gamma,
+            s = ribbon.vert ? t.gamma : t.beta;
+          n === null || s === null || (Number.isNaN(tilt.a) && (tilt.rest = n), (tilt.a = n), (tilt.x = s));
         }),
         addEventListener("devicemotion", (t) => {
           let n = t.acceleration;
           if (!n || n.x === null) return;
           let s = Math.hypot(n.x, n.y ?? 0, n.z ?? 0);
-          s > cs.shake &&
-            (Nt.kick =
-              Math.max(Math.abs(Nt.kick), Math.min(1.5, (s - cs.shake) / 8)) *
-              ((Y.vert ? (n.y ?? 0) : n.x) < 0 ? -1 : 1));
+          s > TILT.shake &&
+            (tilt.kick =
+              Math.max(Math.abs(tilt.kick), Math.min(1.5, (s - TILT.shake) / 8)) *
+              ((ribbon.vert ? (n.y ?? 0) : n.x) < 0 ? -1 : 1));
         }));
     },
     e = DeviceOrientationEvent.requestPermission;
@@ -14258,7 +14563,7 @@ if (Ae && !oe && typeof DeviceOrientationEvent < "u") {
         removeEventListener("touchend", s, !0), removeEventListener("click", s, !0);
       },
       s = () => {
-        if (t || Nt.on) return;
+        if (t || tilt.on) return;
         (t = !0),
           e.call(DeviceOrientationEvent).then(
             (a) => {
@@ -14272,56 +14577,64 @@ if (Ae && !oe && typeof DeviceOrientationEvent < "u") {
     addEventListener("touchend", s, !0), addEventListener("click", s, !0);
   } else i();
 }
-function eP(i) {
-  if (!Nt.on || Number.isNaN(Nt.a)) return;
-  Nt.rest += (Nt.a - Nt.rest) * (1 - Math.exp(-i / cs.rest));
-  let e = Math.max(-1, Math.min(1, (Nt.a - Nt.rest) / cs.span));
-  (Nt.lean += (e - Nt.lean) * st(cs.follow, i)),
-    Number.isNaN(Nt.xRest) && (Nt.xRest = Y.vert ? 0 : Nt.x),
-    Y.vert || (Nt.xRest += (Nt.x - Nt.xRest) * (1 - Math.exp(-i / cs.rest)));
-  let t = Math.max(-1, Math.min(1, (Nt.x - (Y.vert ? 0 : Nt.xRest)) / cs.across));
-  (Nt.roll += (t - Nt.roll) * st(cs.follow, i)),
-    (Nt.kick *= Math.exp(-i * cs.ring)),
-    Y.held(Nt.lean * cs.lean, Nt.kick * cs.kick, Nt.roll * cs.roll);
+function stepTilt(i) {
+  if (!tilt.on || Number.isNaN(tilt.a)) return;
+  tilt.rest += (tilt.a - tilt.rest) * (1 - Math.exp(-i / TILT.rest));
+  let e = Math.max(-1, Math.min(1, (tilt.a - tilt.rest) / TILT.span));
+  (tilt.lean += (e - tilt.lean) * damp(TILT.follow, i)),
+    Number.isNaN(tilt.xRest) && (tilt.xRest = ribbon.vert ? 0 : tilt.x),
+    ribbon.vert || (tilt.xRest += (tilt.x - tilt.xRest) * (1 - Math.exp(-i / TILT.rest)));
+  let t = Math.max(-1, Math.min(1, (tilt.x - (ribbon.vert ? 0 : tilt.xRest)) / TILT.across));
+  (tilt.roll += (t - tilt.roll) * damp(TILT.follow, i)),
+    (tilt.kick *= Math.exp(-i * TILT.ring)),
+    ribbon.held(tilt.lean * TILT.lean, tilt.kick * TILT.kick, tilt.roll * TILT.roll);
 }
 window.addEventListener("click", (i) => {
-  i.button === 0 && O1(i.clientX, i.clientY) && ci(Eg)();
+  i.button === 0 && isOverFilmTag(i.clientX, i.clientY) && afterDrive(closeFilm)();
 });
-var Pg = () => pe === "newsletter" || pe === "profile" || pe === "full",
-  Lg = () => jc === "unring" || jc === "fromFull";
-function Ig() {
-  et() || (pe === "full" ? sh(-1, fe / 2, me / 2) : (pe === "newsletter" || pe === "profile") && yl());
+var isPaneOpen = () => state === "newsletter" || state === "profile" || state === "full",
+  isLeavingPane = () => driveTag === "unring" || driveTag === "fromFull";
+function leavePane() {
+  isDriving() ||
+    (state === "full"
+      ? closeFullList(-1, W / 2, H4 / 2)
+      : (state === "newsletter" || state === "profile") && closeRing());
 }
-var Ad = null;
-function k1(i) {
+var paneDrag = null;
+function startPaneDrag(i) {
   i.button === 0 &&
-    Pg() &&
-    !et() &&
-    (Ad = {
+    isPaneOpen() &&
+    !isDriving() &&
+    (paneDrag = {
       id: i.pointerId,
       x: i.clientX,
       y: i.clientY,
     });
 }
-kt.el.addEventListener("pointerdown", k1);
+list.el.addEventListener("pointerdown", startPaneDrag);
 window.addEventListener(
   "pointermove",
   (i) => {
-    let e = Ad;
+    let e = paneDrag;
     !e ||
       e.id !== i.pointerId ||
       Math.hypot(i.clientX - e.x, i.clientY - e.y) < 10 ||
-      ((Ad = null), Ig(), pe === "featured" && (Y.down(i), th.setPointerCapture?.(i.pointerId)));
+      ((paneDrag = null),
+      leavePane(),
+      state === "featured" && (ribbon.down(i), stageEl.setPointerCapture?.(i.pointerId)));
   },
   {
     passive: !0,
   },
 );
-window.addEventListener("pointerup", () => (Ad = null));
-th.addEventListener("pointerdown", (i) => {
-  k1(i), !(et() || i.button !== 0) && pe === "featured" && (Y.down(i), th.setPointerCapture?.(i.pointerId));
+window.addEventListener("pointerup", () => (paneDrag = null));
+stageEl.addEventListener("pointerdown", (i) => {
+  startPaneDrag(i),
+    !(isDriving() || i.button !== 0) &&
+      state === "featured" &&
+      (ribbon.down(i), stageEl.setPointerCapture?.(i.pointerId));
 });
-var yr = {
+var SWIPE = {
     reach: 125,
     at: 200,
     tension: 1.2,
@@ -14330,7 +14643,7 @@ var yr = {
     back: 16,
     backZ: 0.36,
   },
-  Ke = {
+  swipe = {
     px: 0,
     to: 0,
     v: 0,
@@ -14338,203 +14651,218 @@ var yr = {
     back: !1,
     bow: 0,
   },
-  Rd = {
+  BOW_SPRING = {
     w: 16,
     z: 0.25,
     land: 0.42,
   },
-  fl = {
+  EDGE_STRETCH_SPRING = {
     w: 10.5,
     z: 0.15,
     px: 0.35,
   },
-  Xa = {
+  NEIGHBOUR_FLIGHT = {
     w: 12.5,
     z: 0.64,
     dur: 0.85,
     bow: 0.2,
   },
-  en = {
+  bow = {
     x: 0,
     v: 0,
   };
-function Cd(i, e, t = Rd.z, n = Rd.w) {
-  if (oe) return (en.x = en.v = 0);
+function stepBow(i, e, t = BOW_SPRING.z, n = BOW_SPRING.w) {
+  if (REDUCED) return (bow.x = bow.v = 0);
   let s = Math.max(1, Math.ceil(e * 120));
-  for (let r = 0; r < s; r++) (en.v += (n * n * (i - en.x) - 2 * t * n * en.v) * (e / s)), (en.x += en.v * (e / s));
-  return en.x;
+  for (let r = 0; r < s; r++)
+    (bow.v += (n * n * (i - bow.x) - 2 * t * n * bow.v) * (e / s)), (bow.x += bow.v * (e / s));
+  return bow.x;
 }
-function Fg(i) {
-  if (!(pe !== "sheet" || et() || S1())) {
-    if ((H1() && (Ke.bow = en.x), (Ke.on = !0), (Ke.back = !1), Math.abs(i) >= yr.at)) return Dg(i < 0 ? 1 : -1);
-    Ke.to = Math.sign(i) * yr.reach * (1 - Math.exp(-Math.abs(i) / yr.reach));
+function swipeSheet(i) {
+  if (!(state !== "sheet" || isDriving() || isTurning())) {
+    if ((takeOverEdgeStretch() && (swipe.bow = bow.x), (swipe.on = !0), (swipe.back = !1), Math.abs(i) >= SWIPE.at))
+      return commitSwipe(i < 0 ? 1 : -1);
+    swipe.to = Math.sign(i) * SWIPE.reach * (1 - Math.exp(-Math.abs(i) / SWIPE.reach));
   }
 }
-var As = {
+var edgeStretch = {
   on: !1,
   dir: 1,
 };
-function U1(i) {
-  if (!As.on) return;
-  let e = Y.row,
-    t = Md(0);
-  e.stretch = -As.dir * (i > 0 ? Cd(0, i, fl.z, fl.w) : en.x);
+function stepEdgeStretch(i) {
+  if (!edgeStretch.on) return;
+  let e = ribbon.row,
+    t = neighbourPageRect(0);
+  e.stretch = -edgeStretch.dir * (i > 0 ? stepBow(0, i, EDGE_STRETCH_SPRING.z, EDGE_STRETCH_SPRING.w) : bow.x);
   let n = t.w * 0.085 * 0.65;
-  if (Math.abs(e.stretch) * n < fl.px && Math.abs(en.v) * n < 20 * fl.px) return B1();
-  if (pe !== "sheet") {
-    Me.clip && ((Me.clip = null), _r(_t, null));
+  if (Math.abs(e.stretch) * n < EDGE_STRETCH_SPRING.px && Math.abs(bow.v) * n < 20 * EDGE_STRETCH_SPRING.px)
+    return endEdgeStretch();
+  if (state !== "sheet") {
+    sheet.clip && ((sheet.clip = null), clipInkTo(sheetEl, null));
     return;
   }
-  let s = Pd(t, e.stretch);
-  (Me.clip = s), _r(_t, s, 22);
+  let s = bowedClipRect(t, e.stretch);
+  (sheet.clip = s), clipInkTo(sheetEl, s, 22);
 }
-function B1() {
-  As.on && ((As.on = !1), (en.x = en.v = 0), (Y.row.stretch = 0), (Me.clip = null), _r(_t, null));
+function endEdgeStretch() {
+  edgeStretch.on &&
+    ((edgeStretch.on = !1),
+    (bow.x = bow.v = 0),
+    (ribbon.row.stretch = 0),
+    (sheet.clip = null),
+    clipInkTo(sheetEl, null));
 }
-function H1() {
-  return As.on ? ((As.on = !1), (en.x *= -As.dir), (en.v *= -As.dir), !0) : !1;
+function takeOverEdgeStretch() {
+  return edgeStretch.on ? ((edgeStretch.on = !1), (bow.x *= -edgeStretch.dir), (bow.v *= -edgeStretch.dir), !0) : !1;
 }
-function tP(i) {
-  if (!Ke.on && !Ke.back) return;
-  if (pe !== "sheet" || et()) return void (Ke.on = Ke.back = !1);
-  let e = Ke.back ? yr.back : yr.follow,
-    t = Ke.back ? yr.backZ : yr.followZ,
+function stepSwipe(i) {
+  if (!swipe.on && !swipe.back) return;
+  if (state !== "sheet" || isDriving()) return void (swipe.on = swipe.back = !1);
+  let e = swipe.back ? SWIPE.back : SWIPE.follow,
+    t = swipe.back ? SWIPE.backZ : SWIPE.followZ,
     n = Math.ceil(i * 120);
   for (let s = 0; s < n; s++)
-    (Ke.v += (e * e * (Ke.to - Ke.px) - 2 * t * e * Ke.v) * (i / n)), (Ke.px += Ke.v * (i / n));
-  if (Ke.back && Math.abs(Ke.px) < 0.25 && Math.abs(Ke.v) < 8 && Math.abs(en.x) < 0.01 && Math.abs(en.v) < 0.2) {
-    (Ke.back = !1),
-      (Ke.px = Ke.v = Ke.bow = en.x = en.v = 0),
-      (Me.clip = null),
-      _r(_t, null),
-      (Y.row.pos = Y.fly.card),
-      (Y.row.stretch = 0);
+    (swipe.v += (e * e * (swipe.to - swipe.px) - 2 * t * e * swipe.v) * (i / n)), (swipe.px += swipe.v * (i / n));
+  if (
+    swipe.back &&
+    Math.abs(swipe.px) < 0.25 &&
+    Math.abs(swipe.v) < 8 &&
+    Math.abs(bow.x) < 0.01 &&
+    Math.abs(bow.v) < 0.2
+  ) {
+    (swipe.back = !1),
+      (swipe.px = swipe.v = swipe.bow = bow.x = bow.v = 0),
+      (sheet.clip = null),
+      clipInkTo(sheetEl, null),
+      (ribbon.row.pos = ribbon.fly.card),
+      (ribbon.row.stretch = 0);
     return;
   }
-  nP(i);
+  followSwipe(i);
 }
-var Pd = (i, e) => ({
+var bowedClipRect = (i, e) => ({
   x: i.x + 1,
   y: i.y,
   w: Math.max(0, i.w - 2),
   h: i.h,
   bow: e * i.w * 0.085 * 0.65,
 });
-function nP(i) {
-  let e = -Ke.px / ($s(fe, me).w + qc.gap);
-  Y.row.pos = Y.fly.card + e;
-  let t = Math.min(1, Math.abs(Ke.px) / yr.reach);
-  (Ke.bow = Cd(Math.sign(Ke.px) * yr.tension * (1 - (1 - t) ** 2), i)), (Y.row.stretch = Ke.bow);
-  let n = Pd(Md(-e), Ke.bow);
-  (Me.clip = n), _r(_t, n, 22);
+function followSwipe(i) {
+  let e = -swipe.px / (pageBox(W, H4).w + ribbonGap.gap);
+  ribbon.row.pos = ribbon.fly.card + e;
+  let t = Math.min(1, Math.abs(swipe.px) / SWIPE.reach);
+  (swipe.bow = stepBow(Math.sign(swipe.px) * SWIPE.tension * (1 - (1 - t) ** 2), i)), (ribbon.row.stretch = swipe.bow);
+  let n = bowedClipRect(neighbourPageRect(-e), swipe.bow);
+  (sheet.clip = n), clipInkTo(sheetEl, n, 22);
 }
-function Dg(i) {
-  let e = $s(fe, me).w + qc.gap,
-    t = Math.abs(Ke.px) / e;
-  Ja(i, t, Math.max(0, -i * Ke.v) / e);
+function commitSwipe(i) {
+  let e = pageBox(W, H4).w + ribbonGap.gap,
+    t = Math.abs(swipe.px) / e;
+  turnPage(i, t, Math.max(0, -i * swipe.v) / e);
 }
-function zd() {
-  Ke.on && ((Ke.on = !1), (Ke.back = !0), (Ke.to = 0));
+function releaseSwipe() {
+  swipe.on && ((swipe.on = !1), (swipe.back = !0), (swipe.to = 0));
 }
-var Ld = null,
-  Id = !1;
+var mouseSwipe = null,
+  swipeEndedRecently = !1;
 window.addEventListener("pointerdown", (i) => {
-  (Id = !1),
-    !(pe !== "sheet" || et() || i.button !== 0 || i.pointerType !== "mouse") &&
+  (swipeEndedRecently = !1),
+    !(state !== "sheet" || isDriving() || i.button !== 0 || i.pointerType !== "mouse") &&
       (i.target.closest?.("button, a, input, .fv-bar") ||
-        ((Ld = {
+        ((mouseSwipe = {
           x: i.clientX,
           y: i.clientY,
           axis: "",
         }),
-        Me.touchStart(i.clientY, i.timeStamp)));
+        sheet.touchStart(i.clientY, i.timeStamp)));
 });
 window.addEventListener("pointermove", (i) => {
-  let e = Ld;
+  let e = mouseSwipe;
   if (!e) return;
   let t = i.clientX - e.x,
     n = i.clientY - e.y;
   !e.axis &&
     Math.hypot(t, n) > 6 &&
     ((e.axis = Math.abs(t) > Math.abs(n) ? "x" : "y"), document.documentElement.classList.add("grabbing")),
-    e.axis === "y" ? Yt() || Me.touchMove(i.clientY, i.timeStamp) : e.axis === "x" && Fg(t);
+    e.axis === "y" ? activeFilm() || sheet.touchMove(i.clientY, i.timeStamp) : e.axis === "x" && swipeSheet(t);
 });
 window.addEventListener(
   "click",
   (i) => {
-    !Id || i.detail === 0 || ((Id = !1), i.stopPropagation(), i.preventDefault());
+    !swipeEndedRecently || i.detail === 0 || ((swipeEndedRecently = !1), i.stopPropagation(), i.preventDefault());
   },
   !0,
 );
-var nh = (i) => {
-  let e = Me.rect;
+var sideOfSheet = (i) => {
+  let e = sheet.rect;
   return i < e.x ? -1 : i > e.x + e.w ? 1 : 0;
 };
 window.addEventListener("pointerup", (i) => {
-  let e = Ld;
+  let e = mouseSwipe;
   if (
-    ((Ld = null),
+    ((mouseSwipe = null),
     !e ||
-      (Me.touchEnd(i.timeStamp),
+      (sheet.touchEnd(i.timeStamp),
       document.documentElement.classList.remove("grabbing"),
-      (Id = !!e.axis),
-      pe !== "sheet" || et() || e.axis === "y"))
+      (swipeEndedRecently = !!e.axis),
+      state !== "sheet" || isDriving() || e.axis === "y"))
   )
     return;
   let t = i.clientX - e.x,
     n = i.clientY - e.y;
-  Ke.on
+  swipe.on
     ? Math.abs(t) > 70 && Math.abs(t) > 1.5 * Math.abs(n)
-      ? Dg(t < 0 ? 1 : -1)
-      : zd()
-    : Math.hypot(t, n) < 8 && nh(i.clientX) !== 0 && Ja(nh(i.clientX));
+      ? commitSwipe(t < 0 ? 1 : -1)
+      : releaseSwipe()
+    : Math.hypot(t, n) < 8 && sideOfSheet(i.clientX) !== 0 && turnPage(sideOfSheet(i.clientX));
 });
-var ud = 0,
-  Db = 0,
-  Nb = 0,
-  Ob = 0;
+var wheelSwipeSum = 0,
+  wheelLastAt = 0,
+  wheelLockUntil = 0,
+  wheelReleaseTimer = 0;
 window.addEventListener("pointerup", (i) => {
-  if (!Y.drag) return;
-  let e = Y.up(i);
-  e >= 0 && pe === "featured" && !et() && ih(e);
+  if (!ribbon.drag) return;
+  let e = ribbon.up(i);
+  e >= 0 && state === "featured" && !isDriving() && openProject(e);
 });
-window.addEventListener("pointercancel", (i) => Y.up(i));
+window.addEventListener("pointercancel", (i) => ribbon.up(i));
 document.addEventListener("pointerleave", () => {
-  Y.leave(), (it.out = !0);
+  ribbon.leave(), (cursor.out = !0);
 });
 window.addEventListener(
   "wheel",
   (i) => {
-    if ((i.preventDefault(), !!Rs.hidden)) {
-      if ((Pg() && Ig(), pe === "featured" && (!et() || Lg()))) return Y.wheel(i);
-      if (!et() && pe === "sheet")
+    if ((i.preventDefault(), !!veil.hidden)) {
+      if ((isPaneOpen() && leavePane(), state === "featured" && (!isDriving() || isLeavingPane())))
+        return ribbon.wheel(i);
+      if (!isDriving() && state === "sheet")
         if (Math.abs(i.deltaX) > Math.abs(i.deltaY)) {
           let e = performance.now();
-          if ((e - Db > 300 && (ud = 0), (Db = e), e < Nb)) return;
-          (ud += i.deltaX * (i.deltaMode === 1 ? 16 : 1)),
-            Fg(-ud),
-            Ke.on || ((ud = 0), (Nb = e + 450)),
-            clearTimeout(Ob),
-            (Ob = window.setTimeout(zd, 160));
-        } else Yt() || Me.wheel(i);
+          if ((e - wheelLastAt > 300 && (wheelSwipeSum = 0), (wheelLastAt = e), e < wheelLockUntil)) return;
+          (wheelSwipeSum += i.deltaX * (i.deltaMode === 1 ? 16 : 1)),
+            swipeSheet(-wheelSwipeSum),
+            swipe.on || ((wheelSwipeSum = 0), (wheelLockUntil = e + 450)),
+            clearTimeout(wheelReleaseTimer),
+            (wheelReleaseTimer = window.setTimeout(releaseSwipe, 160));
+        } else activeFilm() || sheet.wheel(i);
     }
   },
   {
     passive: !1,
   },
 );
-var li = null;
+var touchSwipe = null;
 window.addEventListener(
   "touchstart",
   (i) => {
-    if (((li = null), pe !== "sheet" || et() || i.target.closest?.(".fv-bar"))) return;
+    if (((touchSwipe = null), state !== "sheet" || isDriving() || i.target.closest?.(".fv-bar"))) return;
     let e = i.touches[0];
-    (li = {
+    (touchSwipe = {
       x: e.clientX,
       y: e.clientY,
       axis: "",
     }),
-      Me.touchStart(e.clientY, i.timeStamp, !0);
+      sheet.touchStart(e.clientY, i.timeStamp, !0);
   },
   {
     passive: !0,
@@ -14543,110 +14871,118 @@ window.addEventListener(
 window.addEventListener(
   "touchmove",
   (i) => {
-    if (!li) return;
+    if (!touchSwipe) return;
     let e = i.touches[0],
-      t = e.clientX - li.x,
-      n = e.clientY - li.y;
-    !li.axis && Math.hypot(t, n) > 14 && (li.axis = Math.abs(t) > 1.6 * Math.abs(n) ? "x" : "y"),
-      li.axis === "y" ? Yt() || Me.touchMove(e.clientY, i.timeStamp) : li.axis === "x" && Fg(t);
+      t = e.clientX - touchSwipe.x,
+      n = e.clientY - touchSwipe.y;
+    !touchSwipe.axis && Math.hypot(t, n) > 14 && (touchSwipe.axis = Math.abs(t) > 1.6 * Math.abs(n) ? "x" : "y"),
+      touchSwipe.axis === "y"
+        ? activeFilm() || sheet.touchMove(e.clientY, i.timeStamp)
+        : touchSwipe.axis === "x" && swipeSheet(t);
   },
   {
     passive: !0,
   },
 );
 window.addEventListener("touchend", (i) => {
-  if (!li) return;
+  if (!touchSwipe) return;
   let e = i.changedTouches[0],
-    t = e.clientX - li.x,
-    n = e.clientY - li.y;
-  Ke.on
+    t = e.clientX - touchSwipe.x,
+    n = e.clientY - touchSwipe.y;
+  swipe.on
     ? Math.abs(t) > 50 && Math.abs(t) > 1.5 * Math.abs(n)
-      ? Dg(t < 0 ? 1 : -1)
-      : zd()
-    : !li.axis && nh(e.clientX) !== 0 && Ja(nh(e.clientX)),
-    Me.touchEnd(i.timeStamp),
-    (li = null);
+      ? commitSwipe(t < 0 ? 1 : -1)
+      : releaseSwipe()
+    : !touchSwipe.axis && sideOfSheet(e.clientX) !== 0 && turnPage(sideOfSheet(e.clientX)),
+    sheet.touchEnd(i.timeStamp),
+    (touchSwipe = null);
 });
 window.addEventListener("touchcancel", (i) => {
-  li && (Ke.on && zd(), Me.touchEnd(i.timeStamp), (li = null));
+  touchSwipe && (swipe.on && releaseSwipe(), sheet.touchEnd(i.timeStamp), (touchSwipe = null));
 });
 window.addEventListener("keydown", (i) => {
   let e = i.target?.matches?.("input, textarea");
-  if (i.key === "Escape") return ci(_g)();
-  if (!e && pe === "sheet" && !et()) {
-    i.key === "ArrowRight" && Ja(1), i.key === "ArrowLeft" && Ja(-1);
+  if (i.key === "Escape") return afterDrive(closeAnything)();
+  if (!e && state === "sheet" && !isDriving()) {
+    i.key === "ArrowRight" && turnPage(1), i.key === "ArrowLeft" && turnPage(-1);
     return;
   }
   let t = {
     ArrowRight: 1,
     ArrowLeft: -1,
-    ...(Y.vert && {
+    ...(ribbon.vert && {
       ArrowDown: 1,
       ArrowUp: -1,
     }),
   }[i.key];
-  !e && Pg() && t && Ig(),
-    !(e || pe !== "featured" || (et() && !Lg())) &&
-      (t && Cg(t), i.key === "Enter" && document.activeElement === document.body && ih(Y.active));
+  !e && isPaneOpen() && t && leavePane(),
+    !(e || state !== "featured" || (isDriving() && !isLeavingPane())) &&
+      (t && stepRibbonBy(t),
+      i.key === "Enter" && document.activeElement === document.body && openProject(ribbon.active));
 });
-var ol = 0,
-  H0 = 0;
-function bl() {
-  Ji.setSize(Math.round(fe * an), Math.round(me * an)),
-    hs.setSize(Math.round(fe * an), Math.round(me * an)),
-    mr !== hs && mr.setSize(Math.round(fe * Ms), Math.round(me * Ms));
+var lastWidth = 0,
+  lastHeight = 0;
+function resizeRenderTargets() {
+  sceneTarget.setSize(Math.round(W * dprMax), Math.round(H4 * dprMax)),
+    compositeTarget.setSize(Math.round(W * dprMax), Math.round(H4 * dprMax)),
+    compositeTargetPlain !== compositeTarget &&
+      compositeTargetPlain.setSize(Math.round(W * dprInitial), Math.round(H4 * dprInitial));
 }
-function z1(i = !1) {
-  if ((!i && ol === window.innerWidth && H0 === window.innerHeight) || !window.innerWidth || !window.innerHeight)
+function applySize(i = !1) {
+  if (
+    (!i && lastWidth === window.innerWidth && lastHeight === window.innerHeight) ||
+    !window.innerWidth ||
+    !window.innerHeight
+  )
     return;
-  (fe = window.innerWidth),
-    (me = window.innerHeight),
-    ol && fe !== ol && !et() && jo(_t),
-    ol && (fe !== ol || me !== H0) && jo(ha),
-    (ol = fe),
-    (H0 = me),
-    pt.setPixelRatio(Ms),
-    pt.setSize(fe, me),
-    bl(),
-    Ze.resize(fe, me),
-    Ct.resize(fe, me, Ms),
-    Es?.resize(fe, me);
-  for (let t of Fd) t.resize(fe, me, Ms);
-  Kc?.resize(fe, me, Ms), X0?.resize(fe, me);
-  for (let t of [us, ...wr.map((n) => n.un)]) t.resize(fe, me);
-  Y.resize(fe, me);
+  (W = window.innerWidth),
+    (H4 = window.innerHeight),
+    lastWidth && W !== lastWidth && !isDriving() && revertSplitsIn(sheetEl),
+    lastWidth && (W !== lastWidth || H4 !== lastHeight) && revertSplitsIn(ringEl),
+    (lastWidth = W),
+    (lastHeight = H4),
+    renderer.setPixelRatio(dprInitial),
+    renderer.setSize(W, H4),
+    resizeRenderTargets(),
+    press.resize(W, H4),
+    themeWipe.resize(W, H4, dprInitial),
+    veilOrb?.resize(W, H4);
+  for (let t of allInks) t.resize(W, H4, dprInitial);
+  printSheetInk?.resize(W, H4, dprInitial), printSheet?.resize(W, H4);
+  for (let t of [uiReveal, ...sheetSlots.map((n) => n.un)]) t.resize(W, H4);
+  ribbon.resize(W, H4);
   let e = document.documentElement.classList.contains("upright");
-  document.documentElement.classList.toggle("upright", Y.vert),
-    tn && e !== Y.vert && !oe && Jo(Ln.root, 60, 0),
-    kt.resize(fe, me, Ms),
-    Me.resize(fe, me),
-    ji.resize(fe, me),
-    p3(),
-    (pr.u.uQuality.value = Ae || Math.min(fe, me) < 600 ? 0 : 1),
-    ha.style.setProperty("--ring", `${Math.round(2 * rh().rin)}px`),
-    (pe === "newsletter" || pe === "profile") && eh(pe);
+  document.documentElement.classList.toggle("upright", ribbon.vert),
+    unveiled && e !== ribbon.vert && !REDUCED && playTextReveal(navButtons.root, 60, 0),
+    list.resize(W, H4, dprInitial),
+    sheet.resize(W, H4),
+    sheet2.resize(W, H4),
+    layoutRibbon(),
+    (compositor.u.uQuality.value = COARSE || Math.min(W, H4) < 600 ? 0 : 1),
+    ringEl.style.setProperty("--ring", `${Math.round(2 * ringGeometry2().rin)}px`),
+    (state === "newsletter" || state === "profile") && fitPane(state);
 }
-var z0 = 0,
-  V1 = 0,
-  kb = 0,
-  Ub = () => {
-    (V1 = performance.now()), z1(), tn && cg(0, !0);
+var resizeRafId = 0,
+  lastResizeAt = 0,
+  resizeTimer = 0,
+  settleResize = () => {
+    (lastResizeAt = performance.now()), applySize(), unveiled && frame(0, !0);
   };
 window.addEventListener("resize", () => {
-  clearTimeout(kb),
-    (kb = window.setTimeout(Ub, 140)),
-    !(z0 || performance.now() - V1 < 90) &&
-      (z0 = requestAnimationFrame(() => {
-        (z0 = 0), Ub();
+  clearTimeout(resizeTimer),
+    (resizeTimer = window.setTimeout(settleResize, 140)),
+    !(resizeRafId || performance.now() - lastResizeAt < 90) &&
+      (resizeRafId = requestAnimationFrame(() => {
+        (resizeRafId = 0), settleResize();
       }));
 });
-z1(!0);
-var ue = {
+applySize(!0);
+var cadence = {
     t: 0,
     n: 0,
     sum: 0,
     ups: 0,
-    wait: Ae ? 2.5 : 3.5,
+    wait: COARSE ? 2.5 : 3.5,
     step: 0,
     down: !1,
     beat: 1 / 60,
@@ -14660,9 +14996,9 @@ var ue = {
     halfAt: 0,
     halfFor: 6,
   },
-  G1 = Ae ? 0 : 2,
-  Ts = {
-    done: !Ae || Zs,
+  MAX_RATIO_UPS = COARSE ? 0 : 2,
+  trial = {
+    done: !COARSE || DEBUG_GL,
     n: 0,
     sum: 0,
     worst: 0,
@@ -14671,21 +15007,21 @@ var ue = {
     again: !1,
     films: 0,
   },
-  iP = 3,
-  sP = () => Ss.some((i) => !!i && !i.video.paused && !i.shown);
-function rP(i) {
-  let e = Ts,
-    t = e.last < 0 ? 0 : Rt - e.last;
+  TRIAL_FILM_WAIT = 3,
+  trialFilmWaiting = () => cardFilms.some((i) => !!i && !i.video.paused && !i.shown);
+function trialStep(i) {
+  let e = trial,
+    t = e.last < 0 ? 0 : now - e.last;
   if (
-    ((e.last = Rt),
-    (Y.forceSpeed = 0.7 * Math.sin(Rt * 2.1)),
-    e.appear < 0 && (e.appear = Y.appear),
-    (Y.appear = 1),
-    Ze.feign(fe * (0.5 + 0.12 * Math.sin(Rt * 1.3)), me * (0.5 + 0.3 * Math.sin(Rt * 6.5))),
+    ((e.last = now),
+    (ribbon.forceSpeed = 0.7 * Math.sin(now * 2.1)),
+    e.appear < 0 && (e.appear = ribbon.appear),
+    (ribbon.appear = 1),
+    press.feign(W * (0.5 + 0.12 * Math.sin(now * 1.3)), H4 * (0.5 + 0.3 * Math.sin(now * 6.5))),
     ++e.n <= 8)
   )
     return;
-  let n = t / (ue.beat * i);
+  let n = t / (cadence.beat * i);
   // (round 118, from the watches site's V49.74) a trial that plainly fails (13 of its first 14 judged frames over
   // 1.1 of the beat) is decided at once, by the same rule as at the end of its 20: a near miss is still tried again
   if (
@@ -14694,8 +15030,8 @@ function rP(i) {
     n > 1.1 && (e.late = (e.late || 0) + 1),
     !(e.n < 28) || (e.n >= 22 && e.late >= 13))
   ) {
-    if ((e.sum / (e.n - 8) < 1.025 && e.worst < 1.4) || an <= Za) {
-      (e.done = !0), (Y.forceSpeed = null), (Y.appear = e.appear), Ze.lift(), hg();
+    if ((e.sum / (e.n - 8) < 1.025 && e.worst < 1.4) || dprMax <= dprMin) {
+      (e.done = !0), (ribbon.forceSpeed = null), (ribbon.appear = e.appear), press.lift(), rememberDprMax();
       return;
     }
     if (!e.again && e.sum / (e.n - 8) < 1.25)
@@ -14710,8 +15046,8 @@ function rP(i) {
         })
       );
     (e.again = !1),
-      (an = Math.max(Za, an - 0.25)),
-      bl(),
+      (dprMax = Math.max(dprMin, dprMax - 0.25)),
+      resizeRenderTargets(),
       Object.assign(e, {
         n: 0,
         sum: 0,
@@ -14721,37 +15057,41 @@ function rP(i) {
       });
   }
 }
-function aP() {
-  (Ts.done = !0), Ts.appear >= 0 && ((Y.forceSpeed = null), (Y.appear = Ts.appear), Ze.lift()), (an = ig()), bl();
+function endTrial() {
+  (trial.done = !0),
+    trial.appear >= 0 && ((ribbon.forceSpeed = null), (ribbon.appear = trial.appear), press.lift()),
+    (dprMax = restDpr()),
+    resizeRenderTargets();
 }
-var ig = () => Vb || Math.min(an, 1.5),
-  Ks = [],
-  gd = !0,
-  Ng = () => (Ks.length < 20 ? !1 : [...Ks].sort((e, t) => e - t)[Math.floor(Ks.length * 0.2)] > 1.6 / 60);
-function oP(i, e) {
-  if (Zs || !tn || !Rs.hidden || ue.held) return;
-  if (ue.wait > 0) return void (ue.wait -= Math.min(i, 0.1));
-  if (ue.skip > 0) return void ue.skip--;
-  let t = i / (ue.beat * e);
+var restDpr = () => dprRemembered || Math.min(dprMax, 1.5),
+  frameGaps = [],
+  lastFrameDrew = !0,
+  displayLooksCapped = () =>
+    frameGaps.length < 20 ? !1 : [...frameGaps].sort((e, t) => e - t)[Math.floor(frameGaps.length * 0.2)] > 1.6 / 60;
+function cadenceStep(i, e) {
+  if (DEBUG_GL || !unveiled || !veil.hidden || cadence.held) return;
+  if (cadence.wait > 0) return void (cadence.wait -= Math.min(i, 0.1));
+  if (cadence.skip > 0) return void cadence.skip--;
+  let t = i / (cadence.beat * e);
   if (t > 4) return;
-  (ue.t += i), ue.n++, (ue.sum += t);
-  let n = ue.sum / ue.n,
-    s = ue.t > (Ae ? 0.6 : 0.8) && n > (Ae ? 1.1 : 1.18) && an > Za;
-  if (ue.t > 0.8 && n > 1.18 && !Ae && !ue.half && ue.beat < 1 / 100) {
-    (ue.half = !0),
-      Object.assign(ue, {
+  (cadence.t += i), cadence.n++, (cadence.sum += t);
+  let n = cadence.sum / cadence.n,
+    s = cadence.t > (COARSE ? 0.6 : 0.8) && n > (COARSE ? 1.1 : 1.18) && dprMax > dprMin;
+  if (cadence.t > 0.8 && n > 1.18 && !COARSE && !cadence.half && cadence.beat < 1 / 100) {
+    (cadence.half = !0),
+      Object.assign(cadence, {
         t: 0,
         n: 0,
         sum: 0,
       });
     return;
   }
-  let r = Ae && ue.t > 0.6 && n > 1.1 && an <= Za && !Ct.lite;
-  if (r && ++ue.bad >= 2)
+  let r = COARSE && cadence.t > 0.6 && n > 1.1 && dprMax <= dprMin && !themeWipe.lite;
+  if (r && ++cadence.bad >= 2)
     return (
-      (Ct.lite = !0),
-      Js("lite"),
-      void Object.assign(ue, {
+      (themeWipe.lite = !0),
+      markStop("lite"),
+      void Object.assign(cadence, {
         t: 0,
         n: 0,
         sum: 0,
@@ -14759,20 +15099,27 @@ function oP(i, e) {
       })
     );
   if (r)
-    return void Object.assign(ue, {
+    return void Object.assign(cadence, {
       t: 0,
       n: 0,
       sum: 0,
     });
-  let a = Ae && !ue.half && ue.beat > 1 / 100 && ue.t > 0.6 && n > 1.1 && an <= Za && Ct.lite;
-  if (a && ++ue.bad >= 2)
+  let a =
+    COARSE &&
+    !cadence.half &&
+    cadence.beat > 1 / 100 &&
+    cadence.t > 0.6 &&
+    n > 1.1 &&
+    dprMax <= dprMin &&
+    themeWipe.lite;
+  if (a && ++cadence.bad >= 2)
     return (
-      Object.assign(ue, {
+      Object.assign(cadence, {
         half: !0,
-        halfAt: Rt,
+        halfAt: now,
       }),
-      rn?.note("rate", 0, "half"),
-      void Object.assign(ue, {
+      report?.note("rate", 0, "half"),
+      void Object.assign(cadence, {
         t: 0,
         n: 0,
         sum: 0,
@@ -14780,150 +15127,157 @@ function oP(i, e) {
       })
     );
   if (a)
-    return void Object.assign(ue, {
+    return void Object.assign(cadence, {
       t: 0,
       n: 0,
       sum: 0,
     });
-  s && (!Ae || ++ue.bad >= 2)
-    ? lP()
+  s && (!COARSE || ++cadence.bad >= 2)
+    ? markDprDown()
     : s
-      ? Object.assign(ue, {
+      ? Object.assign(cadence, {
           t: 0,
           n: 0,
           sum: 0,
         })
-      : ue.t > (Ae ? 0.6 : 0.8) && Ae && ue.bad
-        ? ((ue.bad = 0),
-          Object.assign(ue, {
+      : cadence.t > (COARSE ? 0.6 : 0.8) && COARSE && cadence.bad
+        ? ((cadence.bad = 0),
+          Object.assign(cadence, {
             t: 0,
             n: 0,
             sum: 0,
           }))
-        : ue.t > 4 &&
-          (n < 1.03 && an < pl && ue.ups < G1 && ((ue.step = 1), ue.ups++),
-          Object.assign(ue, {
+        : cadence.t > 4 &&
+          (n < 1.03 && dprMax < dprDevice && cadence.ups < MAX_RATIO_UPS && ((cadence.step = 1), cadence.ups++),
+          Object.assign(cadence, {
             t: 0,
             n: 0,
             sum: 0,
           }));
 }
-function lP() {
-  (ue.down = !0),
-    (ue.ups = G1),
-    Object.assign(ue, {
+function markDprDown() {
+  (cadence.down = !0),
+    (cadence.ups = MAX_RATIO_UPS),
+    Object.assign(cadence, {
       t: 0,
       n: 0,
       sum: 0,
       bad: 0,
     });
 }
-function cP() {
-  !ue.down ||
-    !Vd() ||
-    ((ue.down = !1),
-    (an = Math.max(Za, an - 0.25)),
-    rn?.note("size", 0, `down to ${an}`),
-    hg(),
-    Object.assign(ue, {
+function applyDprDown() {
+  !cadence.down ||
+    !isQuietForTuning() ||
+    ((cadence.down = !1),
+    (dprMax = Math.max(dprMin, dprMax - 0.25)),
+    report?.note("size", 0, `down to ${dprMax}`),
+    rememberDprMax(),
+    Object.assign(cadence, {
       t: 0,
       n: 0,
       sum: 0,
       bad: 0,
     }),
-    Js("res"),
-    bl());
+    markStop("res"),
+    resizeRenderTargets());
 }
-var Vd = () =>
-  !et() &&
-  !As.on &&
-  !Y.drag &&
-  Y.sc.speed < 0.05 &&
-  Me.sc.touchY === null &&
-  (!Ni || (Math.abs(Me.sc.vel) < 2 && Math.abs(Me.pull) < 0.002)) &&
-  (!Di || !kt.moving());
-function hP() {
-  !Ae ||
-    !ue.half ||
-    Rt - ue.halfAt < ue.halfFor ||
-    !Vd() ||
-    ((ue.half = !1),
-    (ue.halfFor *= 2),
-    rn?.note("rate", 0, "full"),
-    Object.assign(ue, {
+var isQuietForTuning = () =>
+  !isDriving() &&
+  !edgeStretch.on &&
+  !ribbon.drag &&
+  ribbon.sc.speed < 0.05 &&
+  sheet.sc.touchY === null &&
+  (!pageOpen || (Math.abs(sheet.sc.vel) < 2 && Math.abs(sheet.pull) < 0.002)) &&
+  (!listOpen || !list.moving());
+function restoreFullRate() {
+  !COARSE ||
+    !cadence.half ||
+    now - cadence.halfAt < cadence.halfFor ||
+    !isQuietForTuning() ||
+    ((cadence.half = !1),
+    (cadence.halfFor *= 2),
+    report?.note("rate", 0, "full"),
+    Object.assign(cadence, {
       t: 0,
       n: 0,
       sum: 0,
       bad: 0,
     }));
 }
-function uP() {
-  !ue.step ||
-    !Vd() ||
-    (Ae && $n.t < 3) ||
-    ((an = Math.min(pl, an + 0.25)), rn?.note("size", 0, `up to ${an}`), (ue.step = 0), hg(), Js("res"), bl());
+function applyDprUp() {
+  !cadence.step ||
+    !isQuietForTuning() ||
+    (COARSE && idle.t < 3) ||
+    ((dprMax = Math.min(dprDevice, dprMax + 0.25)),
+    report?.note("size", 0, `up to ${dprMax}`),
+    (cadence.step = 0),
+    rememberDprMax(),
+    markStop("res"),
+    resizeRenderTargets());
 }
 document.fonts?.ready.then(() => {
-  kt.paint();
-  for (let i of Fd) i.refresh();
+  list.paint();
+  for (let i of allInks) i.refresh();
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) for (let i of Fd) i.refresh();
+  if (!document.hidden) for (let i of allInks) i.refresh();
 });
-var Rs = Ve("#veil"),
-  sg = Rs.querySelector(".v-count"),
-  Og = N1();
-Og.classList.add("v-credit");
-Rs.appendChild(Og);
-function fP(i) {
-  let e = Es ? Es.lip : 44,
-    t = i.clientX - fe / 2,
-    n = me / 2 - i.clientY,
+var veil = queryOne("#veil"),
+  veilCount = veil.querySelector(".v-count"),
+  veilCredit = makeCredit();
+veilCredit.classList.add("v-credit");
+veil.appendChild(veilCredit);
+function veilPointer(i) {
+  let e = veilOrb ? veilOrb.lip : 44,
+    t = i.clientX - W / 2,
+    n = H4 / 2 - i.clientY,
     s = Math.exp(-(((Math.hypot(t, n) / e - 1) / 0.7) ** 2)),
     r = i.pointerType !== "mouse" || i.buttons > 0;
-  ml.touch(
+  orbBand.touch(
     Math.atan2(n, t),
     i.type === "pointerup" || i.type === "pointercancel" || i.type === "pointerleave" ? 0 : s * (r ? 1 : 0.4),
   );
 }
 for (let i of ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave"])
-  Rs.addEventListener(i, fP, {
+  veil.addEventListener(i, veilPointer, {
     passive: !0,
   });
-var Ya = 0,
-  fd = 0,
-  V0 = !1;
-function dP(i) {
-  (fd += i), !$c && xd && ($c = Wb() || (t3 += i) > 6);
-  let e = xd && Gb >= 6 && Ts.done,
-    t = oe ? 0.3 : 1.3;
-  Ae && e && fd > t && (V0 = !0);
-  let n = 1 - Math.pow(1 - Ut((fd - 0.6) / 6), 3),
-    s = Ae ? (V0 ? 1 : 0.97 * n) : Math.min(Y.loaded / tt.length, (fd - 0.25) / t);
-  (Ya += (Math.max(s, 0) - Ya) * st(V0 ? 12 : 5, i)), s >= 1 && Ya > 0.985 && (Ya = 1);
-  let r = `${Math.round(Ya * 100)}%`;
-  sg.textContent !== r && (sg.textContent = r), e && Ya >= 1 && W1();
+var loadShown = 0,
+  loaderTime = 0,
+  loaderRush = !1;
+function loaderStep(i) {
+  (loaderTime += i),
+    !picturesSettled && warmedUp && (picturesSettled = picturesAllReady() || (pictureWaitSeconds += i) > 6);
+  let e = warmedUp && veilFrames >= 6 && trial.done,
+    t = REDUCED ? 0.3 : 1.3;
+  COARSE && e && loaderTime > t && (loaderRush = !0);
+  let n = 1 - Math.pow(1 - clamp01((loaderTime - 0.6) / 6), 3),
+    s = COARSE ? (loaderRush ? 1 : 0.97 * n) : Math.min(ribbon.loaded / PROJECTS.length, (loaderTime - 0.25) / t);
+  (loadShown += (Math.max(s, 0) - loadShown) * damp(loaderRush ? 12 : 5, i)),
+    s >= 1 && loadShown > 0.985 && (loadShown = 1);
+  let r = `${Math.round(loadShown * 100)}%`;
+  veilCount.textContent !== r && (veilCount.textContent = r), e && loadShown >= 1 && tryUnveil();
 }
-var G0 = !1;
-function W1() {
-  if (!tn) {
-    if (Zs) return ag();
-    if (Ks.length < 20) {
-      G0 ||
-        ((G0 = !0),
+var unveilRetryQueued = !1;
+function tryUnveil() {
+  if (!unveiled) {
+    if (DEBUG_GL) return unveil();
+    if (frameGaps.length < 20) {
+      unveilRetryQueued ||
+        ((unveilRetryQueued = !0),
         requestAnimationFrame(() => {
-          (G0 = !1), W1();
+          (unveilRetryQueued = !1), tryUnveil();
         }));
       return;
     }
-    (ue.held = Ng()), ag();
+    (cadence.held = displayLooksCapped()), unveil();
   }
 }
-var ch = () => {},
-  Bb = !1;
-async function rg() {
-  if (Bb) return;
-  Bb = !0;
+var wakePictureLoader = () => {},
+  pictureLoaderStarted = !1;
+async function loadPictures() {
+  if (pictureLoaderStarted) return;
+  pictureLoaderStarted = !0;
   let i = () =>
       new Promise((p) =>
         "requestIdleCallback" in window
@@ -14934,108 +15288,108 @@ async function rg() {
       ),
     e = -1,
     t = () => {
-      if (!tn) return !0;
-      let p = Y.intro.t >= 1 && Y.appear >= 1;
+      if (!unveiled) return !0;
+      let p = ribbon.intro.t >= 1 && ribbon.appear >= 1;
       return (
-        p && e < 0 && (e = Rt),
+        p && e < 0 && (e = now),
         p &&
-          Rt - e > (Ae ? 4 : 1) &&
-          !Y.drag &&
-          Y.sc.speed < 0.01 &&
-          performance.now() - Y.last > 700 &&
-          Math.abs(Me.pull) < 0.01
+          now - e > (COARSE ? 4 : 1) &&
+          !ribbon.drag &&
+          ribbon.sc.speed < 0.01 &&
+          performance.now() - ribbon.last > 700 &&
+          Math.abs(sheet.pull) < 0.01
       );
     },
-    n = (p) => Ni && !!Me.project?.takes.some((v) => v.src === p),
-    s = tt.length,
+    n = (p) => pageOpen && !!sheet.project?.takes.some((v) => v.src === p),
+    s = PROJECTS.length,
     r = (p, v) => Math.min((((p - v) % s) + s) % s, (((v - p) % s) + s) % s),
     a = Math.max(
       0,
-      tt.findIndex((p) => p.slug === vg),
+      PROJECTS.findIndex((p) => p.slug === initialHash),
     ),
-    o = () => (Ni && Me.project ? tt.indexOf(Me.project) : tn ? Y.active : a),
-    l = new Map(tt.flatMap((p, v) => p.takes.map((_) => [_.src, v]))),
-    c = (p) => !tn || r(l.get(p) ?? 0, o()) <= 1,
-    h = tt.map((p) => lr(p.takes[0].src)).filter((p) => !!p);
-  if (!tn) {
-    let p = tt.flatMap((v) => v.takes.map((_) => _.src));
-    for (let v of h) Ei(v);
-    Wb = () => [...p, ...h].every((v) => Fo(v)) && Hx();
+    o = () => (pageOpen && sheet.project ? PROJECTS.indexOf(sheet.project) : unveiled ? ribbon.active : a),
+    l = new Map(PROJECTS.flatMap((p, v) => p.takes.map((_) => [_.src, v]))),
+    c = (p) => !unveiled || r(l.get(p) ?? 0, o()) <= 1,
+    h = PROJECTS.map((p) => maskPathFor(p.takes[0].src)).filter((p) => !!p);
+  if (!unveiled) {
+    let p = PROJECTS.flatMap((v) => v.takes.map((_) => _.src));
+    for (let v of h) loadPicture(v);
+    picturesAllReady = () => [...p, ...h].every((v) => pictureNow(v)) && uploadsIdle();
   }
   let u = [];
-  ch = () => {
+  wakePictureLoader = () => {
     for (let p of u.splice(0)) p();
   };
   let f = Promise.resolve(),
     d = (p) => async () => {
       if (!n(p)) {
-        for (; !c(p) && !n(p) && !Fo(p); ) await new Promise((v) => u.push(v));
+        for (; !c(p) && !n(p) && !pictureNow(p); ) await new Promise((v) => u.push(v));
         await (f = f.then(async () => {
-          for (await new Promise((v) => setTimeout(v, tn ? 350 : 0)); !n(p) && !Fo(p); ) {
-            if ((await i(), !et() && t())) return;
-            await c1();
+          for (await new Promise((v) => setTimeout(v, unveiled ? 350 : 0)); !n(p) && !pictureNow(p); ) {
+            if ((await i(), !isDriving() && t())) return;
+            await whenDriveDone();
           }
         }));
       }
     },
-    m = tt.map((p) => p.takes.map((v) => v.src)),
+    m = PROJECTS.map((p) => p.takes.map((v) => v.src)),
     g = new Set();
   for (;;) {
     let p = o(),
       v = -1;
     for (let y = 0; y < s; y++) m[y].length && (v < 0 || r(y, p) < r(v, p)) && (v = y);
     if (v < 0) return;
-    if (Ae && tn && r(v, p) > 2) {
+    if (COARSE && unveiled && r(v, p) > 2) {
       await new Promise((y) => u.push(y));
       continue;
     }
     // (round 118) on a phone a picture starts only when the page is quiet, except the open project's own
-    if (Ae && !t() && !n(m[v][0])) {
+    if (COARSE && !t() && !n(m[v][0])) {
       await i();
       continue;
     }
     let _ = m[v].shift();
-    Ei(_, d(_));
-    let T = Wx(_).then(() => void g.delete(T));
-    g.add(T), g.size >= (Ae ? 2 : 3) && (await Promise.race(g));
+    loadPicture(_, d(_));
+    let T = pictureTurn(_).then(() => void g.delete(T));
+    g.add(T), g.size >= (COARSE ? 2 : 3) && (await Promise.race(g));
   }
 }
-var tn = !1;
-function q1() {
-  (Rs.hidden = !0), document.documentElement.classList.remove("veiled"), rn?.start();
+var unveiled = !1;
+function hideVeil() {
+  (veil.hidden = !0), document.documentElement.classList.remove("veiled"), report?.start();
 }
-function pP() {
-  let i = (getComputedStyle(Rs).backgroundColor.match(/[\d.]+/g) ?? ["0", "0", "0"])
+function openVeilRing() {
+  let i = (getComputedStyle(veil).backgroundColor.match(/[\d.]+/g) ?? ["0", "0", "0"])
     .slice(0, 3)
     .map((e) => parseFloat(e) / 255);
-  Ct.openVeil(fe / me, i, Es ? Es.lip / me : 0.055, ml),
-    Es?.ride(),
-    requestAnimationFrame(() => void (Rs.style.background = "transparent")),
-    gsap.to(Ct, {
+  themeWipe.openVeil(W / H4, i, veilOrb ? veilOrb.lip / H4 : 0.055, orbBand),
+    veilOrb?.ride(),
+    requestAnimationFrame(() => void (veil.style.background = "transparent")),
+    gsap.to(themeWipe, {
       wipe: 1,
       duration: 2,
       ease: "power2.inOut",
       onComplete: () => {
-        Ct.veilOpened(), q1(), Et.ahead();
+        themeWipe.veilOpened(), hideVeil(), soundtrack.ahead();
       },
     });
 }
-function ag() {
-  if (tn) return;
-  if (((tn = !0), (W0 = performance.now()), !qb))
-    (Y.hold = !1),
-      (Y.appear = 1),
-      gsap.to(Rs, {
+function unveil() {
+  if (unveiled) return;
+  if (((unveiled = !0), (glSettledSince = performance.now()), !introEnabled))
+    (ribbon.hold = !1),
+      (ribbon.appear = 1),
+      gsap.to(veil, {
         opacity: 0,
         duration: 0.7,
         ease: "power1.inOut",
-        onComplete: () => (q1(), rg(), void Et.ahead()),
+        onComplete: () => (hideVeil(), loadPictures(), void soundtrack.ahead()),
       }),
-      Jo(Ln.root, 300, 0);
+      playTextReveal(navButtons.root, 300, 0);
   else {
     let t = gsap.timeline();
-    ml.burst();
-    for (let n of [sg, Og])
+    orbBand.burst();
+    for (let n of [veilCount, veilCredit])
       n.animate(
         [
           {
@@ -15053,12 +15407,12 @@ function ag() {
           fill: "forwards",
         },
       );
-    t.call(pP, [], D0),
+    t.call(openVeilRing, [], BAND_BURST_SECONDS),
       t
-        .call(() => void rg(), [], 0)
-        .call(() => void (Y.hold = !1), [], 0.45)
+        .call(() => void loadPictures(), [], 0)
+        .call(() => void (ribbon.hold = !1), [], 0.45)
         .to(
-          Y,
+          ribbon,
           {
             appear: 1,
             duration: 2.1,
@@ -15066,40 +15420,40 @@ function ag() {
           },
           0.45,
         ),
-      Xb
-        ? gsap.to(Ze, {
+      introInkHidden
+        ? gsap.to(press, {
             inkIn: 1,
             duration: 1.4,
             ease: "power2.out",
             delay: 1.65,
           })
-        : Jo(Ln.root, 1650, 0);
+        : playTextReveal(navButtons.root, 1650, 0);
   }
-  let i = vg,
-    e = tt.findIndex((t) => t.slug === i);
-  i && Y.centreOn(Math.max(0, e), !0),
-    i === "full" ? Qc() : i === "newsletter" || i === "profile" ? vl(i) : e >= 0 && ih(e);
+  let i = initialHash,
+    e = PROJECTS.findIndex((t) => t.slug === i);
+  i && ribbon.centreOn(Math.max(0, e), !0),
+    i === "full" ? openFullList() : i === "newsletter" || i === "profile" ? openRing(i) : e >= 0 && openProject(e);
 }
-var Rt = 0,
-  og = window.matchMedia("(hover: none), (pointer: coarse)"),
-  lg = {
-    on: !og.matches,
+var now = 0,
+  coarseQuery = window.matchMedia("(hover: none), (pointer: coarse)"),
+  hoverCapable = {
+    on: !coarseQuery.matches,
   };
-og.addEventListener("change", () => (lg.on = !og.matches));
-var dd = {
+coarseQuery.addEventListener("change", () => (hoverCapable.on = !coarseQuery.matches));
+var lastRibbonIds = {
     active: -1,
     hover: -1,
   },
-  $n = {
+  idle = {
     t: 0,
     x: 0,
     y: 0,
     skip: !1,
     dt: 1 / 60,
   },
-  mP = 0.5,
-  X1 = 2,
-  qt = {
+  TIMER_BEAT_OFFSET = 0.5,
+  MAX_TIMER_FRAMES = 2,
+  regulator = {
     on: !1,
     k: 0,
     drawn: 0,
@@ -15111,34 +15465,40 @@ var dd = {
     off: 0,
     n: 0,
   };
-function gP(i) {
-  if (((qt.timers[i - 1] = 0), !ue.held)) return;
+function timerFrame(i) {
+  if (((regulator.timers[i - 1] = 0), !cadence.held)) return;
   let e = performance.now(),
-    t = e - qt.raf >= ue.beat * (i - 1 + 0.85) * 1e3;
-  if ((tn && (qt.late = t ? qt.late + 1 : 0), t)) {
-    qt.late >= 3 && (qt.off = e + 2e3);
+    t = e - regulator.raf >= cadence.beat * (i - 1 + 0.85) * 1e3;
+  if ((unveiled && (regulator.late = t ? regulator.late + 1 : 0), t)) {
+    regulator.late >= 3 && (regulator.off = e + 2e3);
     return;
   }
-  (qt.on = !0), (qt.k = qt.drawn = i), qt.n++, gsap.ticker.tick(), (qt.on = !1);
+  (regulator.on = !0), (regulator.k = regulator.drawn = i), regulator.n++, gsap.ticker.tick(), (regulator.on = !1);
 }
-function vP(i) {
-  for (let e = 1; e <= X1; e++)
-    qt.timers[e - 1] = window.setTimeout(gP, Math.max(0, i + ue.beat * (e - 1 + mP) * 1e3 - performance.now()), e);
+function scheduleTimerFrames(i) {
+  for (let e = 1; e <= MAX_TIMER_FRAMES; e++)
+    regulator.timers[e - 1] = window.setTimeout(
+      timerFrame,
+      Math.max(0, i + cadence.beat * (e - 1 + TIMER_BEAT_OFFSET) * 1e3 - performance.now()),
+      e,
+    );
 }
-function xP(i) {
-  tn ||
-    gd ||
+function recordFrameGap(i) {
+  unveiled ||
+    lastFrameDrew ||
     i <= 0 ||
-    (Ks.push(i),
-    Ks.length > 30 && Ks.shift(),
-    Ks.length === 20 && ((ue.held = Ng()), ue.held && !Ts.done && an !== ig() && ((an = ig()), bl())));
+    (frameGaps.push(i),
+    frameGaps.length > 30 && frameGaps.shift(),
+    frameGaps.length === 20 &&
+      ((cadence.held = displayLooksCapped()),
+      cadence.held && !trial.done && dprMax !== restDpr() && ((dprMax = restDpr()), resizeRenderTargets())));
 }
-function yP(i) {
-  !ue.held ||
+function watchCapRecovery(i) {
+  !cadence.held ||
     i <= 0 ||
-    ((ue.on = i < 1.6 / 60 ? ue.on + 1 : 0),
-    ue.on >= 12 &&
-      Object.assign(ue, {
+    ((cadence.on = i < 1.6 / 60 ? cadence.on + 1 : 0),
+    cadence.on >= 12 &&
+      Object.assign(cadence, {
         held: !1,
         wait: 1,
         t: 0,
@@ -15146,218 +15506,276 @@ function yP(i) {
         sum: 0,
       }));
 }
-function cg(i, e) {
+function frame(i, e) {
   if (
     (i > 0 &&
-      !ue.held &&
-      (ue.beat = i < ue.beat * 1.3 ? ue.beat + (i - ue.beat) * 0.02 : i > ue.beat * 1.8 ? ue.beat : ue.beat * 1.001),
-    cP(),
-    uP(),
-    hP(),
-    (Rt += i),
-    tn || dP(i),
-    Ct.step(i),
-    Rs.hidden || ((ml.progress = Ya), ml.step(i)),
-    Es && (Es.update(i, Ct.wipe), (Es.done || Rs.hidden) && (Es.free(), (Es = null))),
-    h3(i),
-    !et())
+      !cadence.held &&
+      (cadence.beat =
+        i < cadence.beat * 1.3
+          ? cadence.beat + (i - cadence.beat) * 0.02
+          : i > cadence.beat * 1.8
+            ? cadence.beat
+            : cadence.beat * 1.001),
+    applyDprDown(),
+    applyDprUp(),
+    restoreFullRate(),
+    (now += i),
+    unveiled || loaderStep(i),
+    themeWipe.step(i),
+    veil.hidden || ((orbBand.progress = loadShown), orbBand.step(i)),
+    veilOrb && (veilOrb.update(i, themeWipe.wipe), (veilOrb.done || veil.hidden) && (veilOrb.free(), (veilOrb = null))),
+    updateSoundBars(i),
+    !isDriving())
   ) {
-    if (pe === "sheet") {
-      if (zc.w !== fe || zc.h !== me || zc.card !== Y.fly.card) {
-        Object.assign(zc, {
-          w: fe,
-          h: me,
-          card: Y.fly.card,
+    if (state === "sheet") {
+      if (ribbonLayoutStamp.w !== W || ribbonLayoutStamp.h !== H4 || ribbonLayoutStamp.card !== ribbon.fly.card) {
+        Object.assign(ribbonLayoutStamp, {
+          w: W,
+          h: H4,
+          card: ribbon.fly.card,
         });
-        let x = $s(fe, me);
-        (Y.fly.rect = mg(x)), Y.setFlyRadius(Y.fly.card, 1, x.w, x.h, 22);
+        let x = pageBox(W, H4);
+        (ribbon.fly.rect = rectToClip(x)), ribbon.setFlyRadius(ribbon.fly.card, 1, x.w, x.h, 22);
       }
-    } else if (pe === "newsletter" || pe === "profile") {
-      let x = rh();
-      (Xe.c = x.c), (Xe.r = x.rin * (1 + yg(Rt)));
+    } else if (state === "newsletter" || state === "profile") {
+      let x = ringGeometry2();
+      (compositorState.c = x.c), (compositorState.r = x.rin * (1 + ringBreath(now)));
     }
   }
-  tP(i),
-    U1(i),
-    Ni && Me.update(i, Rt),
-    fs && ji.update(i, Rt),
-    B3(i),
-    O3(i),
-    U3(),
-    I3(),
-    (Y.fly.squeeze = pe === "sheet" && !et() ? Me.squeeze : Y.fly.squeeze * (1 - st(6.3, i))),
-    Wc && !qe.frozen && Y.update(i, Rt),
-    Di && kt.update(i),
-    qe.frozen && (wb += i),
-    (qr.value = Rt - wb),
-    Y.active !== dd.active &&
-      (pe === "featured" && tn && Y.intro.t >= 1 && Et.tick(Y.sc.speed, Math.sign(Y.sc.vel)),
-      (dd.active = Y.active),
-      ch()),
-    Y.hovered !== dd.hover && (Y.hovered >= 0 && Et.hover(), (dd.hover = Y.hovered));
-  let t = Jc ? Math.sin(Math.PI * Jc.progress()) * o1 : 0,
-    n = Math.min(1, Math.max(t, Y.sc.speed * 0.8, Ni ? Math.abs(Me.pull) * 0.6 : 0));
-  Ct.energy += (n - Ct.energy) * st(n > Ct.energy ? 10 : 4, i);
-  let s = pe === "full" && Di && kt.open > 0.35 ? 1 : 0;
-  (kc = Math.abs(s - kc) < 0.002 ? s : kc + (s - kc) * st(3, i)), (Ze.still = kc), Ze.update(i);
-  let r = st(16, i);
-  (it.x += (it.tx - it.x) * r), (it.y += (it.ty - it.y) * r), q3(), X3(i), Q3(), eP(i);
-  let a = Math.round(it.x * 10) / 10,
-    o = Math.round(it.y * 10) / 10;
-  lg.on &&
-    (a !== it.wx || o !== it.wy) &&
-    ((it.wx = a), (it.wy = o), (it.el.style.transform = `translate3d(${a}px, ${o}px, 0)`));
-  let l = pe === "sheet" && !et() && it.seen ? nh(it.tx) : 0,
-    c = Y.fly;
-  (c.peekL += ((l < 0 ? 1 : 0) - c.peekL) * st(9, i)), (c.peekR += ((l > 0 ? 1 : 0) - c.peekR) * st(9, i));
-  let h = (pe === "featured" && Y.hovered >= 0) || l !== 0 ? "pointer" : "";
-  lg.on && th.style.cursor !== h && (th.style.cursor = h);
+  stepSwipe(i),
+    stepEdgeStretch(i),
+    pageOpen && sheet.update(i, now),
+    pageTurning && sheet2.update(i, now),
+    stepPlayMorph(i),
+    updateFilms(i),
+    planReels(),
+    primeFilm(),
+    (ribbon.fly.squeeze = state === "sheet" && !isDriving() ? sheet.squeeze : ribbon.fly.squeeze * (1 - damp(6.3, i))),
+    ribbonLive && !wipeCapture.frozen && ribbon.update(i, now),
+    listOpen && list.update(i),
+    wipeCapture.frozen && (frozenTime += i),
+    (liveTimeUniform.value = now - frozenTime),
+    ribbon.active !== lastRibbonIds.active &&
+      (state === "featured" &&
+        unveiled &&
+        ribbon.intro.t >= 1 &&
+        soundtrack.tick(ribbon.sc.speed, Math.sign(ribbon.sc.vel)),
+      (lastRibbonIds.active = ribbon.active),
+      wakePictureLoader()),
+    ribbon.hovered !== lastRibbonIds.hover &&
+      (ribbon.hovered >= 0 && soundtrack.hover(), (lastRibbonIds.hover = ribbon.hovered));
+  let t = activeDrive ? Math.sin(Math.PI * activeDrive.progress()) * driveWeight : 0,
+    n = Math.min(1, Math.max(t, ribbon.sc.speed * 0.8, pageOpen ? Math.abs(sheet.pull) * 0.6 : 0));
+  themeWipe.energy += (n - themeWipe.energy) * damp(n > themeWipe.energy ? 10 : 4, i);
+  let s = state === "full" && listOpen && list.open > 0.35 ? 1 : 0;
+  (stillSmooth = Math.abs(s - stillSmooth) < 0.002 ? s : stillSmooth + (s - stillSmooth) * damp(3, i)),
+    (press.still = stillSmooth),
+    press.update(i);
+  let r = damp(16, i);
+  (cursor.x += (cursor.tx - cursor.x) * r),
+    (cursor.y += (cursor.ty - cursor.y) * r),
+    stepMagnet(),
+    tagStep(i),
+    updateCardFilms(),
+    stepTilt(i);
+  let a = Math.round(cursor.x * 10) / 10,
+    o = Math.round(cursor.y * 10) / 10;
+  hoverCapable.on &&
+    (a !== cursor.wx || o !== cursor.wy) &&
+    ((cursor.wx = a), (cursor.wy = o), (cursor.el.style.transform = `translate3d(${a}px, ${o}px, 0)`));
+  let l = state === "sheet" && !isDriving() && cursor.seen ? sideOfSheet(cursor.tx) : 0,
+    c = ribbon.fly;
+  (c.peekL += ((l < 0 ? 1 : 0) - c.peekL) * damp(9, i)), (c.peekR += ((l > 0 ? 1 : 0) - c.peekR) * damp(9, i));
+  let h = (state === "featured" && ribbon.hovered >= 0) || l !== 0 ? "pointer" : "";
+  hoverCapable.on && stageEl.style.cursor !== h && (stageEl.style.cursor = h);
   let u =
-      et() ||
-      it.tx !== $n.x ||
-      it.ty !== $n.y ||
-      !!Y.drag ||
-      Y.sc.speed > 0.002 ||
-      Math.abs(Y.sc.target - Y.sc.current) > 0.001 ||
-      Y.appear < 1 ||
-      Y.intro.t < 1 ||
-      pe === "newsletter" ||
-      pe === "profile" ||
-      (Ni && (Math.abs(Me.pull) > 0.002 || Math.abs(Me.squeeze) > 0.005)) ||
-      (Di && kt.moving()),
-    f = u || Ct.wipe < 1;
-  ($n.x = it.tx), ($n.y = it.ty), ($n.t = f ? 0 : $n.t + i), ($n.dt += (i - $n.dt) * 0.05);
-  let d = ue.half || (Ae && $n.dt < 1 / 100);
-  if (!e || (!Zs && (d || $n.t > 2.5) && ($n.skip = !$n.skip))) {
-    Mn.update(Rt);
-    for (let x of wr) x.ink.pump();
-    return;
-  }
-  if ((f && ue.was && Ct.wipe >= 1 && oP(Rt - ue.last, d ? 2 : 1), (ue.was = f), (ue.last = Rt), !xd)) {
-    pt.setRenderTarget(null), pt.setClearColor(Y.bg, 1), pt.clear(), (gd = !1);
+      isDriving() ||
+      cursor.tx !== idle.x ||
+      cursor.ty !== idle.y ||
+      !!ribbon.drag ||
+      ribbon.sc.speed > 0.002 ||
+      Math.abs(ribbon.sc.target - ribbon.sc.current) > 0.001 ||
+      ribbon.appear < 1 ||
+      ribbon.intro.t < 1 ||
+      state === "newsletter" ||
+      state === "profile" ||
+      (pageOpen && (Math.abs(sheet.pull) > 0.002 || Math.abs(sheet.squeeze) > 0.005)) ||
+      (listOpen && list.moving()),
+    f = u || themeWipe.wipe < 1;
+  (idle.x = cursor.tx), (idle.y = cursor.ty), (idle.t = f ? 0 : idle.t + i), (idle.dt += (i - idle.dt) * 0.05);
+  let d = cadence.half || (COARSE && idle.dt < 1 / 100);
+  if (!e || (!DEBUG_GL && (d || idle.t > 2.5) && (idle.skip = !idle.skip))) {
+    uiInk.update(now);
+    for (let x of sheetSlots) x.ink.pump();
     return;
   }
   if (
-    (!tn && !Ts.done && $c && Ks.length >= 20 && Ng() && aP(),
-    !tn && Gb++ >= 6 && (!$c || (Ts.done && !Ae) || (!Ts.done && Ks.length < 20)))
+    (f && cadence.was && themeWipe.wipe >= 1 && cadenceStep(now - cadence.last, d ? 2 : 1),
+    (cadence.was = f),
+    (cadence.last = now),
+    !warmedUp)
   ) {
-    gd = !1;
+    renderer.setRenderTarget(null), renderer.setClearColor(ribbon.bg, 1), renderer.clear(), (lastFrameDrew = !1);
     return;
   }
-  (gd = !0), !tn && !Ts.done && (!sP() || (Ts.films += i) > iP) && rP(d ? 2 : 1);
-  let m = !et() && N3(),
-    g = Xe.on >= 0.5 || (fs && ji.showing) || (Ni && Me.showing && !m),
-    p = Ae && Wc && !Di && Xe.on < 0.5,
+  if (
+    (!unveiled && !trial.done && picturesSettled && frameGaps.length >= 20 && displayLooksCapped() && endTrial(),
+    !unveiled &&
+      veilFrames++ >= 6 &&
+      (!picturesSettled || (trial.done && !COARSE) || (!trial.done && frameGaps.length < 20)))
+  ) {
+    lastFrameDrew = !1;
+    return;
+  }
+  (lastFrameDrew = !0),
+    !unveiled && !trial.done && (!trialFilmWaiting() || (trial.films += i) > TRIAL_FILM_WAIT) && trialStep(d ? 2 : 1);
+  let m = !isDriving() && filmCovering(),
+    g = compositorState.on >= 0.5 || (pageTurning && sheet2.showing) || (pageOpen && sheet.showing && !m),
+    p = COARSE && ribbonLive && !listOpen && compositorState.on < 0.5,
     v = () => {
-      if ((K3++, Wc && Y.render(Ji), Di && kt.render(), g)) {
-        let x = p ? Ji : ub();
-        p || pr.render(pt, fe, me, Rt, x), fs && ji.render(x), Ni && Me.render(x);
+      if ((renderCount++, ribbonLive && ribbon.render(sceneTarget), listOpen && list.render(), g)) {
+        let x = p ? sceneTarget : currentCompositeTarget();
+        p || compositor.render(renderer, W, H4, now, x), pageTurning && sheet2.render(x), pageOpen && sheet.render(x);
       }
-      return g ? (p ? Ji : ub()).texture : Xe.a === 1 ? kt.rt.texture : Ji.texture;
+      return g
+        ? (p ? sceneTarget : currentCompositeTarget()).texture
+        : compositorState.a === 1
+          ? list.rt.texture
+          : sceneTarget.texture;
     },
-    _ = !ha.hidden && Xe.on >= 0.5 && (!Sn.newsletter.hidden || !Sn.profile.hidden);
-  if ((Ze.hole(_ ? Xe : null, Rt, m1, us.lift), Lt)) {
-    Ze.reveal(us);
-    let E = !ha.hidden && !Sn.newsletter.hidden ? $b.getBoundingClientRect() : null;
+    _ = !ringEl.hidden && compositorState.on >= 0.5 && (!ringPanes.newsletter.hidden || !ringPanes.profile.hidden);
+  if ((press.hole(_ ? compositorState : null, now, paneBox, uiReveal.lift), inkSheets)) {
+    press.reveal(uiReveal);
+    let E = !ringEl.hidden && !ringPanes.newsletter.hidden ? newsletterField.getBoundingClientRect() : null;
     if (
-      (Ze.neon(
+      (press.neon(
         E && {
           x: E.left,
-          y: E.top + us.lift,
+          y: E.top + uiReveal.lift,
           w: E.width,
           h: E.height,
         },
-        yd.lw,
-        yd.glow,
-        ((Rt % 5) / 5) * Math.PI * 2,
-        ((Rt % 2.4) / 2.4) * Math.PI * 2,
-        us.fade,
+        dashStyle.lw,
+        dashStyle.glow,
+        ((now % 5) / 5) * Math.PI * 2,
+        ((now % 2.4) / 2.4) * Math.PI * 2,
+        uiReveal.fade,
       ),
-      Ze.ui(ul.a, ul.lift),
-      Ze.squeeze(Y.fly.squeeze),
-      wr.forEach((R, I) => {
+      press.ui(ribbonLabelFade.a, ribbonLabelFade.lift),
+      press.squeeze(ribbon.fly.squeeze),
+      sheetSlots.forEach((R, I) => {
         let L = !R.el.hidden;
-        L && R.live && R.ink.update(Rt);
-        let D = R.el === Me.el ? Me : ji;
-        L && ((R.prog = D.progress), (R.ring = D.stacked ? null : s3(R.el))), Ze.layer(I ? 1 : 0, L ? R : null, D.rect);
+        L && R.live && R.ink.update(now);
+        let D = R.el === sheet.el ? sheet : sheet2;
+        L && ((R.prog = D.progress), (R.ring = D.stacked ? null : ringGeometry(R.el))),
+          press.layer(I ? 1 : 0, L ? R : null, D.rect);
       }),
-      Ct.wipe >= 1 && q0.length)
+      themeWipe.wipe >= 1 && stalePrintTextures.length)
     )
-      for (let R of q0.splice(0)) R.dispose();
-    if (tn && $n.t > 1.2 && !et() && !fs) {
-      if (ca) ca.key === Yc() && Qb(ca.p, ca.at, ca.key), (ca = null);
-      else if (Rt - pb > 1) {
-        let R = r3(),
-          I = R && jb(R);
+      for (let R of stalePrintTextures.splice(0)) R.dispose();
+    if (unveiled && idle.t > 1.2 && !isDriving() && !pageTurning) {
+      if (pendingPrint)
+        pendingPrint.key === printKey() && storePrint(pendingPrint.p, pendingPrint.at, pendingPrint.key),
+          (pendingPrint = null);
+      else if (now - markedAt > 1) {
+        let R = nextProjectToPrint(),
+          I = R && capturePrint(R);
         R &&
           I &&
-          (ca = {
+          (pendingPrint = {
             p: R,
             at: I,
-            key: Yc(),
+            key: printKey(),
           }),
-          (pb = Rt);
+          (markedAt = now);
       }
     }
   }
-  gr.want !== null && !gr.due && !et() && Rt - gr.at > 0.3 && ((gr.due = !0), setTimeout(d3)),
-    tn && $n.t > 1.2 && !et() && Ct.wipe >= 1 && pe === "featured" && Rt - db > 0.5 && ((db = Rt), $a()),
-    tn && pe === "sheet" && $n.t > 0.6 && !et() && Ct.wipe >= 1 && !kd() && da.key !== Hd() && Rg();
+  urlSync.want !== null &&
+    !urlSync.due &&
+    !isDriving() &&
+    now - urlSync.at > 0.3 &&
+    ((urlSync.due = !0), setTimeout(flushUrl)),
+    unveiled &&
+      idle.t > 1.2 &&
+      !isDriving() &&
+      themeWipe.wipe >= 1 &&
+      state === "featured" &&
+      now - lastIdleCheckAt > 0.5 &&
+      ((lastIdleCheckAt = now), allocateTargetStep()),
+    unveiled &&
+      state === "sheet" &&
+      idle.t > 0.6 &&
+      !isDriving() &&
+      themeWipe.wipe >= 1 &&
+      !anyFilm() &&
+      playGlyphPieces.key !== playGlyphKey() &&
+      capturePlayGlyph();
   let T = !1,
     y = !1,
     b = !1,
     w = null;
-  if (Ct.wipe < 1 && qe.ink) {
-    let x = Ae && !!qe.scene && !u && !Di && !Y.easing && Vd(),
-      E = Z3();
-    (b = x && E && qe.tongue), (y = x && E && !qe.tongue && !!qe.now);
+  if (themeWipe.wipe < 1 && wipeCapture.ink) {
+    let x = COARSE && !!wipeCapture.scene && !u && !listOpen && !ribbon.easing && isQuietForTuning(),
+      E = anyCardFilmPlaying();
+    (b = x && E && wipeCapture.tongue), (y = x && E && !wipeCapture.tongue && !!wipeCapture.now);
     let R = x && !E;
     (T = R),
-      (qe.turn = !qe.turn),
-      (R || (y && !qe.turn)) && qe.kept && qe.scene
-        ? (w = qe.scene.texture)
-        : ($0(qe.from),
-          kt.showOld(!0),
+      (wipeCapture.turn = !wipeCapture.turn),
+      (R || (y && !wipeCapture.turn)) && wipeCapture.kept && wipeCapture.scene
+        ? (w = wipeCapture.scene.texture)
+        : (applyThemeColours(wipeCapture.from),
+          list.showOld(!0),
           (w = v()),
-          kt.showOld(!1),
-          $0(En ? 1 : 0),
-          (R || y) && qe.scene && (Ct.copy(w, qe.scene), (w = qe.scene.texture)),
-          (qe.kept = R || y)),
-      Ae && Ze.eqTint(un.was),
-      Ze.render(w, qe.ink.texture, Ct.old, qe.old, Uo(qe.from)),
-      Ae && Ze.eqTint(un.c);
+          list.showOld(!1),
+          applyThemeColours(isLight ? 1 : 0),
+          (R || y) && wipeCapture.scene && (themeWipe.copy(w, wipeCapture.scene), (w = wipeCapture.scene.texture)),
+          (wipeCapture.kept = R || y)),
+      COARSE && press.eqTint(soundIconBox.was),
+      press.render(w, wipeCapture.ink.texture, themeWipe.old, wipeCapture.old, paperLevel(wipeCapture.from)),
+      COARSE && press.eqTint(soundIconBox.c);
   }
   let M;
   b && w
-    ? ((M = w), (qe.nowKept = !1))
-    : (T || (y && qe.turn)) && qe.nowKept && qe.now
-      ? (M = qe.now.texture)
+    ? ((M = w), (wipeCapture.nowKept = !1))
+    : (T || (y && wipeCapture.turn)) && wipeCapture.nowKept && wipeCapture.now
+      ? (M = wipeCapture.now.texture)
       : ((M = v()),
-        (qe.nowKept = !1),
-        (T || y) && qe.now && (Ct.copy(M, qe.now), (M = qe.now.texture), (qe.nowKept = !0))),
-    (qe.frozen = T && qe.nowKept),
-    Mn.update(Rt),
-    (ll || pd) &&
-      Mn.quiet(ha) &&
-      (ll && pe === ll ? g1(ll) : pd && pe !== "newsletter" && pe !== "profile" && us.clear(), (ll = null), (pd = !1)),
-    Ze.render(M, Mn.tex, Ct.target),
-    Ct.render(i);
+        (wipeCapture.nowKept = !1),
+        (T || y) &&
+          wipeCapture.now &&
+          (themeWipe.copy(M, wipeCapture.now), (M = wipeCapture.now.texture), (wipeCapture.nowKept = !0))),
+    (wipeCapture.frozen = T && wipeCapture.nowKept),
+    uiInk.update(now),
+    (pendingRingPane || ringJustClosed) &&
+      uiInk.quiet(ringEl) &&
+      (pendingRingPane && state === pendingRingPane
+        ? showRingPane(pendingRingPane)
+        : ringJustClosed && state !== "newsletter" && state !== "profile" && uiReveal.clear(),
+      (pendingRingPane = null),
+      (ringJustClosed = !1)),
+    press.render(M, uiInk.tex, themeWipe.target),
+    themeWipe.render(i);
 }
-var $1 = null;
-Sr("featured");
+var frameProbe = null;
+setState("featured");
 gsap.ticker.add((i, e) => {
   let t = Math.min(Math.max(e / 1e3, 0), 0.05);
-  if (qt.on) {
-    (qt.owed += ue.beat - t), (t = ue.beat), cg(t, !0);
+  if (regulator.on) {
+    (regulator.owed += cadence.beat - t), (t = cadence.beat), frame(t, !0);
     return;
   }
   let n = performance.now();
-  (qt.gap = qt.raf ? (n - qt.raf) / 1e3 : 0), (qt.raf = n), xP(qt.gap), yP(qt.gap), $1?.raf();
-  for (let a = 0; a < X1; a++) clearTimeout(qt.timers[a]);
-  let s = Math.round(qt.gap / ue.beat),
-    r = qt.drawn > 0 && qt.drawn >= s;
-  (qt.drawn = 0),
-    r ? (qt.owed -= t) : ((t = Math.max(0, t - qt.owed)), (qt.owed = 0), cg(t, !0)),
-    ue.held && n >= qt.off && vP(n);
+  (regulator.gap = regulator.raf ? (n - regulator.raf) / 1e3 : 0),
+    (regulator.raf = n),
+    recordFrameGap(regulator.gap),
+    watchCapRecovery(regulator.gap),
+    frameProbe?.raf();
+  for (let a = 0; a < MAX_TIMER_FRAMES; a++) clearTimeout(regulator.timers[a]);
+  let s = Math.round(regulator.gap / cadence.beat),
+    r = regulator.drawn > 0 && regulator.drawn >= s;
+  (regulator.drawn = 0),
+    r ? (regulator.owed -= t) : ((t = Math.max(0, t - regulator.owed)), (regulator.owed = 0), frame(t, !0)),
+    cadence.held && n >= regulator.off && scheduleTimerFrames(n);
 });
-Et.listen();
+soundtrack.listen();

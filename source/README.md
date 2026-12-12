@@ -49,7 +49,16 @@ Checked on the page built from this source, the same tests the live fixes passed
 films blocked until a tap: 0 of 5 → 5 of 5 after it; an old "films spared" left on a phone: 5 films; a lost card in the
 visit: 3 films; pictures the browser refuses to decode: 0 stand-ins, all shown.
 
+## Stage 3 (12 Dec 2026): names
+
+All 685 top-level names of `src/site.js` (classes, functions, state, constants, shaders) got names by meaning
+(`ribbon`, `sheet`, `press`, `loadPicture`, `drive`, `tagStep`, `RibbonScene`, `SheetPage`, …), read part by part with
+the shader comments and the site's behaviour; the eight parts carry a header saying what each holds. The list with what
+each name is: `NAMES.md`. Local names inside functions are still the minifier's.
+
+Proof that nothing changed: `tools/alpha.mjs` compares the code before and after naming with every variable replaced by
+its own declaration: 139 347 nodes, the same program. The page built from it passes the smoke test (0 errors).
+
 ## Next stages
-3. Split our code back into modules (ribbon, press, list, ink, film, report, black box, main…) with real names,
-   each step rebuilt and checked against the live site.
+3. Split `src/site.js` into modules by its eight parts; name the local variables of the main classes.
 5. Keep it in a private repository from then on.
