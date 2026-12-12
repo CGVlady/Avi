@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>VLADYONE Studio</title>
+<meta name="description" content="VLADYONE, portrait photography: selected work, the full list, the newsletter and the profile.">
+<script>/*HEAD*/</script>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="gl"></div>
+
+<main id="stage" aria-roledescription="carousel" aria-label="Gallery" data-t-label="gallery" tabindex="-1">
+    <h1 class="sr" data-t="title">VLADYONE, portrait photography</h1>
+    <nav id="sr-projects" class="sr" aria-label="Projects" data-t-label="projects"></nav>
+</main>
+
+<section id="full" aria-label="All projects" data-t-label="allProjects" aria-hidden="true">
+    <div class="full-names"></div>
+</section>
+
+<section id="ring" hidden>
+    <div class="pane" id="pane-news" aria-label="Newsletter" data-t-label="newsPane" hidden>
+        <p class="pane-text" data-split></p>
+        <form class="nl-form" novalidate>
+            <label class="nl-field" for="nl-email">
+                <span class="sr" data-t="email">Email address</span>
+                <input id="nl-email" type="email" placeholder="Email address" data-t-ph="email" autocomplete="email" required />
+            </label>
+            <button class="nl-go" type="submit" aria-label="Subscribe" data-t-label="subscribe" data-fade>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+            </button>
+        </form>
+        <p class="pane-note" role="status" aria-live="polite"></p>
+    </div>
+    <div class="pane" id="pane-profile" aria-label="Profile" data-t-label="profilePane" hidden>
+        <p class="pane-text" data-split></p>
+        <p class="pane-tags" data-fade></p>
+        <div class="pane-links"></div>
+    </div>
+</section>
+
+<article id="sheet" class="sheet" aria-label="Project" data-t-label="project" hidden>
+    <div class="sh-col">
+        <h2 class="sh-title" data-split></h2>
+        <p class="sh-text" data-split></p>
+        <div class="sh-meta"></div>
+        <p class="sh-count" data-fade></p>
+        <!-- the studio elsewhere (src/data.ts CONTACTS, put in by src/main.ts) -->
+        <nav class="sh-social" aria-label="Elsewhere" data-t-label="elsewhere"></nav>
+    </div>
+    <button class="sh-close" type="button" aria-label="Close project" data-t-label="closeProject">
+        <span class="sh-close-in" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+    </button>
+    <svg class="sh-ring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="bg" cx="18" cy="18" r="15" pathLength="100" />
+        <circle cx="18" cy="18" r="15" pathLength="100" />
+    </svg>
+    <div class="sh-nav" role="group" aria-label="Projects" data-t-label="projects">
+        <button class="sh-prev" type="button" aria-label="Previous project" data-t-label="prevProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+        <button class="sh-next" type="button" aria-label="Next project" data-t-label="nextProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+    </div>
+    <!-- (round 102) the project's film; (round 105) its play sign cut in a
+         disc of the page's ink -->
+    <button class="sh-play" type="button"><span class="sh-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.6 7.4v9.2l7.2-4.6z" /></svg></span><span data-t="watchVideo">Watch video</span></button>
+</article>
+<!-- the second page: while the row of open pages slides, the page coming
+     in is laid out here, under its own canvas -->
+<article id="sheet2" class="sheet" aria-label="Project" data-t-label="project" hidden>
+    <div class="sh-col">
+        <h2 class="sh-title" data-split></h2>
+        <p class="sh-text" data-split></p>
+        <div class="sh-meta"></div>
+        <p class="sh-count" data-fade></p>
+        <!-- the studio elsewhere (src/data.ts CONTACTS, put in by src/main.ts) -->
+        <nav class="sh-social" aria-label="Elsewhere" data-t-label="elsewhere"></nav>
+    </div>
+    <button class="sh-close" type="button" aria-label="Close project" data-t-label="closeProject">
+        <span class="sh-close-in" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+    </button>
+    <svg class="sh-ring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="bg" cx="18" cy="18" r="15" pathLength="100" />
+        <circle cx="18" cy="18" r="15" pathLength="100" />
+    </svg>
+    <div class="sh-nav" role="group" aria-label="Projects" data-t-label="projects">
+        <button class="sh-prev" type="button" aria-label="Previous project" data-t-label="prevProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+        <button class="sh-next" type="button" aria-label="Next project" data-t-label="nextProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+    </div>
+    <!-- (round 102) the project's film; (round 105) its play sign cut in a
+         disc of the page's ink -->
+    <button class="sh-play" type="button"><span class="sh-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.6 7.4v9.2l7.2-4.6z" /></svg></span><span data-t="watchVideo">Watch video</span></button>
+</article>
+
+<header id="ui">
+    <button id="ui-logo" class="lbl tl" type="button" data-fade>VLADYONE</button>
+    <button id="ui-profile" class="lbl tr" type="button" data-fade>PROFILE</button>
+    <div class="lbl tc" role="group" aria-label="Theme, sound and language" data-t-label="themeSound" data-fade>
+        <button id="ui-dark" type="button" class="on" aria-pressed="true" data-t="dark">DARK</button>
+        <span aria-hidden="true">/</span>
+        <button id="ui-light" type="button" aria-pressed="false" data-t="light">LIGHT</button>
+        <button id="ui-look" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+        <span class="tc-gap" aria-hidden="true"></span>
+        <button id="ui-sound" type="button" aria-pressed="true" aria-label="Music" data-t-label="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7.5 7v10M12 4v16M16.5 8v8M21 10.5v3" /></svg></button>
+        <!-- (round 106) the tongues, right of the music (a computer's;
+             a phone's is at the foot, #ui-lang) -->
+        <span class="tc-gap tc-lang-gap" aria-hidden="true"></span>
+        <span class="tc-lang" role="group" aria-label="Language" data-t-label="language">
+            <button type="button" data-lang="en" lang="en" aria-pressed="true" class="on">EN</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" data-lang="ru" lang="ru" aria-pressed="false">RU</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" data-lang="he" lang="he" aria-pressed="false" aria-disabled="true" title="Hebrew: coming soon" data-t-label="soon">HE</button>
+        </span>
+    </div>
+    <div class="lbl bl" data-fade>
+        <button id="ui-featured" type="button" class="on" aria-pressed="true">FEATURED</button>
+        <span aria-hidden="true">/</span>
+        <button id="ui-full" type="button" aria-pressed="false">FULL</button>
+    </div>
+    <button id="ui-news" class="lbl br" type="button" data-fade>NEWSLETTER</button>
+    <!-- (round 106) a phone's tongue: at the foot, in the middle, the one it
+         is in; a tap turns to the next -->
+    <button id="ui-lang" class="lbl bm" type="button" data-fade aria-label="Language" data-t-label="language"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6a8.8 8.8 0 1 0 0-17.6z" /><path d="M3.4 12h17.2M12 3.2c2.4 2.4 3.6 5.3 3.6 8.8s-1.2 6.4-3.6 8.8M12 3.2C9.6 5.6 8.4 8.5 8.4 12s1.2 6.4 3.6 8.8" /></svg><span class="ui-lang-id">EN</span></button>
+    <div id="arrows" class="lbl bc" role="group" aria-label="Gallery navigation" data-t-label="galleryNav" data-fade>
+        <button id="ui-prev" type="button" aria-label="Previous project" data-t-label="prevProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+        <button id="ui-next" type="button" aria-label="Next project" data-t-label="nextProject"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+    </div>
+</header>
+
+<!-- (round 103) a project's film, on its canvas (src/main.ts film): its
+     own button, where "Watch video" was; the film itself is drawn in WebGL
+     from the video under it, never seen as it is; (round 106) its controls:
+     play and pause, where it is and how long it runs, the line to run it
+     along (drawn in WebGL over the track, src/press.ts scrubAt), its sound;
+     (round 108) on a phone, a sign to see it larger, turned along the
+     phone (src/main.ts land) -->
+<div id="film-ui" hidden>
+    <button class="sh-play" type="button"><span class="sh-play-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.8 7.8l8.4 8.4M16.2 7.8l-8.4 8.4" /></svg></span><span data-t="closeVideo">Close video</span></button>
+    <div class="fv-bar" role="group" aria-label="Video controls" data-t-label="videoControls">
+        <button class="fv-btn fv-play" type="button" aria-label="Pause" data-t-label="pause">
+            <svg class="fv-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 7.6v8.8M14.6 7.6v8.8" /></svg>
+            <svg class="fv-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 7.4v9.2l7.2-4.6z" /></svg>
+        </button>
+        <span class="fv-time">0:00</span>
+        <div class="fv-track" role="slider" tabindex="0" aria-label="Seek" data-t-label="seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+        <span class="fv-dur">0:00</span>
+        <button class="fv-btn fv-sound" type="button" aria-label="Mute" data-t-label="mute">
+            <svg class="fv-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9.6h3l4.4-3.6v12l-4.4-3.6h-3z" /><path d="M15.4 9.4a3.8 3.8 0 0 1 0 5.2M17.9 7.1a7.2 7.2 0 0 1 0 9.8" /></svg>
+            <svg class="fv-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9.6h3l4.4-3.6v12l-4.4-3.6h-3z" /><path d="M15.6 9.8l4.4 4.4M20 9.8l-4.4 4.4" /></svg>
+        </button>
+        <button class="fv-btn fv-land" type="button" aria-label="Full screen" data-t-label="fullScreen">
+            <svg class="fv-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 5.6h4.2v4.2M9.8 18.4H5.6v-4.2M18.4 5.6l-4.9 4.9M5.6 18.4l4.9-4.9" /></svg>
+            <svg class="fv-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 6.3v4.2h4.2M10.5 17.7v-4.2H6.3M13.5 10.5l4.9-4.9M10.5 13.5l-4.9 4.9" /></svg>
+        </button>
+    </div>
+</div>
+<!-- (round 108) "Watch video"'s own word and sign, never seen: printed
+     alone, once a look, a language and a size (src/main.ts glyph), for the
+     film's controls to come out of as it opens -->
+<div id="film-glyph" aria-hidden="true" inert hidden>
+    <span class="sh-play"><span class="sh-play-ic"><svg viewBox="0 0 24 24"><path d="M9.6 7.4v9.2l7.2-4.6z" /></svg></span><span data-t="watchVideo">Watch video</span></span>
+</div>
+<video id="film-video" class="film-video" playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
+<video id="film-video2" class="film-video" playsinline loop preload="none" aria-hidden="true" tabindex="-1"></video>
+<div id="cursor" aria-hidden="true"></div>
+<!-- (round 111, the owner's word) on a computer, over a film lying on its
+     page, its close button by the pointer instead of at the top: drawn
+     after it on an elastic string, wobbling as jelly as it stops; a press
+     on the film closes it (src/main.ts tagStep) -->
+<div id="film-tag" aria-hidden="true" data-t="close">close</div>
+<div id="veil">
+    <canvas class="v-orb" aria-hidden="true"></canvas>
+    <span class="v-count" aria-hidden="true">0%</span>
+</div>
+
+<script>/*APP*/</script>
+</body>
+</html>
