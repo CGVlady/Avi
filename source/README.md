@@ -28,8 +28,17 @@ card films playing, a project opens and closes, FULL page, theme switch, 0 error
 | 25312–~29760 | GSAP 3.15.0 + CustomEase + SplitText |
 | ~29760–38426 | ours: the site (main loop, pages, film, waves, loader, regulator, films, pictures) |
 
+## Stage 2 (12 Dec 2026): our program apart from the libraries
+
+- `src/site.js` — our code only (~15 300 lines), an ES module that imports `three` (r186.1) and `gsap` 3.15.0
+  (`CustomEase`, `SplitText`) from npm. The library code was told apart from ours by fingerprints of every top-level
+  declaration against the libraries' own build (`work/` scripts in the restore notes); the 37 library names our code
+  uses are now `THREE.Vector2`, `THREE.ShaderMaterial`, `gsap`, … `node build.mjs` bundles it (esbuild).
+- `src/app.js` stays as the one-file reference (`APP=app.js node build.mjs` builds the page from it).
+
+Checked: the page built from `src/site.js` passes the same smoke test as the live site (Android and computer: 0 errors).
+
 ## Next stages
-2. Take three.js and GSAP out of `app.js` and import them from npm (map the minified names to their exports).
 3. Split our code back into modules (ribbon, press, list, ink, film, report, black box, main…) with real names,
    each step rebuilt and checked against the live site.
 4. Carry the round-118 fixes made later on the built page (`tools/*.py`, `tools/abr.js`) into the source.
