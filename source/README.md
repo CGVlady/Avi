@@ -38,8 +38,18 @@ card films playing, a project opens and closes, FULL page, theme switch, 0 error
 
 Checked: the page built from `src/site.js` passes the same smoke test as the live site (Android and computer: 0 errors).
 
+## Stage 4 (12 Dec 2026): the fixes made on the live page after 19 Nov, carried into the source
+
+In `src/site.js`, each marked `(round 118)`: card films started inside the tap; films spared after a lost video card
+for this visit only and never all of them; project pictures retried, the iPhone's refused decode() handled, the open
+project's pictures first, `fetchPriority` high, the beta's notes; the plain stand-in; the sharpness trial decided at
+once when it plainly fails. `src/abr.js` (films keep up with the connection, GitHub only) is put in by `build.mjs`.
+
+Checked on the page built from this source, the same tests the live fixes passed: smoke (Android, computer: 0 errors);
+films blocked until a tap: 0 of 5 → 5 of 5 after it; an old "films spared" left on a phone: 5 films; a lost card in the
+visit: 3 films; pictures the browser refuses to decode: 0 stand-ins, all shown.
+
 ## Next stages
 3. Split our code back into modules (ribbon, press, list, ink, film, report, black box, main…) with real names,
    each step rebuilt and checked against the live site.
-4. Carry the round-118 fixes made later on the built page (`tools/*.py`, `tools/abr.js`) into the source.
 5. Keep it in a private repository from then on.

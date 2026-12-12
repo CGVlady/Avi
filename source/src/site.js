@@ -593,14 +593,7 @@ function U2(i) {
   let e = document.createElement("canvas");
   (e.width = 900), (e.height = 600);
   let t = e.getContext("2d");
-  return (
-    (t.fillStyle = "#1c1c1c"),
-    t.fillRect(0, 0, 900, 600),
-    (t.fillStyle = "#555"),
-    (t.font = `500 22px ${_m}`),
-    t.fillText(i, 40, 560),
-    e
-  );
+  return (t.fillStyle = "#1c1c1c"), t.fillRect(0, 0, 900, 600), e;
 }
 var wm = new Map(),
   Gx = new Map(),
@@ -612,41 +605,71 @@ function Ei(i, e) {
     s = new Promise((r) => (n = r));
   return (
     (t = new Promise((r) => {
-      let a = new Image();
-      (a.decoding = "async"),
-        (a.src = Ae ? i.replace(/^photos\/(?=[^/]+\.webp$)/, "photos/m/") : i),
-        a.decode().then(
-          async () => {
-            let o = await k2(a),
-              l = (c = !1) => {
-                if (pf.has(i)) return;
-                wm.delete(i);
-                let h = new THREE.Texture(o);
-                typeof ImageBitmap < "u" &&
-                  o instanceof ImageBitmap &&
-                  (h.onUpdate = () => {
-                    (h.onUpdate = null), (h.image = a), o.close();
-                  });
-                let u = {
-                  tex: bm(h, c),
-                  img: a,
-                  aspect: a.naturalWidth / a.naturalHeight,
-                };
-                pf.set(i, u), r(u);
-              };
-            wm.set(i, () => l(!0)), n(), await Dx(), await e?.(), l();
-          },
-          () => {
-            n();
-            let o = U2(i),
-              l = {
-                tex: bm(new THREE.CanvasTexture(o)),
-                img: o,
-                aspect: 1.5,
-              };
-            pf.set(i, l), r(l);
-          },
-        );
+      // (round 118) a picture that fails to load or decode is tried again (1.5, 4, 9 s) before it gives up; a
+      // decode() the browser refuses for a picture that loads all right (the iPhone's built-in browsers do) waits
+      // for its own load and goes on; pictures ask the network first; the beta's report notes a slow or lost one
+      let a,
+        tries = 0,
+        at = 0;
+      const go = () => {
+        at = performance.now();
+        (a = new Image()),
+          (a.decoding = "async"),
+          (a.fetchPriority = "high"),
+          (a.src = Ae ? i.replace(/^photos\/(?=[^/]+\.webp$)/, "photos/m/") : i),
+          a
+            .decode()
+            .catch((x) =>
+              a.complete
+                ? a.naturalWidth > 0
+                  ? 0
+                  : Promise.reject(x)
+                : new Promise((y, z) => {
+                    a.addEventListener("load", () => y(0), { once: !0 }),
+                      a.addEventListener("error", () => z(x), { once: !0 });
+                  }),
+            )
+            .then(
+              async () => {
+                performance.now() - at > 2500 && rn?.note("pic slow", performance.now() - at, i);
+                let o = await k2(a),
+                  l = (c = !1) => {
+                    if (pf.has(i)) return;
+                    wm.delete(i);
+                    let h = new THREE.Texture(o);
+                    typeof ImageBitmap < "u" &&
+                      o instanceof ImageBitmap &&
+                      (h.onUpdate = () => {
+                        (h.onUpdate = null), (h.image = a), o.close();
+                      });
+                    let u = {
+                      tex: bm(h, c),
+                      img: a,
+                      aspect: a.naturalWidth / a.naturalHeight,
+                    };
+                    pf.set(i, u), r(u);
+                  };
+                wm.set(i, () => l(!0)), n(), await Dx(), await e?.(), l();
+              },
+              (x) => {
+                n();
+                rn?.note(
+                  tries < 3 ? "pic retry" : "pic lost",
+                  tries + 1,
+                  i + " " + (x?.name || "") + " " + (x?.message || ""),
+                );
+                if (++tries < 4) return void setTimeout(go, [1500, 4e3, 9e3][tries - 1]);
+                let o = U2(i),
+                  l = {
+                    tex: bm(new THREE.CanvasTexture(o)),
+                    img: o,
+                    aspect: 1.5,
+                  };
+                pf.set(i, l), r(l);
+              },
+            );
+      };
+      go();
     })),
     Lx.set(i, t),
     Gx.set(i, s),
@@ -10730,7 +10753,8 @@ var Ka = {
   },
   br = (() => {
     try {
-      let i = JSON.parse(localStorage.getItem(Gc.key) || "null");
+      // (round 118) for this visit only (the reloads it makes keep it): a new visit starts with every film
+      let i = JSON.parse(sessionStorage.getItem(Gc.key) || "null");
       return i && Date.now() - i.at < Gc.for ? Math.min(Gc.most, i.n) : 0;
     } catch {
       return 0;
@@ -10740,7 +10764,7 @@ var Ka = {
 function e3() {
   if (br >= Gc.most || cl) return cl;
   try {
-    localStorage.setItem(
+    sessionStorage.setItem(
       Gc.key,
       JSON.stringify({
         n: br + 1,
@@ -14105,6 +14129,17 @@ var ng = class extends THREE.VideoTexture {
       e?.name === "NotAllowedError" && (lh = !0);
     });
 window.addEventListener("pointerdown", () => (lh = !1), !0);
+// (round 118) a film the browser would not start (power saving, some Android browsers) is started inside the
+// tap itself (touchend, pointerup, click, a key): from the frame after it the browser refuses it again
+for (const type of ["touchend", "pointerup", "click", "keydown"])
+  window.addEventListener(
+    type,
+    () => {
+      lh = !1;
+      for (const f of Ss) f && f.want && !f.video.error && f.video.paused && J3(f.video);
+    },
+    !0,
+  );
 document.addEventListener("visibilitychange", () => !document.hidden && (lh = !1));
 addEventListener("pagehide", () => {
   for (let i of Ss) i && (i.video.pause(), i.video.removeAttribute("src"), i.video.load());
@@ -14140,12 +14175,13 @@ function Q3() {
   let i = tt.length,
     e = Ni && Me.project ? tt.indexOf(Me.project) : -1,
     t = e >= 0 ? e : Di && kt.hovered >= 0 ? kt.hovered : Y.active,
-    n = br ? 1 - br : Y3;
+    // (round 118) spared: the active film and its neighbours, then the active film only; never none
+    n = br ? Y3 - br : Y3;
   for (let o = 0; o < i; o++) {
     let l = Math.abs(o - t),
       c = Math.min(l, i - l) <= n,
       h = Ss[o] ?? (c ? j3(o) : null);
-    !h || h.video.error || c !== h.video.paused || (c ? lh || J3(h.video) : h.video.pause());
+    !h || ((h.want = c), h.video.error) || c !== h.video.paused || (c ? lh || J3(h.video) : h.video.pause());
   }
   let s = ue.half ? 2 * Lb : Lb;
   for (Ib++; s-- > 0; ) {
@@ -14650,12 +14686,19 @@ function rP(i) {
   )
     return;
   let n = t / (ue.beat * i);
-  if (((e.sum += n), (e.worst = Math.max(e.worst, n)), !(e.n < 28))) {
-    if ((e.sum / 20 < 1.025 && e.worst < 1.4) || an <= Za) {
+  // (round 118, from the watches site's V49.74) a trial that plainly fails (13 of its first 14 judged frames over
+  // 1.1 of the beat) is decided at once, by the same rule as at the end of its 20: a near miss is still tried again
+  if (
+    ((e.sum += n),
+    (e.worst = Math.max(e.worst, n)),
+    n > 1.1 && (e.late = (e.late || 0) + 1),
+    !(e.n < 28) || (e.n >= 22 && e.late >= 13))
+  ) {
+    if ((e.sum / (e.n - 8) < 1.025 && e.worst < 1.4) || an <= Za) {
       (e.done = !0), (Y.forceSpeed = null), (Y.appear = e.appear), Ze.lift(), hg();
       return;
     }
-    if (!e.again && e.sum / 20 < 1.25)
+    if (!e.again && e.sum / (e.n - 8) < 1.25)
       return (
         (e.again = !0),
         void Object.assign(e, {
@@ -14663,6 +14706,7 @@ function rP(i) {
           sum: 0,
           worst: 0,
           last: -1,
+          late: 0,
         })
       );
     (e.again = !1),
@@ -14673,6 +14717,7 @@ function rP(i) {
         sum: 0,
         worst: 0,
         last: -1,
+        late: 0,
       });
   }
 }
@@ -14944,7 +14989,11 @@ async function rg() {
       await new Promise((y) => u.push(y));
       continue;
     }
-    for (; Ae && !t(); ) await i();
+    // (round 118) on a phone a picture starts only when the page is quiet, except the open project's own
+    if (Ae && !t() && !n(m[v][0])) {
+      await i();
+      continue;
+    }
     let _ = m[v].shift();
     Ei(_, d(_));
     let T = Wx(_).then(() => void g.delete(T));

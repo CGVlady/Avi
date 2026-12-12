@@ -10,7 +10,8 @@ const app = () => process.env.APP === "app.js" ? js(src("app.js")) : buildSync({
 let page = src("page.html")
   .replace("<script>/*HEAD*/</script>", () => `<script>${js(src("head.js"))}</script>`)
   .replace("<style>/*STYLE*/</style>", () => `<style>${css}</style>`)
-  .replace("<script>/*APP*/</script>", () => `<script>${app()}</script>`);
+  // (round 118) GitHub only: films keep up with the connection (src/abr.js, does nothing on other hosts)
+  .replace("<script>/*APP*/</script>", () => `<script>\n${src("abr.js")}</script>\n<script>${app()}</script>`);
 if (process.env.CONTACT_EMAIL) page = page.split("__CONTACT_EMAIL__").join(process.env.CONTACT_EMAIL);
 mkdirSync(new URL("./dist/", import.meta.url), { recursive: true });
 writeFileSync(new URL("./dist/index.html", import.meta.url), page);
