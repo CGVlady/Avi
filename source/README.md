@@ -30,7 +30,7 @@ card films playing, a project opens and closes, FULL page, theme switch, 0 error
 
 ## Stage 2 (12 Dec 2026): our program apart from the libraries
 
-- `src/site.js` — our code only (~15 300 lines), an ES module that imports `three` (r186.1) and `gsap` 3.15.0
+- `src/parts/*.js` (was `src/site.js`) — our code only (~15 300 lines), an ES module that imports `three` (r186.1) and `gsap` 3.15.0
   (`CustomEase`, `SplitText`) from npm. The library code was told apart from ours by fingerprints of every top-level
   declaration against the libraries' own build (`work/` scripts in the restore notes); the 37 library names our code
   uses are now `THREE.Vector2`, `THREE.ShaderMaterial`, `gsap`, … `node build.mjs` bundles it (esbuild).
@@ -59,6 +59,14 @@ each name is: `NAMES.md`. Local names inside functions are still the minifier's.
 Proof that nothing changed: `tools/alpha.mjs` compares the code before and after naming with every variable replaced by
 its own declaration: 139 347 nodes, the same program. The page built from it passes the smoke test (0 errors).
 
+## Stage 3b (12 Dec 2026): the program in eight files
+
+`src/parts/` holds the program in eight files, in the order of `src/parts/ORDER`:
+`01-boot-pictures-ribbon`, `02-sound-portal`, `03-list-text-page-compositor`, `05-ink-loader-grade`,
+`06-veil-renderer-theme`, `07-transitions-film`, `08-input-loop-regulator` (+ `00-imports`). They are one program in one
+scope, as the original was after bundling: `build.mjs` joins them in that order and bundles the libraries. Checked: the
+page built from the eight files is byte-for-byte the page built from the one file.
+
 ## Next stages
-3. Split `src/site.js` into modules by its eight parts; name the local variables of the main classes.
+3. Name the local variables inside the main classes and functions (still the minifier's); real ES modules with imports where the shared state allows.
 5. Keep it in a private repository from then on.
