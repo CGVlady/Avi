@@ -114,7 +114,7 @@ Each top-level name of `src/site.js`, the minifier's name it replaced, and what 
 | `damp` | `st` | frame-rate independent damping factor |
 | `dampedStep` | `cd` | damped oscillator step response |
 | `dashStyle` | `yd` | line width and glow of dashed ring drawing |
-| `DEBUG_GL` | `Zs` | debug flag: shader error checks, eager warm-up, intro forced |
+| `QA` | `Zs` | test mode (`?qa` on the beta; always false on the main site): shader error checks, eager warm-up, intro forced, frames stepped by the tests (was `DEBUG_GL`) |
 | `decodeForce` | `wm` | src to function forcing a waiting picture to go on |
 | `decodeGates` | `Gx` | decodeGates: src to promise that settles when the picture's turn started |
 | `DEEPEN_STILL_GAIN` | `yC` | extra dent depth when print is still (FULL page) |
@@ -689,3 +689,25 @@ Each top-level name of `src/site.js`, the minifier's name it replaced, and what 
 | `wipeCapture` | `qe` | targets and state for the theme/language wipe (old frames) |
 | `wobble` | `Yg` | damped sine wobble over 0..1 |
 | `WORLD_PER_DESIGN_PX` | `iy` | world units per design pixel |
+
+## Beta only (stage 5)
+
+These names are in the code only behind `__BETA__`. They were taken from the live beta, which used its own minifier names.
+
+| name | live beta | what |
+|---|---|---|
+| `REPORT_CAPS` | `uv` | most notes and errors a visit report keeps |
+| `REPORT_FLUSH_S` | `yw` | seconds between writes of the visit report |
+| `VisitReport` | `_h` | the visit report: frames late per section, notes, errors, written to the beta artifact's database |
+| `probeRafMs`, `probeEventMs`, `probeTimerMs` | `ip`, `sp`, `rp` | ms spent in rAF callbacks, event listeners, timers since the last frame |
+| `probeWorstEventMs`, `probeWorstEvent` | `ap`, `op` | the slowest event listener since the last frame, and which one |
+| `eventLabel` | `_w` | "type #id" of an event, for the probe |
+| `makeFrameProbe` | `dv` | the frame probe: bars of the last 180 frames, late frames with what took the time, the bench notes |
+| `betaPanel` | `b1` | the BETA toolbar |
+| `sectionLabel` | `UP` | what the report files a frame under (veil, state, drive, full phase, film, sliding, resolution) |
+| `bench` | `no` | the bench's state (hands-off timing of each variant, 4 s each) |
+| `BENCH_STEPS` | `fa` | the variants the bench times: as it is, sound off, no lens, no dent, res 1.0, bare |
+| `benchDprSaved` | `Kc` | the resolution kept while the bench runs at 1.0 |
+| `benchApply` | `og` | puts a bench variant on |
+| `benchStep` | `BP` | the bench, each frame |
+| `probeFrame` | `HP` | hands a drawn frame to the probe and the bench |

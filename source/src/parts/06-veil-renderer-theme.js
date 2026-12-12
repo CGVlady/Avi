@@ -41,6 +41,42 @@ function setFlipLabel(i, e) {
       }),
   );
 }
+// ---- beta only: the BETA toolbar (variants the owner can switch)
+function betaPanel(i) {
+  let e = document.createElement("div");
+  (e.id = "beta"), e.setAttribute("role", "toolbar"), e.setAttribute("aria-label", "Beta variants");
+  let t = document.createElement("span");
+  (t.className = "beta-tag"), (t.textContent = "BETA"), e.appendChild(t);
+  for (let [n, s] of Object.entries(i)) {
+    let r = document.createElement("div");
+    r.className = "beta-group";
+    let a = document.createElement("span");
+    (a.className = "beta-name"), (a.textContent = s.label), r.appendChild(a);
+    let o = s.kept !== !1,
+      l = s.initial;
+    try {
+      o ? (l = localStorage.getItem(`holm-beta-${n}`) ?? s.initial) : localStorage.removeItem(`holm-beta-${n}`);
+    } catch {}
+    let c = [],
+      h = (u, f = !0) => {
+        f && s.set(u), c.forEach((d) => d.setAttribute("aria-pressed", String(d.dataset.v === u)));
+        try {
+          o && localStorage.setItem(`holm-beta-${n}`, u);
+        } catch {}
+      };
+    for (let [u, f] of s.values) {
+      let d = document.createElement("button");
+      (d.type = "button"),
+        (d.dataset.v = u),
+        (d.textContent = f),
+        d.addEventListener("click", () => h(u)),
+        r.appendChild(d),
+        c.push(d);
+    }
+    e.appendChild(r), h(s.values.some(([u]) => u === l) ? l : s.initial, o);
+  }
+  document.body.appendChild(e);
+}
 var ORB_RISE_TIME = 0.9,
   ORB_RADIUS_PER_MIN_SIDE = 0.12,
   ORB_RADIUS_MIN = 44,
@@ -477,8 +513,8 @@ var REVEAL_CELL_PX = 2,
 var queryOne = (i) => document.querySelector(i);
 setLanguage(language);
 translateDom();
-var DEBUG_GL = !1,
-  report = null,
+var QA = __BETA__ && /[?&]qa\b/.test(location.search),
+  report = __BETA__ ? new VisitReport(__BUILD__) : null,
   renderer = (() => {
     try {
       return new THREE.WebGLRenderer({
@@ -499,7 +535,7 @@ var DEBUG_GL = !1,
     }
   })();
 renderer.autoClear = !1;
-renderer.debug.checkShaderErrors = DEBUG_GL;
+renderer.debug.checkShaderErrors = QA;
 renderer.capabilities.getMaxAnisotropy();
 var screenPixels = Math.max(1, window.innerWidth * window.innerHeight || screen.width * screen.height),
   dprForPixelBudget = (i) => Math.max(1, Math.floor(Math.sqrt(i / screenPixels) * 4) / 4),
@@ -509,7 +545,7 @@ var screenPixels = Math.max(1, window.innerWidth * window.innerHeight || screen.
   dprMax = COARSE ? Math.min(dprDevice, 1.75, dprForPixelBudget(24e5)) : dprDevice,
   DPR_STORAGE_KEY = "holm-dpr-105",
   dprRemembered = 0;
-if (COARSE && !DEBUG_GL)
+if (COARSE && !QA)
   try {
     let i = parseFloat(localStorage.getItem(DPR_STORAGE_KEY) || "");
     i >= dprMin && i <= dprMax && ((dprRemembered = i), (dprMax = Math.min(dprMax, i + 0.25))),
@@ -636,14 +672,14 @@ var sceneTarget = new THREE.WebGLRenderTarget(4, 4, {
   currentCompositeTarget = () => (listOpen ? compositeTargetPlain : compositeTarget),
   warmedUp = !1,
   veilFrames = 0,
-  picturesSettled = !COARSE || DEBUG_GL,
+  picturesSettled = !COARSE || QA,
   picturesAllReady = () => !1,
   pictureWaitSeconds = 0,
   ribbon = new RibbonScene(
     renderer,
     () =>
       void warmUpAll().then(() => {
-        (warmedUp = !0), picturesSettled || loadPictures(), DEBUG_GL && unveil();
+        (warmedUp = !0), picturesSettled || loadPictures(), QA && unveil();
       }),
   ),
   nextFrame = () => new Promise((i) => requestAnimationFrame(() => i()));
@@ -718,7 +754,7 @@ var list = new FullListView(
   pageTurning = !1,
   compositor = new PortalPass(sceneTarget.texture, list.rt.texture),
   press = new PageCompositor(renderer, COARSE),
-  introEnabled = !REDUCED && (!DEBUG_GL || /[?&]intro\b/.test(location.search)),
+  introEnabled = !REDUCED && (!QA || /[?&]intro\b/.test(location.search)),
   introInkHidden = introEnabled && COARSE;
 introInkHidden && (press.inkIn = 0);
 var themeWipe = new Grade(renderer),
@@ -980,6 +1016,11 @@ function markStop(i) {
   requestAnimationFrame(n);
 }
 soundtrack.onStart = () => markStop("music");
+if (__BETA__)
+  soundtrack.onWoke = (i, e) => {
+    frameProbe?.mark(`woke ${Math.round(i)}+${Math.round(e)}ms`),
+      report?.note("woke", i + e, `${Math.round(i)}+${Math.round(e)}`);
+  };
 var THEME_COLOURS = {
     dark: BACKGROUND.light ? [0.02, 0.02, 0.02] : BACKGROUND.rgb,
     light: [1, 1, 1],

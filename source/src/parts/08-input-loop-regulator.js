@@ -1309,7 +1309,7 @@ var cadence = {
   },
   MAX_RATIO_UPS = COARSE ? 0 : 2,
   trial = {
-    done: !COARSE || DEBUG_GL,
+    done: !COARSE || QA,
     n: 0,
     sum: 0,
     worst: 0,
@@ -1380,7 +1380,7 @@ var restDpr = () => dprRemembered || Math.min(dprMax, 1.5),
   displayLooksCapped = () =>
     frameGaps.length < 20 ? !1 : [...frameGaps].sort((e, t) => e - t)[Math.floor(frameGaps.length * 0.2)] > 1.6 / 60;
 function cadenceStep(i, e) {
-  if (DEBUG_GL || !unveiled || !veil.hidden || cadence.held) return;
+  if (QA || !unveiled || !veil.hidden || cadence.held || (__BETA__ && bench.on)) return;
   if (cadence.wait > 0) return void (cadence.wait -= Math.min(i, 0.1));
   if (cadence.skip > 0) return void cadence.skip--;
   let t = i / (cadence.beat * e);
@@ -1572,7 +1572,7 @@ function loaderStep(i) {
 var unveilRetryQueued = !1;
 function tryUnveil() {
   if (!unveiled) {
-    if (DEBUG_GL) return unveil();
+    if (QA) return unveil();
     if (frameGaps.length < 20) {
       unveilRetryQueued ||
         ((unveilRetryQueued = !0),
@@ -1817,6 +1817,9 @@ function watchCapRecovery(i) {
         sum: 0,
       }));
 }
+// ---- beta only: what the report files each frame under
+var sectionLabel = () =>
+  `${unveiled ? "" : "veil "}${state}${driveTag ? " " + driveTag : ""}${landscape.phase ? " full-" + landscape.phase : ""}${activeFilm() ? " film" : ""}${pageTurning ? " sliding" : ""} @${dprMax}`;
 function frame(i, e) {
   if (
     (i > 0 &&
@@ -1835,6 +1838,7 @@ function frame(i, e) {
     themeWipe.step(i),
     veil.hidden || ((orbBand.progress = loadShown), orbBand.step(i)),
     veilOrb && (veilOrb.update(i, themeWipe.wipe), (veilOrb.done || veil.hidden) && (veilOrb.free(), (veilOrb = null))),
+    __BETA__ && benchStep(i),
     updateSoundBars(i),
     !isDriving())
   ) {
@@ -1915,18 +1919,25 @@ function frame(i, e) {
     f = u || themeWipe.wipe < 1;
   (idle.x = cursor.tx), (idle.y = cursor.ty), (idle.t = f ? 0 : idle.t + i), (idle.dt += (i - idle.dt) * 0.05);
   let d = cadence.half || (COARSE && idle.dt < 1 / 100);
-  if (!e || (!DEBUG_GL && (d || idle.t > 2.5) && (idle.skip = !idle.skip))) {
+  if (!e || (!QA && (d || idle.t > 2.5) && (idle.skip = !idle.skip))) {
     uiInk.update(now);
     for (let x of sheetSlots) x.ink.pump();
     return;
   }
   if (
-    (f && cadence.was && themeWipe.wipe >= 1 && cadenceStep(now - cadence.last, d ? 2 : 1),
+    (__BETA__ &&
+      (probeFrame(d || idle.t > 2.5 ? 2 : 1, !f && !cadence.was, regulator.on ? regulator.k : 0),
+      report?.frame(now, sectionLabel, d || idle.t > 2.5 ? cadence.beat : 0)),
+    f && cadence.was && themeWipe.wipe >= 1 && cadenceStep(now - cadence.last, d ? 2 : 1),
     (cadence.was = f),
     (cadence.last = now),
     !warmedUp)
   ) {
     renderer.setRenderTarget(null), renderer.setClearColor(ribbon.bg, 1), renderer.clear(), (lastFrameDrew = !1);
+    return;
+  }
+  if (__BETA__ && bench.on && BENCH_STEPS[bench.i] === "bare") {
+    renderer.setRenderTarget(null), renderer.clear();
     return;
   }
   if (
@@ -2069,24 +2080,340 @@ function frame(i, e) {
     themeWipe.render(i);
 }
 var frameProbe = null;
-setState("featured");
-gsap.ticker.add((i, e) => {
-  let t = Math.min(Math.max(e / 1e3, 0), 0.05);
-  if (regulator.on) {
-    (regulator.owed += cadence.beat - t), (t = cadence.beat), frame(t, !0);
+// ---- beta only: the bench (hands-off timing of each variant, 4 s each)
+var bench = {
+    want: !1,
+    on: !1,
+    i: 0,
+    t: 0,
+    n: 0,
+    sum: 0,
+    late: 0,
+    main: 0,
+    stalls: 0,
+    res: [],
+    last: 0,
+  },
+  BENCH_STEPS = ["as it is", "sound off", "no lens", "no dent", "res 1.0", "bare"],
+  benchDprSaved = 0,
+  benchApply = (i) => {
+    soundtrack.benchOff(BENCH_STEPS[i] === "sound off"),
+      (themeWipe.glowOff = themeWipe.lensOff = BENCH_STEPS[i] === "no lens");
+    let e = BENCH_STEPS[i] === "res 1.0";
+    e !== !!benchDprSaved &&
+      (e ? ([benchDprSaved, dprMax] = [dprMax, dprMin]) : ([dprMax, benchDprSaved] = [benchDprSaved, 0]),
+      resizeRenderTargets());
+  };
+function benchStep(i) {
+  let e = bench;
+  if (
+    (e.want && unveiled && veil.hidden && state === "featured" && !isDriving() && !cadence.held
+      ? (Object.assign(e, {
+          want: !1,
+          on: !0,
+          i: 0,
+          t: 0,
+          n: 0,
+          sum: 0,
+          late: 0,
+          main: 0,
+          stalls: 0,
+          res: [],
+          last: 0,
+        }),
+        benchApply(0),
+        frameProbe?.note([`bench: hands off, ${BENCH_STEPS.length * 4} s`]))
+      : e.want &&
+        frameProbe?.note([
+          cadence.held ? "bench: tap the page once, then wait" : "bench: waiting for the band at rest",
+        ]),
+    !e.on ||
+      ((e.t += i),
+      (ribbon.forceSpeed = 0.7 * Math.sin(now * 2.1)),
+      ribbon.drive(-i * ribbon.pitch * 1.2),
+      BENCH_STEPS[e.i] === "no dent"
+        ? press.lift()
+        : press.feign(W * (0.5 + 0.12 * Math.sin(now * 1.3)), H4 * (0.5 + 0.3 * Math.sin(now * 6.5))),
+      e.t < 4))
+  )
     return;
+  let t = Math.max(1, e.n);
+  if (
+    (e.res.push(
+      `${BENCH_STEPS[e.i]}: ${((1e3 * e.sum) / t).toFixed(1)} ms late ${Math.round((100 * e.late) / t)}% main ${e.main.toFixed(0)}${e.stalls ? ` (${e.stalls}x>20)` : ""}`,
+    ),
+    frameProbe?.note([
+      `bench at res ${(benchDprSaved || dprMax).toFixed(2)}, screen ${Math.round(1 / cadence.beat)} Hz`,
+      ...e.res,
+    ]),
+    Object.assign(e, {
+      i: e.i + 1,
+      t: 0,
+      n: 0,
+      sum: 0,
+      late: 0,
+      main: 0,
+      stalls: 0,
+      last: 0,
+    }),
+    e.i < BENCH_STEPS.length)
+  )
+    return benchApply(e.i);
+  (e.on = !1), benchApply(0), (ribbon.forceSpeed = null), press.lift();
+}
+function probeFrame(i, e, t) {
+  let n = frameProbe ? frameProbe.drawn(i, e, t) : -1,
+    s = bench;
+  if (!s.on) return;
+  let r = performance.now() / 1e3,
+    a = s.last ? r - s.last : 0;
+  (s.last = r),
+    s.t > 0.5 &&
+      a > 0 &&
+      (s.n++,
+      (s.sum += a),
+      a > cadence.beat * i * 1.5 && s.late++,
+      (s.main = Math.max(s.main, n)),
+      n > 20 && s.stalls++);
+}
+setState("featured");
+if (__BETA__)
+  betaPanel({
+    feel: {
+      label: "Paper",
+      values: [
+        ["soft", "Soft"],
+        ["medium", "Medium"],
+        ["deep", "Deep"],
+      ],
+      initial: "medium",
+      set: (i) => press.setFeel(i),
+    },
+    background: {
+      label: "Page",
+      values: [
+        ["white", "White"],
+        ["black", "Black"],
+      ],
+      initial: isLight ? "white" : "black",
+      set: (i) => setTheme(i === "white"),
+      kept: !1,
+    },
+    tempo: {
+      label: "Tempo",
+      values: [
+        ["calm", "Calm"],
+        ["reference", "Reference"],
+      ],
+      initial: "calm",
+      set: (i) => (durationScale = i === "reference" ? 0.55 : 1),
+    },
+    tongue: {
+      label: "Language",
+      values: [
+        ["emboss", "Emboss"],
+        ["water", "Water"],
+        ["dent", "Dent"],
+        ["relief", "Relief"],
+        ["matte", "Matte"],
+        ["neon", "Neon"],
+        ["band", "Band"],
+      ],
+      initial: themeWipe.tongueNow,
+      set: (i) => {
+        let e = themeWipe.tongue(i);
+        e && compileShaderVariants(renderer, compositeTarget, [], [e]);
+      },
+    },
+    probe: {
+      label: "Frames",
+      values: [
+        ["on", "On"],
+        ["off", "Off"],
+        ["bench", "Bench"],
+      ],
+      initial: "on",
+      set: (i) => {
+        document.documentElement.classList.toggle("probe-off", i === "off"),
+          frameProbe?.pause(i === "off"),
+          i === "bench" &&
+            document.getElementById("beta") &&
+            ((bench.want = !0),
+            setTimeout(() => {
+              try {
+                localStorage.setItem("holm-beta-probe", "on");
+              } catch {}
+            }));
+      },
+    },
+  });
+// QA (beta with ?qa): the tests step the frames themselves through window.__holm.advance; else the clock drives them
+if (__BETA__ && QA) {
+  let i = gsap.globalTimeline;
+  i.pause(),
+    (window.__holm = {
+      ready: () => unveiled,
+      cardFilms: () =>
+        cardFilms
+          .map((e, t) =>
+            e
+              ? {
+                  i: t,
+                  t: +e.video.currentTime.toFixed(2),
+                  paused: e.video.paused,
+                  rs: e.video.readyState,
+                  tex: !!e.tex,
+                }
+              : null,
+          )
+          .filter(Boolean),
+      film0: () => sheet.film0?.slug ?? null,
+      tongue: (e) => void themeWipe.tongue(e),
+      ring: () => ({
+        r: compositorState.r,
+        blob: compositorState.blob,
+        c: compositorState.c,
+      }),
+      wipe: () => ({
+        kept: wipeCapture.kept,
+        now: wipeCapture.nowKept,
+        frozen: wipeCapture.frozen,
+        draws: renderCount,
+      }),
+      advance(e) {
+        let t = Math.max(1, Math.round(e * 60));
+        for (let n = 0; n < t; n++) {
+          i.totalTime(i.totalTime() + 1 / 60);
+          for (let s of document.getAnimations()) {
+            if (s.playState === "finished") continue;
+            s.pause();
+            let r = (Number(s.currentTime) || 0) + 1e3 / 60,
+              a = Number(s.effect?.getComputedTiming().endTime ?? 1 / 0);
+            r >= a ? s.finish() : (s.currentTime = r);
+          }
+          frame(1 / 60, n === t - 1);
+        }
+        for (let n of document.getAnimations()) n.playState === "running" && n.pause();
+      },
+      state: () => state,
+      busy: isDriving,
+      perf: () => cadence,
+      tune(e) {
+        let t = !1;
+        for (let n of Object.keys(e))
+          n in RIBBON
+            ? ((RIBBON[n] = e[n]), (t = !0))
+            : n === "fov"
+              ? ((ribbon.camera.fov = e[n]), (t = !0))
+              : n === "white" && (ribbon.measureWhite = e[n]);
+        return (
+          t && applySize(!0),
+          {
+            ...RIBBON,
+            fov: ribbon.camera.fov,
+          }
+        );
+      },
+      speed: (e) => (ribbon.forceSpeed = e),
+      passes: {
+        press: press,
+        grade: themeWipe,
+        ink: uiInk,
+      },
+      ribbon: ribbon,
+      sheet: sheet,
+      page: () => sheet,
+      orb: () => veilOrb,
+      band: () => orbBand,
+      sound: soundtrack,
+      resizeNow: applySize,
+    });
+}
+else {
+  if (__BETA__) {
+    window.__holm = {
+      state: () => state,
+      busy: isDriving,
+      ready: () => unveiled,
+      pace: () => ({
+        half: cadence.half,
+        halfFor: cadence.halfFor,
+        lite: themeWipe.lite,
+        dpr: dprMax,
+        least: dprMin,
+      }),
+      cardFilms: () =>
+        cardFilms.flatMap((i, e) =>
+          i
+            ? [
+                {
+                  i: e,
+                  paused: i.video.paused,
+                  tex: !!i.tex,
+                  sent: i.tex?.version ?? 0,
+                },
+              ]
+            : [],
+        ),
+      half: () =>
+        void Object.assign(cadence, {
+          half: !0,
+          halfAt: now,
+          halfFor: 1e9,
+        }),
+    };
+    frameProbe = makeFrameProbe(
+      () => dprMax,
+      () => allInks.reduce((i, e) => i + e.sent.px, 0),
+      () => cadence.held,
+      () => !unveiled,
+    );
+    /[?&]probe\b/.test(location.search) &&
+      Object.assign(window.__holm, {
+        printed: () => [...pagePrints.values()].filter((i) => i.key === printKey()).length,
+        ribbon: ribbon,
+        ink: uiInk,
+        inks: allInks,
+        press: press,
+        grade: themeWipe,
+        renderer: renderer,
+        sound: soundtrack,
+        sheet: () => sheet,
+        dpr: () => dprMax,
+        veil: () => veil.hidden,
+        bench: () => bench,
+        between: () => ({
+          ...regulator,
+          held: cadence.held,
+        }),
+        trial: () => ({
+          ...trial,
+          gaps: frameGaps.length,
+          held: cadence.held,
+          heldBack: displayLooksCapped(),
+          booted: unveiled,
+          dpr: dprMax,
+        }),
+      });
   }
-  let n = performance.now();
-  (regulator.gap = regulator.raf ? (n - regulator.raf) / 1e3 : 0),
-    (regulator.raf = n),
-    recordFrameGap(regulator.gap),
-    watchCapRecovery(regulator.gap),
-    frameProbe?.raf();
-  for (let a = 0; a < MAX_TIMER_FRAMES; a++) clearTimeout(regulator.timers[a]);
-  let s = Math.round(regulator.gap / cadence.beat),
-    r = regulator.drawn > 0 && regulator.drawn >= s;
-  (regulator.drawn = 0),
-    r ? (regulator.owed -= t) : ((t = Math.max(0, t - regulator.owed)), (regulator.owed = 0), frame(t, !0)),
-    cadence.held && n >= regulator.off && scheduleTimerFrames(n);
-});
+  gsap.ticker.add((i, e) => {
+    let t = Math.min(Math.max(e / 1e3, 0), 0.05);
+    if (regulator.on) {
+      (regulator.owed += cadence.beat - t), (t = cadence.beat), frame(t, !0);
+      return;
+    }
+    let n = performance.now();
+    (regulator.gap = regulator.raf ? (n - regulator.raf) / 1e3 : 0),
+      (regulator.raf = n),
+      recordFrameGap(regulator.gap),
+      watchCapRecovery(regulator.gap),
+      frameProbe?.raf();
+    for (let a = 0; a < MAX_TIMER_FRAMES; a++) clearTimeout(regulator.timers[a]);
+    let s = Math.round(regulator.gap / cadence.beat),
+      r = regulator.drawn > 0 && regulator.drawn >= s;
+    (regulator.drawn = 0),
+      r ? (regulator.owed -= t) : ((t = Math.max(0, t - regulator.owed)), (regulator.owed = 0), frame(t, !0)),
+      cadence.held && n >= regulator.off && scheduleTimerFrames(n);
+  });
+}
 soundtrack.listen();

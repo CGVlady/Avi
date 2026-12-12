@@ -26,7 +26,7 @@ queryOne("#ui-light").addEventListener("click", (i) => switchTheme(!0, i.current
 themeButton.addEventListener("click", () => switchTheme(!isLight, themeButton));
 queryOne("#stage").addEventListener("focus", () => (ribbon.focused = !0));
 queryOne("#stage").addEventListener("blur", () => (ribbon.focused = !1));
-ribbon.syncPick = DEBUG_GL;
+ribbon.syncPick = QA;
 var state = "featured",
   ribbonLive = !0,
   frozenTime = 0,

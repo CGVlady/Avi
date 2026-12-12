@@ -1,4 +1,4 @@
-# VLADYONE portfolio — restored source (stage 1)
+# VLADYONE portfolio — restored source
 
 The original TypeScript project (`holmchrome-site`) lived only on the session's cloud machine with a local git and was
 lost when that machine was replaced (between 19 and 27 Nov 2026). No archive or copy was found (this machine, GitHub,
@@ -13,7 +13,7 @@ Google Drive, Notion). This folder rebuilds the source from the published page o
 - `src/app.js` — the whole program, made readable (prettier): our code, three.js r186.1 and GSAP 3.15.0 in one file.
   The shaders inside are exact, with every comment. JS names are the minifier's (short); logic, numbers and strings
   are exact.
-- `build.mjs` — `node build.mjs` writes `dist/index.html` (esbuild minify). The contact address is not kept in the
+- `build.mjs` — `node build.mjs` writes `dist/index.html` (esbuild minify); `BETA=1 node build.mjs` writes the beta, `dist-beta/index.html` (stage 5). The contact address is not kept in the
   source: set `CONTACT_EMAIL=… node build.mjs` for a page to publish; without it a placeholder stays.
 
 Checked: the rebuilt page passes the same smoke test as the live site (Android and computer emulation: opens, 5 of 5
@@ -66,6 +66,48 @@ its own declaration: 139 347 nodes, the same program. The page built from it pas
 `06-veil-renderer-theme`, `07-transitions-film`, `08-input-loop-regulator` (+ `00-imports`). They are one program in one
 scope, as the original was after bundling: `build.mjs` joins them in that order and bundles the libraries. Checked: the
 page built from the eight files is byte-for-byte the page built from the one file.
+
+## Stage 5 (12 Dec 2026): strict mode, the live order, and the beta from the same source
+
+Two independent checks (a second reviewer with its own tools, and `tools/stmtcmp.mjs`) compared the page built from
+this source with the live one statement by statement. They found one real difference, now fixed: **strict mode**. The
+live program starts with `"use strict"`; esbuild drops it when it bundles modules into one function, so `build.mjs` puts it
+back. Also matched to the live page: SplitText is loaded before CustomEase, and `src/early.js` (black box, easing,
+device flags, the beta's probe) is imported first so it runs before three.js and GSAP, as it did live.
+
+**The beta** is built from the same source: `BETA=1 node build.mjs` writes `dist-beta/index.html` (the GitHub beta at
+`/Avi/beta/`, the page inside the artifact-style shell of `src/page-beta.html`). The beta-only code was taken from the
+live beta page itself, with its names mapped to ours through the 742 statements the two builds share
+(`tools/betamap.mjs`, `tools/betarename.mjs`, `tools/insert-beta.py`). It stays behind `__BETA__`, a build constant:
+- `VisitReport`: the visit report, written to the beta artifact's database (collection `visits`). The label is
+  `BUILD_LABEL`, or `beta` + `git describe`.
+- the frame probe: the wrappers that count time in rAF, events and timers (they must be in place before GSAP wakes its
+  ticker while loading); `makeFrameProbe`, the strip of frame bars at the top left; `probeFrame`; `sectionLabel`.
+- the bench: `bench`, `BENCH_STEPS`, `benchStep`.
+- the BETA toolbar (`betaPanel`: Paper, Page, Tempo, Language, Frames) and `window.__holm`.
+- `QA` (`?qa` on the beta). The tests step the frames themselves through `window.__holm.advance`. On the main site
+  `QA` is always false; it was named `DEBUG_GL` before.
+
+With `__BETA__` false, esbuild leaves all of it out.
+
+Checked:
+- **Main.** Built before and after the beta code went in, it is the same program (`SPLIT=1 tools/alpha.mjs`: 377 568
+  nodes). Against the live main page (`tools/stmtcmp.mjs`), 1 961 of 1 961 aligned statements are identical. The only
+  other difference is the picture loader, which was patched by hand on the live page; read line by line, it is the same
+  except for `(e && e.name || "")` vs `(e?.name || "")`, which give the same text for every value.
+- **Beta.** Against the live beta, 1 982 of 1 982 aligned statements are identical, with the same loader difference.
+- **Page.** The markup, `abr.js` and the beta's shell are byte for byte the live ones. The head script is the same
+  program. The CSS differs only by the line breaks inside `<style>`.
+- **The second reviewer** got the same results: main 1 961/1 962 units, beta 1 980/1 981, with the same names, literals
+  and globals.
+- **Order.** Still different from live: 36 of our statements ran between three.js and GSAP on the live page and now
+  run after GSAP. They only declare functions and data and read settings, with nothing the libraries touch while
+  loading, so the move cannot be seen.
+
+`tools/stmtcmp.mjs` aligns the top-level statements of two builds by their shape. It then compares each pair with
+variables replaced by their declarations and prints what differs. `tools/reorder.mjs` puts the live program's library
+code where this build puts it. Both read the minified page script. For them, "var a, b" is the same as "var a; var b",
+"x => void e" the same as "x => { e }", and "if ((a, b)) S" the same as "a; if (b) S".
 
 ## Next stages
 3. Name the local variables inside the main classes and functions (still the minifier's); real ES modules with imports where the shared state allows.
