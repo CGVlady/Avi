@@ -31,6 +31,14 @@ function init(cfg) {
   try { new MutationObserver(() => { const v = document.documentElement.classList.contains('veiled'); if (A.wasVeiled && !v && A.unveilT === undefined) A.unveilT = A.clock ? A.clock.T : performance.now(); if (v) A.wasVeiled = true }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }) } catch {}
   // --- GSAP's root timeline (the library is not on window): caught when its constructor sets smoothChildTiming
   Object.defineProperty(Object.prototype, 'smoothChildTiming', { configurable: true, enumerable: false, get() { return undefined }, set(v) { Object.defineProperty(this, 'smoothChildTiming', { value: v, writable: true, enumerable: true, configurable: true }); if (!A.root && this.vars && this.vars.id === 'root') { A.root = this; delete Object.prototype.smoothChildTiming } } });
+  // --- image decodes (img.decode, createImageBitmap) finish in real time; the harness waits for them before it moves
+  // the clock on, so a slow, busy machine does not make a picture (and with it the veil's lift) land a frame later
+  // (one that has not settled in 15 s of real time is no longer waited for)
+  A.pend = new Map(); let pendId = 0; const rnow = Date.now.bind(Date); // the real clock, kept before the harness takes Date over
+  A.pending = () => { const t = rnow(); let n = 0; for (const t0 of A.pend.values()) if (t - t0 < 15000) n++; return n };
+  { const track = (p) => { const id = ++pendId; A.pend.set(id, rnow()); const done = () => { A.pend.delete(id) }; p.then(done, done); return p };
+    const dec = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { return track(dec.call(this)) };
+    const cib = window.createImageBitmap; if (cib) window.createImageBitmap = function () { return track(cib.apply(this, arguments)) } }
   // --- WebGL hooks
   for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!C) continue; const P = C.prototype;
@@ -147,6 +155,7 @@ function snapInPage() {
   const quiet = async () => {
     const t0 = Date.now();
     while (inflightNM > 0 && Date.now() - t0 < 4000) await sleep(20);
+    for (let i = 0; i < 400; i++) { const n = await page.evaluate(() => window.__ab.pending()).catch(() => 0); if (!n) break; await sleep(25) }
     for (let i = 0; i < 60; i++) { const busy = await page.evaluate(() => { const A = window.__ab; return [...new Set([...A.vids, ...document.querySelectorAll('video')])].some((v) => !v.paused && !v.error && (v.currentSrc || v.querySelector('source')) && v.readyState < 3) }).catch(() => false); if (!busy) break; await sleep(50) }
     await sleep(25);
   };
