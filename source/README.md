@@ -97,7 +97,7 @@ Checked:
   except for `(e && e.name || "")` vs `(e?.name || "")`, which give the same text for every value.
 - **Beta.** Against the live beta, 1 982 of 1 982 aligned statements are identical, with the same loader difference.
 - **Page.** The markup, `abr.js` and the beta's shell are byte for byte the live ones. The head script is the same
-  program. The CSS differs only by the line breaks inside `<style>`.
+  program. The CSS is the same; since `9b5529c` the line breaks around it are the live ones too (see Stage 7).
 - **The second reviewer** got the same results: main 1 961/1 962 units, beta 1 980/1 981, with the same names, literals
   and globals.
 - **Order.** Still different from live: 36 of our statements ran between three.js and GSAP on the live page and now
@@ -113,7 +113,8 @@ code where this build puts it. Both read the minified page script. For them, "va
 
 The pages built from this source are published next to the live ones, to compare side by side:
 - `https://cgvlady.github.io/Avi/test/`: main, from `dist/index.html`;
-- `https://cgvlady.github.io/Avi/test/beta/`: beta, from `dist-beta/index.html` (`BUILD_LABEL="beta source bf02f53"`).
+- `https://cgvlady.github.io/Avi/test/beta/`: beta, from `dist-beta/index.html` (`BUILD_LABEL="beta source 9b5529c"`; it was
+  `bf02f53` until Stage 7).
 
 `tools/publish-test.mjs` writes them. Each is the built page plus three things only: `<base href="/Avi/">` (main only;
 the beta shell already has it), `<meta name="robots" content="noindex">`, and the contact address in place of
@@ -136,14 +137,15 @@ showed any effect.
 **Full code check of the published pages.** The files were downloaded from GitHub and the address was redacted.
 - Without the three inserts, `/Avi/test/` is `dist/index.html` byte for byte and `/Avi/test/beta/` is
   `dist-beta/index.html`. `/Avi/` and `/Avi/beta/` are the live copies every earlier check used.
-- Markup: identical. CSS: the same rules; only the line breaks after `<style>` and before `</style>` differ.
+- Markup: identical. CSS: the same rules; only the line breaks after `<style>` and before `</style>` differed. Stage 7
+  made them the live ones.
   `abr.js` is identical. The head script is the same program (`SPLIT=1 tools/alpha.mjs`: 140 of 140 nodes).
 - Program, three.js and GSAP included (`tools/reorder.mjs` with `EARLY=1`, then `tools/stmtcmp.mjs`): all 1 962
   statements of the main page are identical. This is after the one known rewrite in the live loader,
   `(e && e.name || "")` → `(e?.name || "")`, is normalized; the two give the same text for every value. The only things
   left are 5 empty `;` statements.
 - Beta: 1 982 statements are identical. The one that differs holds the build label: live `beta r114-46-g536571f-dirty`,
-  test `beta source bf02f53`.
+  test `beta source bf02f53` (now `beta source 9b5529c`).
 - Literals (`tools/literals.mjs`, every string, number and regex, the 87 shader-bearing strings included): main 3 292
   distinct, 0 differ; beta 3 420 distinct, only the label differs. Both programs start with `"use strict"`.
 - Size: 1 027 768 vs 1 035 847 bytes. Over the network (gzip, as GitHub serves it) that is 316 280 vs 317 416 bytes.

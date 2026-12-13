@@ -5,7 +5,7 @@
 #   test: test/index.html and test/beta/index.html (https://cgvlady.github.io/Avi/test/, built from source/)
 # The contact address is replaced by __CONTACT_EMAIL__ on both sides (it is checked on its own, see README), so no
 # result file holds it. Then the two servers start: live on 8731, test on 8732.
-# usage: bash setup.sh <work dir> [repo root]
+# usage: bash setup.sh <work dir> [repo root]      (NOSERVE=1: the roots only, the running servers are left alone)
 set -euo pipefail
 W=$(realpath -m "$1"); R=$(realpath "${2:-$(dirname "$0")/../../..}"); HERE=$(dirname "$(realpath "$0")")
 mkdir -p "$W/roots/live/Avi/beta" "$W/roots/test/Avi/beta" "$W/out"
@@ -15,6 +15,7 @@ redact "$R/beta/index.html" "$W/roots/live/Avi/beta/index.html"
 redact "$R/test/index.html" "$W/roots/test/Avi/index.html"
 redact "$R/test/beta/index.html" "$W/roots/test/Avi/beta/index.html"
 for side in live test; do for d in photos videos music; do ln -sfn "$R/$d" "$W/roots/$side/Avi/$d"; done; done
+[ -n "${NOSERVE:-}" ] && { echo "roots ready in $W/roots (servers not touched)"; exit 0; }
 pkill -f "verify/server.cjs" 2>/dev/null || true
 (node "$HERE/server.cjs" "$W/roots/live" 8731 > "$W/server-live.log" 2>&1 &)
 (node "$HERE/server.cjs" "$W/roots/test" 8732 > "$W/server-test.log" 2>&1 &)
