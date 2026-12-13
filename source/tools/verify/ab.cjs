@@ -1,6 +1,6 @@
 // A/B harness: one visit of one page on one device, in real or frozen time (written by the third reviewer, stage 6).
 // usage: node ab.cjs <side live|test> <dev desk|android|iphone> <mode real|frozen> <tag>
-//          [reduced] [flow=main|core|film|lose|none] [seed=returning] [scheme=dark|light] [hash=slug] [path=beta/] [dsf=2] [novideo]
+//          [reduced] [flow=main|core|film|lose|none] [seed=returning] [scheme=dark|light] [hash=slug] [path=beta/] [dsf=2] [novideo] [unilog]
 // The page is served by server.cjs (live on port 8731, test on 8732) under the name cgvlady.github.io, so the
 // GitHub-only branches run. Results go to $OUT (default ./out): <tag>.json and one screenshot per step.
 // Frozen time: performance.now, Date, timers and requestAnimationFrame run on a virtual clock and Math.random is
@@ -25,7 +25,7 @@ const sha = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12
 
 // ---------- runs in the page before any page script ----------
 function init(cfg) {
-  const A = (window.__ab = { shaders: [], ctx: [], gl: { draws: 0, uni: 0, uh: 0, links: 0, tex: {}, vp: {}, ext: [] }, vids: [], vplay: 0, audio: { ctx: 0, el: 0, elplay: 0 }, listeners: {}, timers: { st: 0, si: 0, raf: 0, ric: 0 }, rnd: 0 });
+  const A = (window.__ab = { shaders: [], ctx: [], gl: { draws: 0, uni: 0, uh: 0, un: {}, uc: {}, links: 0, tex: {}, vp: {}, ext: [] }, vids: [], vplay: 0, audio: { ctx: 0, el: 0, elplay: 0 }, listeners: {}, timers: { st: 0, si: 0, raf: 0, ric: 0 }, rnd: 0 });
   const keys0 = new Set(Object.getOwnPropertyNames(window)); A.keys0 = keys0;
   // the exact moment the veil lifts (class 'veiled' leaves <html>)
   try { new MutationObserver(() => { const v = document.documentElement.classList.contains('veiled'); if (A.wasVeiled && !v && A.unveilT === undefined) A.unveilT = A.clock ? A.clock.T : performance.now(); if (v) A.wasVeiled = true }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }) } catch {}
@@ -37,13 +37,14 @@ function init(cfg) {
     const cs = P.createShader; P.createShader = function (t) { const s = cs.call(this, t); if (s) s.__t = t; return s };
     const ss = P.shaderSource; P.shaderSource = function (s, src) { A.shaders.push({ t: s && s.__t, src: String(src) }); return ss.call(this, s, src) };
     const lp = P.linkProgram; P.linkProgram = function (p) { A.gl.links++; return lp.call(this, p) };
+    if (cfg.unilog) { const gu = P.getUniformLocation; P.getUniformLocation = function (p, n) { const r = gu.call(this, p, n); if (r) r.__n = n; return r } }
     for (const d of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const o = P[d]; if (o) P[d] = function () { A.gl.draws++; return o.apply(this, arguments) } }
     const vp = P.viewport; P.viewport = function (x, y, w, h) { const k = [x, y, w, h].join(','); A.gl.vp[k] = (A.gl.vp[k] || 0) + 1; return vp.call(this, x, y, w, h) };
     const ge = P.getExtension; P.getExtension = function (n) { const r = ge.call(this, n); A.gl.ext.push(n + (r ? '+' : '-')); return r };
     if (P.texStorage2D) { const o = P.texStorage2D; P.texStorage2D = function (t, l, f, w, h) { const k = `S ${f} ${w}x${h} L${l}`; A.gl.tex[k] = (A.gl.tex[k] || 0) + 1; return o.apply(this, arguments) } }
     { const o = P.texImage2D; P.texImage2D = function () { const a = arguments; let k; if (a.length >= 9) k = `I ${a[2]} ${a[3]}x${a[4]}`; else { const e = a[5]; k = `I ${a[2]} el:${e && (e.tagName || e.constructor.name)} ${e && (e.videoWidth || e.naturalWidth || e.width)}x${e && (e.videoHeight || e.naturalHeight || e.height)}` } A.gl.tex[k] = (A.gl.tex[k] || 0) + 1; return o.apply(this, a) } }
     if (cfg.frozen) for (const n of Object.getOwnPropertyNames(P)) if (/^uniform(Matrix)?[1234]/.test(n)) {
-      const o = P[n]; P[n] = function () { A.gl.uni++; let h = A.gl.uh; for (let i = 1; i < arguments.length; i++) { const v = arguments[i]; if (typeof v === 'number') h = (Math.imul(h, 16777619) ^ Math.round(v * 1e4)) | 0; else if (typeof v === 'boolean') h = (Math.imul(h, 16777619) ^ (v ? 1 : 2)) | 0; else if (v && v.length !== undefined) for (let j = 0; j < v.length; j++) h = (Math.imul(h, 16777619) ^ Math.round(v[j] * 1e4)) | 0 } A.gl.uh = h; return o.apply(this, arguments) }
+      const o = P[n]; P[n] = function () { A.gl.uni++; let h = A.gl.uh; for (let i = 1; i < arguments.length; i++) { const v = arguments[i]; if (typeof v === 'number') h = (Math.imul(h, 16777619) ^ Math.round(v * 1e4)) | 0; else if (typeof v === 'boolean') h = (Math.imul(h, 16777619) ^ (v ? 1 : 2)) | 0; else if (v && v.length !== undefined) for (let j = 0; j < v.length; j++) h = (Math.imul(h, 16777619) ^ Math.round(v[j] * 1e4)) | 0 } A.gl.uh = h; if (cfg.unilog) { const nm = (arguments[0] && arguments[0].__n) || '?'; let g = A.gl.un[nm] || 0; for (let i = 1; i < arguments.length; i++) { const v = arguments[i]; if (typeof v === 'number') g = (Math.imul(g, 16777619) ^ Math.round(v * 1e4)) | 0; else if (v && v.length !== undefined) for (let j = 0; j < v.length; j++) g = (Math.imul(g, 16777619) ^ Math.round(v[j] * 1e4)) | 0 } A.gl.un[nm] = g; A.gl.uc[nm] = (A.gl.uc[nm] || 0) + 1 } return o.apply(this, arguments) }
     }
   }
   const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, a) { const r = gc.call(this, t, a); A.ctx.push({ t, a: a ? JSON.stringify(a) : '', ok: !!r, real: r && r.getContextAttributes ? JSON.stringify(r.getContextAttributes()) : '' }); return r };
@@ -107,7 +108,7 @@ function snapInPage() {
     vcount: { made: vids.length, withSrc: vids.filter((v) => v.currentSrc).length, playing: vids.filter((v) => !v.paused && !v.ended && v.readyState > 2).length, notPaused: vids.filter((v) => !v.paused).length, playCalls: A.vplay },
     audio: { ctx: A.audio.ctx, states: (A.audio.list || []).map((c) => c.state), el: A.audio.el, elplay: A.audio.elplay },
     gsap: gs, ls: st(localStorage), ss: st(sessionStorage),
-    gl: { shaders: A.shaders.length, links: A.gl.links, draws: A.gl.draws, uni: A.gl.uni, uh: A.gl.uh, tex: A.gl.tex, vp: A.gl.vp, ext: A.gl.ext }, ctx: A.ctx,
+    gl: { shaders: A.shaders.length, links: A.gl.links, draws: A.gl.draws, uni: A.gl.uni, uh: A.gl.uh, un: A.gl.un, uc: A.gl.uc, tex: A.gl.tex, vp: A.gl.vp, ext: A.gl.ext }, ctx: A.ctx,
     unveilT: A.unveilT === undefined ? null : A.unveilT, listeners: A.listeners, stHist: A.stHist || null, timers: A.timers, rnd: A.rnd, rndAt: A.rndAt ? A.rndAt.splice(0) : null, T: A.clock ? A.clock.T : null, clockPending: A.clock ? A.clock.pending() : null, cberrs: A.cberrs || [],
     newGlobals: Object.getOwnPropertyNames(window).filter((k) => !A.keys0.has(k) && k !== '__ab').sort(),
     lay, cssVars: d.getAttribute('style'), bodyCursor: getComputedStyle(document.body).cursor, texts: [...document.body.querySelectorAll('[aria-label],[aria-pressed],[aria-hidden],[aria-live],[hidden],[role]')].map((e) => desc(e) + ' ' + ['aria-label', 'aria-pressed', 'aria-hidden', 'hidden', 'role', 'aria-disabled', 'tabindex', 'inert'].filter((k) => e.hasAttribute(k)).map((k) => k + '=' + e.getAttribute(k)).join(' ')),
@@ -120,7 +121,7 @@ function snapInPage() {
   const dsfArg = +(rest.find((x) => x.startsWith('dsf=')) || 'dsf=1').slice(4);
   const base = dev === 'desk' ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: dsfArg } : { ...devices[dev === 'android' ? 'Pixel 5' : 'iPhone 13'] };
   const ctx = await b.newContext({ ...base, reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: schemeArg, locale: 'en-US', timezoneId: 'UTC' });
-  await ctx.addInitScript(init, { frozen });
+  await ctx.addInitScript(init, { frozen, unilog: rest.includes('unilog') }); // unilog: a hash per uniform name, to find which one differs
   if (seedArg === 'returning') await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('theme', 'light/dark'); localStorage.setItem('holm-lang', 'ru'); localStorage.setItem('holm-music', 'off'); sessionStorage.setItem('__seeded', '1') } } catch {} });
   // novideo: every film request fails, on both pages alike, so no film frame can arrive early or late; what is left
   // of the page is then the same from visit to visit, and any difference between live and test is a real one
@@ -167,7 +168,7 @@ function snapInPage() {
   const snap = async (name, shot = true) => {
     if (frozen) await sleep(1200); // let CSS transitions (real time) come to rest
     const s = await page.evaluate(snapInPage);
-    await page.evaluate(() => { window.__ab.gl.uh = 0 }); // the uniform hash is per step, so one late film frame does not colour the rest
+    await page.evaluate(() => { window.__ab.gl.uh = 0; window.__ab.gl.un = {}; window.__ab.gl.uc = {} }); // the uniform hash is per step, so one late film frame does not colour the rest
     if (shot) { try { await page.screenshot({ path: path.join(OUT, `${tag}-${String(R.steps.length).padStart(2, '0')}-${name}.png`) }) } catch (e) { s.shotErr = String(e).slice(0, 100) } }
     s.name = name; s.net = { requests: R.requests.length, failed: R.failed.length, pageerrors: R.pageerrors.length, console: R.console.length };
     R.steps.push(s);

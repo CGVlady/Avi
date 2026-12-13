@@ -45,7 +45,8 @@ An earlier version left the operators out; `selftest.sh` found that.
   - `scheme=light`;
   - `dsf=2`: a Retina desktop;
   - `path=beta/`: the beta;
-  - `novideo`: every film request fails, on both pages alike.
+  - `novideo`: every film request fails, on both pages alike;
+  - `unilog`: also keeps a hash per uniform name (`gl.un`, calls in `gl.uc`), to find which uniform differs.
 - `ref` adds a second live visit and `tref` a second test visit. They show how much a page differs from itself, so a
   difference between live and test can be told from noise.
 
