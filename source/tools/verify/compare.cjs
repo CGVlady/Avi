@@ -34,7 +34,7 @@ const fields={
  html:(s)=>J(s.html),bodyAttrs:(s)=>J(s.bodyAttrs),bodyRaw:(s)=>noScript(s.body),bodyMasked:(s)=>maskStyle(noScript(s.body)),aria:(s)=>J(s.texts),text:(s)=>s.innerText,title:(s)=>s.title,hash:(s)=>s.hash,active:(s)=>J(s.active),
  canvas:(s)=>J(s.canvas.map(c=>[c.in,c.w,c.h,c.cw,c.ch])),dpr:(s)=>J([s.dpr,s.inner,s.canvas.map(c=>c.ratio)]),
  vcount:(s)=>J(s.vcount),videos:(s)=>J(s.videos.map(v=>J(v)).sort()),audio:(s)=>J(s.audio),gsap:(s)=>J(frozen?s.gsap:{...s.gsap,time:0}),
- storage:(s)=>J([s.ls,s.ss]).replace(/\d{12,}/g,'#'),glTex:(s)=>J(Object.keys(s.gl.tex).sort()),glTexCounts:(s)=>J(s.gl.tex),glViewports:(s)=>J(Object.keys(s.gl.vp).sort()),glExt:(s)=>J(s.gl.ext),glPrograms:(s)=>J([s.gl.shaders,s.gl.links]),ctx:(s)=>J(s.ctx),ctxKinds:(s)=>J([...new Set(s.ctx.map(c=>J(c)))].sort()),
+ storage:(s)=>J([s.ls,s.ss]).replace(/\d{12,}/g,'#'),glTex:(s)=>J(Object.keys(s.gl.tex).sort()),glTexCounts:(s)=>J(Object.entries(s.gl.tex).sort()),glViewports:(s)=>J(Object.keys(s.gl.vp).sort()),glExt:(s)=>J(s.gl.ext),glPrograms:(s)=>J([s.gl.shaders,s.gl.links]),ctx:(s)=>J(s.ctx),ctxKinds:(s)=>J([...new Set(s.ctx.map(c=>J(c)))].sort()),
  listeners:(s)=>J(Object.entries(s.listeners).sort()),globals:(s)=>J(s.newGlobals),layout:(s)=>s.lay.join('\n'),cssVars:(s)=>String(s.cssVars),missing:(s)=>J(s.missing||[]),cberrs:(s)=>J(s.cberrs),
  ...(frozen?{T:(s)=>String(s.T),draws:(s,p)=>String(s.gl.draws-(p?p.gl.draws:0)),uniformCalls:(s,p)=>String(s.gl.uni-(p?p.gl.uni:0)),uniformHash:(s)=>String(s.gl.uh),timers:(s,p)=>J(Object.fromEntries(Object.entries(s.timers).map(([k,v])=>[k,v-(p?p.timers[k]:0)]))),random:(s,p)=>String(s.rnd-(p?p.rnd:0)),clockPending:(s)=>J(s.clockPending)}:{}),
 };
