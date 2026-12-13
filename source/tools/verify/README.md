@@ -51,6 +51,8 @@ An earlier version left the operators out; `selftest.sh` found that.
   - `path=beta/`: the beta;
   - `novideo`: every film request fails, on both pages alike;
   - `unilog`: also keeps a hash per uniform name (`gl.un`, calls in `gl.uc`), to find which uniform differs.
+    `OUT=<work>/out node unidiff.cjs <tagA> <tagB>` then lists, for each step whose uniform hash differs, the uniforms
+    whose values differ and those set a different number of times.
 - `ref` adds a second live visit and `tref` a second test visit. They show how much a page differs from itself, so a
   difference between live and test can be told from noise.
 
