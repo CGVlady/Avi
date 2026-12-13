@@ -50,13 +50,15 @@ for i,(x,y) in enumerate(zip(A,B)):
     if kind=='script':
         js=lambda t: re.sub(r'</script>$','',re.sub(r'^<script[^>]*>','',t))
         open(f'{out}-live-{i:02d}.js','w').write(js(x)); open(f'{out}-test-{i:02d}.js','w').write(js(y))
+        edge=lambda t: (re.match(r'^<script[^>]*>\s*',t).group(), re.search(r'\s*</script>$',t).group())
         if x==y: print(f'  PASS  {out.split("/")[-1]} part {i:2d} script, {len(x)} chars: identical')
+        elif edge(x)!=edge(y): print(f'  FAIL  {out.split("/")[-1]} part {i:2d} script: the line breaks at <script> / </script> differ {edge(x)!r} {edge(y)!r}'); bad+=1
         else: print(f'  ....  {out.split("/")[-1]} part {i:2d} script, {len(x)}/{len(y)} chars: compared as a program below')
         continue
     if kind=='style':
         strip=lambda t: re.sub(r'^<style>\n?|\n*</style>$','',t)
-        same=strip(x)==strip(y)
-        print(f'  {"PASS" if same else "FAIL"}  {out.split("/")[-1]} part {i:2d} CSS, {len(x)} chars: {"same rules" + (" (line breaks at <style> differ)" if x!=y else ", identical") if same else "DIFFERENT"}')
+        same=x==y  # byte for byte, the line breaks at <style> and </style> included (the same since 9b5529c)
+        print(f'  {"PASS" if same else "FAIL"}  {out.split("/")[-1]} part {i:2d} CSS, {len(x)} chars: {"identical" if same else "same rules, but the line breaks at <style> differ" if strip(x)==strip(y) else "DIFFERENT"}')
         bad+=not same; continue
     print(f'  {"PASS" if x==y else "FAIL"}  {out.split("/")[-1]} part {i:2d} markup, {len(x)} chars: {"identical" if x==y else "DIFFERENT"}'); bad+=x!=y
 sys.exit(1 if bad else 0)

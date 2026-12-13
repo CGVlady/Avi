@@ -20,6 +20,8 @@ cases=(
   'prefix ++ made postfix (same effect here, but a change)|s.replace(";++x){let R=w[x]", ";x++){let R=w[x]")'
   'let made var inside a loop|s.replace("for(let v of[\"texSubImage2D\"", "for(var v of[\"texSubImage2D\"")'
   'unsigned shift made signed (>>> to >>)|s.replace(">>>", ">>")'
+  'line break removed after <style>|s.replace("<style>\n:root{--bg", "<style>:root{--bg")'
+  'line breaks removed before the last </script>|s.replace(/\n\n<\/script>\n<\/body>/, "</script>\n</body>")'
   'two function declarations swapped (no effect on behaviour, but a change)|SWAP'
 )
 export ACORN="$R/source/node_modules/acorn"
