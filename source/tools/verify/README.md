@@ -7,7 +7,7 @@ Compares the live site (`/Avi/`, `/Avi/beta/`) with the pages built from this so
 cd source && npm ci                                   # once (or link node_modules)
 bash tools/verify/setup.sh   /tmp/v                   # two site roots, address redacted; servers on 8731 / 8732
 bash tools/verify/static.sh  /tmp/v                   # every code check, PASS/FAIL each (about 10 s)
-bash tools/verify/selftest.sh /tmp/v                  # spoils the test page 14 ways; static.sh must catch each
+bash tools/verify/selftest.sh /tmp/v                  # spoils the test page 16 ways; static.sh must catch each
 bash tools/verify/run.sh     /tmp/v 2 desk:frozen:main:ref iphone:frozen:core:hash=cones ...
 ```
 
