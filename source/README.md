@@ -133,6 +133,44 @@ Pixel 5 and iPhone 13, about 60 runs.
 It found the same two differences as before (the 36 statements that run after GSAP, and the loader's `e?.name`). Neither
 showed any effect.
 
+**Full code check of the published pages.** The files were downloaded from GitHub and the address was redacted.
+- Without the three inserts, `/Avi/test/` is `dist/index.html` byte for byte and `/Avi/test/beta/` is
+  `dist-beta/index.html`. `/Avi/` and `/Avi/beta/` are the live copies every earlier check used.
+- Markup: identical. CSS: the same rules; only the line breaks after `<style>` and before `</style>` differ.
+  `abr.js` is identical. The head script is the same program (`SPLIT=1 tools/alpha.mjs`: 140 of 140 nodes).
+- Program, three.js and GSAP included (`tools/reorder.mjs` with `EARLY=1`, then `tools/stmtcmp.mjs`): all 1 962
+  statements of the main page are identical. This is after the one known rewrite in the live loader,
+  `(e && e.name || "")` → `(e?.name || "")`, is normalized; the two give the same text for every value. The only things
+  left are 5 empty `;` statements.
+- Beta: 1 982 statements are identical. The one that differs holds the build label: live `beta r114-46-g536571f-dirty`,
+  test `beta source bf02f53`.
+- Literals (`tools/literals.mjs`, every string, number and regex, the 87 shader-bearing strings included): main 3 292
+  distinct, 0 differ; beta 3 420 distinct, only the label differs. Both programs start with `"use strict"`.
+- Size: 1 027 768 vs 1 035 847 bytes. Over the network (gzip, as GitHub serves it) that is 316 280 vs 317 416 bytes.
+
+**Performance** (`tools/perfab.cjs`, summary `tools/perfsum.py`, data `tools/perf-2026-12-13.jsonl`). Live and test
+alternated, 3 runs each, on desktop 1440×900 and Pixel 5. Headless Chromium on a software GPU, so about 3 frames/s on
+desktop and 8–25 on the phone. For that reason the work per frame is compared, not the speed.
+
+| | desktop live → test | phone live → test |
+|---|---|---|
+| shaders compiled / programs at load | 66 / 33 → 66 / 33 | 108 / 54 → 108 / 54 |
+| texture uploads by the unveil | 604–612 → 605–611 | 474–475 → 474 |
+| script time until the unveil | 2.0–2.5 s → 1.9–2.3 s | 1.6–1.9 s → 1.7–2.0 s |
+| JS heap | 7.1–8.0 → 7.1–7.7 MB | 7.6–8.1 → 7.6–8.3 MB |
+| draws per rAF callback, idle | 30.5 → 30.0 | 11.5–13.6 → 11.2–14.8 |
+| draws per rAF callback, project open | 26.2–27.5 → 24.5–27.6 | 5.8–6.4 → 6.3–6.4 |
+| script ms per rAF callback, idle | 13.5–15.1 → 12.7–14.7 | 7.6–9.3 → 7.2–10.3 |
+| canvas pixel ratio | 1 → 1 | 2 → 2 |
+
+- **Desktop draws (30.5 vs 30.0).** This is not different work. Counted per animation frame, both pages have the same
+  kinds of frames: 33 draws (most), 34, and a periodic 42. A second pair of runs came out the other way (30.8 vs 31.1).
+  The average depends on how many 42-draw frames fall into the 20-second window.
+- **DOM nodes.** The test page has 4 more: the inserted `<base>` and `<meta>` and their line breaks.
+- **One desktop run.** 996 nodes with a project open: the tap hit a different project (the ribbon was elsewhere).
+- **Frozen time.** The third reviewer's frozen-time runs gave identical draw calls at every step on all three devices,
+  for the same build.
+
 ## Next stages
 3. Name the local variables inside the main classes and functions (still the minifier's); real ES modules with imports where the shared state allows.
 5. Keep it in a private repository from then on.
