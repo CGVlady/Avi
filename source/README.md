@@ -109,6 +109,30 @@ variables replaced by their declarations and prints what differs. `tools/reorder
 code where this build puts it. Both read the minified page script. For them, "var a, b" is the same as "var a; var b",
 "x => void e" the same as "x => { e }", and "if ((a, b)) S" the same as "a; if (b) S".
 
+## Stage 6 (13 Dec 2026): test copies on GitHub, and a check in the browser
+
+The pages built from this source are published next to the live ones, to compare side by side:
+- `https://cgvlady.github.io/Avi/test/`: main, from `dist/index.html`;
+- `https://cgvlady.github.io/Avi/test/beta/`: beta, from `dist-beta/index.html` (`BUILD_LABEL="beta source bf02f53"`).
+
+`tools/publish-test.mjs` writes them. Each is the built page plus three things only: `<base href="/Avi/">` (main only;
+the beta shell already has it), `<meta name="robots" content="noindex">`, and the contact address in place of
+`__CONTACT_EMAIL__`, read from the live page at run time, never stored or printed. The script checks that undoing these
+gives the build back byte for byte. The live pages `/Avi/` and `/Avi/beta/` are not touched.
+
+A third reviewer compared the live page with this build in a browser: headless Chromium on a software GPU, desktop,
+Pixel 5 and iPhone 13, about 60 runs.
+- Shaders are byte-identical: desktop 66 compiled / 55 distinct, phones 108 / 99.
+- No errors, no exceptions (debugger pausing on all), and the same requests.
+- Frozen time (virtual clock, frames stepped by hand): the DOM is identical at every step on all three devices.
+  Screenshots are pixel-identical apart from one film frame, which varies the same way between two live runs.
+- Real time (20–22 steps: open, close, FULL, profile, newsletter, language, resize, theme, sound): the DOM is identical.
+- Static: 2 955 functions and 1 962 statements are the same program under a one-to-one renaming of 12 227 variables.
+  All 3 317 distinct literals are identical.
+
+It found the same two differences as before (the 36 statements that run after GSAP, and the loader's `e?.name`). Neither
+showed any effect.
+
 ## Next stages
 3. Name the local variables inside the main classes and functions (still the minifier's); real ES modules with imports where the shared state allows.
 5. Keep it in a private repository from then on.
