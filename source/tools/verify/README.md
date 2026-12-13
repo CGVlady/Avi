@@ -68,7 +68,7 @@ Two checks stay noisy even then, on both pages alike:
   CSS transition (`measureSoundIcon`), and CSS transitions run in real time. `unilog` shows this as `uEqC`. In four
   no-video visits the value split as live1 = test1 and live2 = test2.
 - **The count of 2D `getContext` calls (`ctx`).** The ink layer asks for its scratch context on every send, and the
-  number of sends follows those transitions. Live against live differs here too (10 of 22 steps on the desktop).
+  number of sends varies from visit to visit: live against live differs here too (10 of 22 steps on the desktop).
 
 In real mode the phone's resolution regulator also follows the measured frame time: it steps `dprMax` by 0.25 between
 1 and 1.75. A 683x1162 target on the iPhone is the 1.75 step, so two real visits can differ in their render-target sizes
