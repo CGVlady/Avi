@@ -6,6 +6,8 @@
 #   dev desk|android|iphone, mode frozen|real, flow main|core|film|lose|none; args go to ab.cjs as they are.
 #   The argument "ref" also makes a second live visit, compared with the first, to show how much a page
 #   differs from itself (films arriving a moment earlier or later; in real time, everything that moves).
+#   "tref" does the same for the test page (a second test visit, compared with the first).
+#   "novideo" makes every film request fail on both pages, which takes the films' timing out of the comparison.
 # Needs the servers from setup.sh. Writes <work>/out/<tag>.json and screenshots, <work>/logs/, and the
 # comparisons to <work>/report/<spec>.txt with a one-line summary each in <work>/report/summary.txt.
 set -uo pipefail
@@ -14,11 +16,13 @@ export OUT="$W/out"; mkdir -p "$OUT" "$W/logs" "$W/report"
 jobs=(); pairs=()
 for spec in "$@"; do
   IFS=: read -r dev mode flow rest <<< "$spec"; args=(); ref=0
-  for a in ${rest//:/ }; do if [ "$a" = ref ]; then ref=1; else args+=("$a"); fi; done
-  name=$(echo "$spec" | sed 's/:ref$//; s/[:=\/]/-/g; s/-$//')
+  tref=0
+  for a in ${rest//:/ }; do if [ "$a" = ref ]; then ref=1; elif [ "$a" = tref ]; then tref=1; else args+=("$a"); fi; done
+  name=$(echo "$spec" | sed 's/:t\?ref//g; s/[:=\/]/-/g; s/-$//')
   jobs+=("live|$dev|$mode|$name-live|flow=$flow ${args[*]:-}") ; jobs+=("test|$dev|$mode|$name-test|flow=$flow ${args[*]:-}")
   pairs+=("$name-live $name-test $name")
   if [ $ref = 1 ]; then jobs+=("live|$dev|$mode|$name-live2|flow=$flow ${args[*]:-}"); pairs+=("$name-live $name-live2 $name-REF"); fi
+  if [ $tref = 1 ]; then jobs+=("test|$dev|$mode|$name-test2|flow=$flow ${args[*]:-}"); pairs+=("$name-test $name-test2 $name-TREF"); fi
 done
 printf '%s\n' "${jobs[@]}" | xargs -P "$P" -I{} bash -c '
   IFS="|" read -r side dev mode tag extra <<< "{}"

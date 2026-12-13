@@ -1,6 +1,6 @@
 // A/B harness: one visit of one page on one device, in real or frozen time (written by the third reviewer, stage 6).
 // usage: node ab.cjs <side live|test> <dev desk|android|iphone> <mode real|frozen> <tag>
-//          [reduced] [flow=main|core|film|lose|none] [seed=returning] [scheme=dark|light] [hash=slug] [path=beta/] [dsf=2]
+//          [reduced] [flow=main|core|film|lose|none] [seed=returning] [scheme=dark|light] [hash=slug] [path=beta/] [dsf=2] [novideo]
 // The page is served by server.cjs (live on port 8731, test on 8732) under the name cgvlady.github.io, so the
 // GitHub-only branches run. Results go to $OUT (default ./out): <tag>.json and one screenshot per step.
 // Frozen time: performance.now, Date, timers and requestAnimationFrame run on a virtual clock and Math.random is
@@ -122,6 +122,9 @@ function snapInPage() {
   const ctx = await b.newContext({ ...base, reducedMotion: reduced ? 'reduce' : 'no-preference', colorScheme: schemeArg, locale: 'en-US', timezoneId: 'UTC' });
   await ctx.addInitScript(init, { frozen });
   if (seedArg === 'returning') await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('theme', 'light/dark'); localStorage.setItem('holm-lang', 'ru'); localStorage.setItem('holm-music', 'off'); sessionStorage.setItem('__seeded', '1') } } catch {} });
+  // novideo: every film request fails, on both pages alike, so no film frame can arrive early or late; what is left
+  // of the page is then the same from visit to visit, and any difference between live and test is a real one
+  if (rest.includes('novideo')) await ctx.route(/\.(mp4|webm|mov|m4v|m3u8)(\?|#|$)/i, (r) => r.abort());
   const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
   const R = { side, dev, mode, tag, reduced, flow: flowName, url: URL0.replace(String(PORT), 'PORT'), ua: base.userAgent || 'default', steps: [], console: [], pageerrors: [], requests: [], failed: [], responses: [], dialogs: [] };
   const norm = (s) => String(s).split(`:${PORT}`).join(':PORT');
