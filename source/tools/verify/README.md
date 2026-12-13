@@ -44,6 +44,20 @@ An earlier version left the operators out; `selftest.sh` found that.
   - `hash=<slug>`: a deep link;
   - `scheme=light`;
   - `dsf=2`: a Retina desktop;
-  - `path=beta/`: the beta.
-- `ref` adds a second live visit. It shows how much the live page differs from itself, so a difference between live and
-  test can be told from noise.
+  - `path=beta/`: the beta;
+  - `novideo`: every film request fails, on both pages alike.
+- `ref` adds a second live visit and `tref` a second test visit. They show how much a page differs from itself, so a
+  difference between live and test can be told from noise.
+
+**Where the noise comes from.** Film frames arrive in real time, even in frozen mode. A visit where a card's first film
+frame lands a moment earlier differs in more than that card:
+- the video texture uploads;
+- the uniform hash and the Math.random count of that step;
+- on a phone, the draw count of the theme switch. `08-input-loop-regulator.js` redraws the old scene during the wipe
+  only while a card film is playing (`anyCardFilmPlaying`); otherwise it reuses the kept frame.
+
+`novideo` takes all of this out, so a difference that is left between live and test is a real one.
+
+In real mode the phone's resolution regulator also follows the measured frame time: it steps `dprMax` by 0.25 between
+1 and 1.75. A 683x1162 target on the iPhone is the 1.75 step, so two real visits can differ in their render-target sizes
+and viewports.
