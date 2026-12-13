@@ -15,11 +15,13 @@ const css = transformSync(src("style.css"), { loader: "css", minify: true }).cod
 // src/parts/*.js are one program in one scope, joined in the order of src/parts/ORDER, then bundled with the libraries
 const joined = () => src("parts/ORDER").split("\n").filter(Boolean).map((f) => src(`parts/${f}`)).join("");
 const app = () => process.env.APP === "app.js" ? js(src("app.js")) : buildSync({ stdin: { contents: joined(), resolveDir: new URL("./src/", import.meta.url).pathname, sourcefile: "site.js" }, bundle: true, format: "iife", minify: true, target: "es2020", charset: "utf8", legalComments: "none", define, banner: { js: '"use strict";' }, write: false, logLevel: "warning" }).outputFiles[0].text.trim().replace(/^"use strict";\n/, "\"use strict\";");
+// each inline script and the style sit between line breaks, as on the live page: "<script>\n" … "\n\n</script>"
+const wrap = (tag, code) => `<${tag}>\n${code}\n\n</${tag}>`;
 let page = src("page.html")
-  .replace("<script>/*HEAD*/</script>", () => `<script>${js(src("head.js"))}</script>`)
-  .replace("<style>/*STYLE*/</style>", () => `<style>${css}</style>`)
+  .replace("<script>/*HEAD*/</script>", () => wrap("script", js(src("head.js"))))
+  .replace("<style>/*STYLE*/</style>", () => wrap("style", css))
   // (round 118) GitHub only: films keep up with the connection (src/abr.js, does nothing on other hosts)
-  .replace("<script>/*APP*/</script>", () => `<script>\n${src("abr.js")}</script>\n<script>${app()}</script>`);
+  .replace("<script>/*APP*/</script>", () => `<script>\n${src("abr.js")}</script>\n${wrap("script", app())}`);
 // the beta page on GitHub (/Avi/beta/): the page's own content inside the artifact-style shell of src/page-beta.html
 if (BETA) page = src("page-beta.html").replace("<!--PAGE-->", () => page.slice(page.indexOf("<title>"), page.lastIndexOf("</body>")).replace("<title>VLADYONE Studio</title>", "<title>VLADYONE Beta</title>").replace("</head>\n<body>\n", ""));
 if (process.env.CONTACT_EMAIL) page = page.split("__CONTACT_EMAIL__").join(process.env.CONTACT_EMAIL);
