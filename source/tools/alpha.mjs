@@ -21,18 +21,24 @@ const split = (code) => { const ast = parse(code, { sourceType: "module" });
     else if (p.isExpressionStatement() && list(p) && p.node.expression.type === "SequenceExpression") p.replaceWithMultiple(p.node.expression.expressions.map((e) => t.expressionStatement(e)));
   } });
   return generate(ast).code; };
+// every other property of the node that is a plain value: the operator (+ or -, < or >=, === or !==), prefix or
+// postfix ++, ?., async, generator, the kind of an inner declaration (var/let/const), static, computed, a directive.
+// Left out: positions and formatting (start, end, loc, extra), the names and values pushed above, and "shorthand"
+// ({a} is {a: a}). A false flag counts as an absent one.
+const SKIP = new Set(["type", "start", "end", "loc", "range", "extra", "leadingComments", "trailingComments", "innerComments", "name", "value", "pattern", "flags", "shorthand"]);
+const attrs = (x, out) => { for (const k in x) { if (SKIP.has(k)) continue; const v = x[k]; if (v !== undefined && v !== null && v !== false && typeof v !== "object") out.push(k + "=" + v); } };
 function canon(file) {
   const code0 = readFileSync(file, "utf8");
   const code = process.env.SPLIT ? split(code0) : code0; const ast = parse(code, { sourceType: "module" }); const pos = [];
   const ids = new Map(); let n = 0; const out = [];
   traverse(ast, { enter(p) {
-    const x = p.node; out.push(x.type); while (pos.length < out.length) pos.push(x.start);
+    const x = p.node; out.push(x.type); attrs(x, out); while (pos.length < out.length) pos.push(x.start);
     if (x.type === "Identifier" && (p.parentPath.isLabeledStatement({ label: x }) || p.parentPath.isBreakStatement() || p.parentPath.isContinueStatement())) out.push("L"); // a label, not a variable
     else if (x.type === "Identifier") {
       const isBindingRef = p.isReferencedIdentifier() || p.isBindingIdentifier() || (p.parentPath.isAssignmentExpression({ left: x }));
       const b = isBindingRef ? p.scope.getBinding(x.name) : null;
       if (b) { if (!ids.has(b)) ids.set(b, n++); out.push("B" + ids.get(b)); } else out.push("N:" + x.name);
-    } else if (x.type === "StringLiteral" || x.type === "NumericLiteral" || x.type === "BooleanLiteral") out.push(String(x.value));
+    } else if (x.type === "StringLiteral" || x.type === "NumericLiteral" || x.type === "BooleanLiteral" || x.type === "DirectiveLiteral" || x.type === "BigIntLiteral") out.push(String(x.value));
     else if (x.type === "TemplateElement") out.push(x.value.cooked);
     else if (x.type === "RegExpLiteral") out.push("/" + x.pattern + "/" + x.flags);
     else if (x.type === "ObjectProperty" || x.type === "ObjectMethod" || x.type === "ClassMethod") out.push(x.computed ? "c" : "k", x.kind || "");

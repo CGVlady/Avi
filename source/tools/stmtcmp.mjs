@@ -21,20 +21,27 @@ const split = (code) => { const ast = parse(code, { sourceType: "module" });
 const load = (file) => { const code = split(readFileSync(file, "utf8")); const ast = parse(code, { sourceType: "module" });
   let scope, body; traverse(ast, { "ArrowFunctionExpression|FunctionExpression"(p) { if (p.parentPath.isCallExpression() && p.parentPath.parentPath.isExpressionStatement() && p.parentPath.parentPath.parentPath.isProgram()) { scope = p.scope; body = p.get("body.body"); p.stop(); } } });
   return { code, scope, body }; };
+// every other property of the node that is a plain value: the operator (+ or -, < or >=, === or !==), prefix or
+// postfix ++, ?., async, generator, the kind of an inner declaration (var/let/const), static, computed, a directive.
+// Left out: positions and formatting (start, end, loc, extra), the names and values pushed above, and "shorthand"
+// ({a} is {a: a}). A false flag counts as an absent one.
+const SKIP = new Set(["type", "start", "end", "loc", "range", "extra", "leadingComments", "trailingComments", "innerComments", "name", "value", "pattern", "flags", "shorthand"]);
+const attrs = (x, out) => { for (const k in x) { if (SKIP.has(k)) continue; const v = x[k]; if (v !== undefined && v !== null && v !== false && typeof v !== "object") out.push(k + "=" + v); } };
 const tok = (st, top, idOf) => { const out = [], loc = new Map();
-  st.traverse({ enter(p) { const x = p.node; out.push(x.type);
+  st.traverse({ enter(p) { const x = p.node; out.push(x.type); attrs(x, out);
     if (x.type === "Identifier") {
       if (p.parentPath.isLabeledStatement({ label: x }) || p.parentPath.isBreakStatement() || p.parentPath.isContinueStatement()) { out.push("lbl"); return; }
       const ref = p.isReferencedIdentifier() || p.isBindingIdentifier() || p.parentPath.isAssignmentExpression({ left: x });
       const b = ref ? p.scope.getBinding(x.name) : null;
       if (!b) out.push("N:" + x.name); else if (b.scope === top) out.push(idOf(b)); else { if (!loc.has(b)) loc.set(b, loc.size); out.push("L" + loc.get(b)); }
-    } else if (x.type === "StringLiteral" || x.type === "NumericLiteral" || x.type === "BooleanLiteral") out.push(String(x.value));
+    } else if (x.type === "StringLiteral" || x.type === "NumericLiteral" || x.type === "BooleanLiteral" || x.type === "DirectiveLiteral" || x.type === "BigIntLiteral") out.push(String(x.value));
     else if (x.type === "TemplateElement") out.push(x.value.cooked);
     else if (x.type === "RegExpLiteral") out.push("/" + x.pattern + "/" + x.flags);
     else if (x.type === "ObjectProperty" || x.type === "ObjectMethod" || x.type === "ClassMethod") out.push(x.computed ? "c" : "k", x.kind || "");
   } });
   // the statement node itself (traverse skips the root)
-  return st.node.type + " " + (st.node.kind || "") + " " + out.join("\u0001"); };
+  const root = []; attrs(st.node, root);
+  return st.node.type + " " + root.join(",") + " " + out.join("\u0001"); };
 const declared = (st, top) => Object.values(top.bindings).filter((b) => b.path === st || st.isAncestor?.(b.path) || b.path.findParent((q) => q === st)).sort((a, b) => a.identifier.start - b.identifier.start);
 const [A, B] = [load(process.argv[2]), load(process.argv[3])];
 const shapeA = A.body.map((s) => tok(s, A.scope, () => "T")), shapeB = B.body.map((s) => tok(s, B.scope, () => "T"));
