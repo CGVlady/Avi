@@ -173,6 +173,50 @@ desktop and 8–25 on the phone. For that reason the work per frame is compared,
 - **Frozen time.** The third reviewer's frozen-time runs gave identical draw calls at every step on all three devices,
   for the same build.
 
+## Stage 7 (13 Dec 2026): a full recheck, and the line breaks made the live ones
+
+**The one real difference found.** The build put the inline style and scripts straight after their opening tag; the live
+page has a line break there, and two before the closing `</style>` / last `</script>`. The rules and the program were
+the same, but the beta's body text (it holds the `<style>`) differed at every browser step. `build.mjs` now writes the
+live line breaks (`9b5529c`), and the test copies were rebuilt and republished from it (`8983fb1`). Downloaded from
+GitHub afterwards, `/Avi/test/` and `/Avi/test/beta/` are byte-identical to the local files; `/Avi/` and `/Avi/beta/`
+are unchanged.
+
+**Code checks** (`tools/verify/static.sh`, now stricter: CSS byte for byte, and the whitespace at both edges of every
+inline script): 28 PASS, 0 FAIL on the new pages. `tools/verify/selftest.sh` spoils the test page 16 ways (two new: the
+line break after `<style>` and those before the last `</script>`); all 16 are caught.
+
+**Browser** (`tools/verify/run.sh`, frozen time, `novideo`). Live vs test on the new pages:
+
+| run | screenshots identical | DOM, markup, layout, textures, shaders, draws | left over |
+|---|---|---|---|
+| desktop main, short flow (9 steps) | 9/9 | identical | nothing (0 checks) |
+| desktop beta, full flow (22 steps) | 22/22 | identical; the body text 0/22 (it was 22/22 before `9b5529c`) | `ctx`, a music range request, one uniform hash |
+| desktop film | 8/8 | identical | one uniform hash |
+| Android beta | 8/8 | identical | the sound icon colour (`uEqC`); once −60 draws |
+| desktop Retina, reduced motion, GPU lost (helper) | 9/9, 9/9, 2/2 | identical | `uWipeT` after the loss, a music range request |
+| iPhone main (helper) | 20/20 | identical | request order |
+
+Each of these was repeated with a second live visit (`ref`) and a second test visit (`tref`), with `unilog`, and the
+uniforms named with the new `tools/verify/unidiff.cjs`:
+- every leftover above also shows up between two visits of the same page;
+- desktop film: the uniform hash is identical at every step in all six pairings of the four visits;
+- Android beta: only `uEqC` at the theme switch, the same between two live visits; the −60 draws did not come back (five
+  visits, live and test, give the same counts);
+- `uWipeT` after a lost GPU has a different value in each of four visits; the extra `forest.mp3` range request also
+  appears between two live visits.
+
+**Harness fixes found on the way** (all in `tools/verify/`): `novideo`, `ref`/`tref`, `unilog` + `unidiff.cjs`; a wait
+for pending image decodes before each batch of frames (under heavy load the veil lifted 200 virtual ms late in one
+visit); console, requests and texture counts compared as multisets, not in order.
+
+**Size now.** Main 1 027 777 vs live 1 035 847 bytes (gzip 313 607 vs 314 708); beta 1 041 351 vs 1 049 477
+(gzip 319 377 vs 320 326). The address is redacted in all four.
+
+**Not verified:** a real GPU, Safari or a real iPhone, a 120 Hz screen, sound by ear. What makes the dent field ("press")
+sleep once during load in some visits (−3 257 draws, seen once on a live and once on a test visit) was not traced; it
+happens on both pages.
+
 ## Next stages
 3. Name the local variables inside the main classes and functions (still the minifier's); real ES modules with imports where the shared state allows.
 5. Keep it in a private repository from then on.
